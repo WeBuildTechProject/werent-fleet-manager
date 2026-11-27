@@ -31,6 +31,8 @@
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
   --color-primary-soft: var(--primary-soft);
+  --color-primary-hover: var(--primary-hover);
+  --color-brand-light: var(--brand-light);
   --color-ink: var(--ink);
   --color-ink-foreground: var(--ink-foreground);
   --color-secondary: var(--secondary);
@@ -65,11 +67,17 @@
 :root {
   --radius: 0.75rem;
 
-  --primary: oklch(0.52 0.06 155);
+  /* Family feeling con il gestionale (FAMILY-FEELING.md): stessi valori esatti del marchio. */
+  --primary: #4c735a;
+  --primary-hover: #3e604a;
   --primary-foreground: oklch(0.99 0 0);
   --primary-soft: oklch(0.88 0.04 155);
+  /* Verde chiaro del logo («rent» su fondo scuro). */
+  --brand-light: #8fb39c;
+  /* Contorno del fuoco da tastiera, uguale al gestionale: si vede su verde, bianco e scuro. */
+  --focus: #2a78d6;
 
-  --ink: oklch(0.16 0.01 250);
+  --ink: #0a0e11;
   --ink-foreground: oklch(0.98 0 0);
 
   --background: oklch(0.995 0.003 120);
@@ -84,10 +92,11 @@
   --muted-foreground: oklch(0.45 0.02 155);
   --accent: oklch(0.88 0.04 155);
   --accent-foreground: oklch(0.25 0.05 155);
-  --destructive: oklch(0.58 0.24 27);
+  /* Colori di stato del gestionale: errore, riuscito, attenzione (mai il verde del marchio come stato). */
+  --destructive: #b3261e;
   --destructive-foreground: oklch(0.99 0 0);
-  --success: oklch(0.62 0.15 150);
-  --warning: oklch(0.78 0.16 75);
+  --success: #1b7a3a;
+  --warning: #9a6700;
   --border: oklch(0.9 0.01 150);
   --input: oklch(0.92 0.01 150);
   --ring: oklch(0.52 0.06 155);
@@ -160,6 +169,17 @@
     letter-spacing: -0.02em;
     font-weight: 800;
   }
+}
+
+/* Fuoco da tastiera sempre visibile, come nel gestionale (i componenti con il loro anello lo tengono in più). */
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+/* Prezzi e numeri allineati in colonna, come nelle tabelle del gestionale. */
+@utility tabular {
+  font-variant-numeric: tabular-nums;
 }
 
 @utility bg-gradient-hero {

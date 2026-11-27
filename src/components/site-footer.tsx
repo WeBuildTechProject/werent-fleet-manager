@@ -31,7 +31,7 @@ export function SiteFooter() {
           <div>
             <p className="font-display text-2xl">
               <span className="font-extrabold">we</span>
-              <span className="font-extrabold text-primary-soft">rent</span>
+              <span className="font-extrabold text-brand-light">rent</span>
             </p>
             <p className="mt-4 text-sm text-ink-foreground/70">
               {t(
