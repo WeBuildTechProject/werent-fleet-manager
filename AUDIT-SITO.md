@@ -13,7 +13,7 @@ Google Ads e tracciamento non toccati; niente pubblicato.
 
 | Gravità | Trovati | Corretti qui | Restano |
 | --- | --- | --- | --- |
-| Alto | 2 | 1 | 1 (aggiornamento del framework, da fare a parte) |
+| Alto | 2 | 0 | 2 (aggiornamento del framework e delle altre dipendenze, da fare a parte) |
 | Medio | 5 | 5 | 0 |
 | Basso | 9 | 1 | 8 (annotati) |
 
@@ -33,8 +33,10 @@ Google Ads e tracciamento non toccati; niente pubblicato.
    *Da fare*: aggiornamento coordinato di tutti i pacchetti `@tanstack/*` e di `vite`, in una sessione dedicata, con la prova
    `scripts/prova-prenotazione-locale.mjs` e le schermate. Finché non è fatto: le pagine pubbliche non mostrano dati
    personali e la politica dei contenuti (CSP) limita i danni, ma il punto resta alto.
-2. **Altre dipendenze con avvisi alti** — corretto dove non rompe nulla. `npm audit fix` (senza forzature) ha aggiornato
-   `seroval`, `source-map-js` e `dompurify` nel solo `package-lock.json`. Restano: `vite` 8.1.5 (avviso sullo strumento
+2. **Altre dipendenze con avvisi alti** — **non corretto** (ripensamento dopo la revisione indipendente). `npm audit fix`
+   aggiornava `seroval`, `source-map-js` e `dompurify`, ma nel file dei pacchetti trascinava con sé altri 160 cambi (tra cui
+   lo strumento di pubblicazione di Cloudflare e il suo motore), mai provati in una pubblicazione vera: ho rimesso
+   `package-lock.json` uguale a quello di `main`. Questi aggiornamenti vanno fatti insieme al punto 1. Restano anche: `vite` 8.1.5 (avviso sullo strumento
    di sviluppo, non sul sito pubblicato; si chiude con il punto 1) e `zod` 3 (blocco per dati enormi: i campi del sito hanno
    già lunghezze massime; la versione corretta è un salto di versione maggiore, da fare con il punto 1).
 
@@ -88,3 +90,41 @@ Google Ads e tracciamento non toccati; niente pubblicato.
 - Contrasto dei colori misurato pagina per pagina con uno strumento dedicato.
 - Flusso con il gestionale vero e Stripe di prova (serve la chiave Stripe di test).
 - Il tracciamento di Google con i tag veri (in locale non partono senza consenso e senza i codici).
+
+## Revisione indipendente del ramo (27/11 sera)
+
+Un revisore in sola lettura ha riletto tutto il ramo `prenotazione-nativa`. Esito: nessun problema critico; la chiave del
+gestionale non arriva al browser; il contratto con l'API coincide campo per campo. Ha trovato 8 punti medi, **tutti corretti**:
+
+| N. | Cosa | Stato |
+| --- | --- | --- |
+| M1 | 18 file di servizio del Mac (`._*`) finiti per errore in un commit | Tolti dal ramo; `._*` in `.gitignore` |
+| M2 | `package-lock.json` con molti più cambi di quelli dichiarati | Rimesso uguale a `main` (vedi punto 2 sopra) |
+| M3 | Contorno del fuoco anche al clic nei campi e attorno a finestre e menu | Regola ristretta a link e pulsanti, dentro il livello «base» |
+| M4 | «Paga» nella pagina «la mia prenotazione» chiamava una rotta che nel gestionale non esiste | Usa l'indirizzo di pagamento che arriva con la prenotazione |
+| M5 | I codici personali dei link (`?t=…`, `?h=…`) finivano in Google Analytics | Sulle pagine `/prenotazione/…` alla misurazione va l'indirizzo senza parametri |
+| M6 | Codice promo scritto ma non applicato: si pagava il prezzo pieno | «Paga» lo applica e chiede di ricontrollare il totale; Invio vale «Applica» |
+| M7 | Un solo visitatore poteva consumare gran parte delle richieste che il gestionale concede a tutto il sito | Limiti per visitatore dimezzati; la pagina di esito rilegge ogni 3, poi 5, poi 10 secondi |
+| M8 | Con Turnstile acceso, dopo un errore il gettone era già consumato | Il riquadro si rifà dopo ogni risposta non riuscita |
+
+**Da fare PRIMA di accendere la prenotazione nativa** (`VITE_BOOKING_ENGINE=werent`), non risolvibile dal solo sito:
+- il punto alto 1 (aggiornamento del framework);
+- nel gestionale, un limite di richieste **per chiave del sito** più alto di quello per indirizzo: oggi tutti i visitatori del
+  sito condividono 120 ricerche e 60 letture dell'esito al minuto (decisione e modifica nel gestionale);
+- accendere Turnstile (decisione del responsabile): il limite per indirizzo del sito è un freno, non una garanzia (vale per
+  istanza e per singolo indirizzo);
+- provare il flusso con il gestionale vero e Stripe di test.
+
+**Con l'unione a `main` il sito di OGGI (con RentHub) cambia in tre cose visibili**, da approvare guardando le schermate
+`prove-locali/prima` e `prove-locali/dopo`: icona del browser (logo D), colori di errore/riuscito/attenzione (compreso il
+pallino «live» delle landing), contorno blu del fuoco da tastiera su link e pulsanti. Contenuti, URL, titoli, `sitemap.xml`,
+`robots.txt` e codice del tracciamento non cambiano.
+
+**Bassi annotati**: limite aggirabile ruotando l'indirizzo IPv6; reti condivise che possono incontrare il limite dei 6
+tentativi in 10 minuti; messaggi del gestionale solo in italiano anche con il sito in inglese; `aria-live` della pagina di
+esito che rilegge tutto il riquadro; stati `preventivo` e `aperta` senza etichetta nella pagina della prenotazione; note
+senza lunghezza massima nel modulo; icone `icon-192` e `icon-512` non richiamate da un manifest.
+
+**Nota sulla prova locale**: il limite di tentativi sta nella memoria del server; tra due giri di
+`scripts/prova-prenotazione-locale.mjs` a meno di 10 minuti il server locale del sito va riavviato.
+

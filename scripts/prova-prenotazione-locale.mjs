@@ -70,6 +70,11 @@ try {
   const code = await page.getByTestId("booking-code").textContent();
   must(/^WR-PROVA-\d{6}$/.test(code ?? ""), `numero di prenotazione inatteso: ${code}`);
   await page.screenshot({ path: `${SHOTS}/02-esito-confermata.png`, fullPage: true });
+  // «Vedi la prenotazione» apre la pagina di gestione con il codice del link.
+  await page.getByRole("link", { name: "Vedi la prenotazione" }).click();
+  await page.waitForURL(/\/prenotazione\/WR-PROVA-\d{6}\?t=/, { timeout: 30_000 });
+  await page.getByText(code).first().waitFor({ timeout: 30_000 });
+  await page.screenshot({ path: `${SHOTS}/02b-la-mia-prenotazione.png`, fullPage: true });
   let s = await stato();
   must(s.bookings.length === 1, `prenotazioni ricevute dal gestionale: ${s.bookings.length}`);
   const b1 = s.bookings[0];
@@ -89,8 +94,12 @@ try {
   await page.getByTestId("promo-error").waitFor({ timeout: 30_000 });
   must((await page.getByTestId("promo-error").textContent()).includes("non valido"), "codice promo sbagliato senza spiegazione");
   await page.getByText("120,00 €").first().waitFor();
+  // Codice scritto ma NON applicato: «Paga» lo applica e chiede di ricontrollare il totale, senza far pagare il prezzo pieno.
   await page.locator("#promo").fill("prova10");
-  await page.getByRole("button", { name: "Applica" }).click();
+  const sent = (await stato()).bookings.length;
+  await paga(page).click();
+  await page.getByText("Abbiamo applicato il codice promo che hai scritto").waitFor({ timeout: 30_000 });
+  must((await stato()).bookings.length === sent, "prenotazione partita a prezzo pieno con un codice promo scritto e non applicato");
   await page.getByTestId("promo-ok").waitFor({ timeout: 30_000 });
   await page.getByText("Coupon PROVA10 (10 %)").waitFor();
   await page.getByText("108,00 €").first().waitFor();
@@ -125,8 +134,8 @@ try {
   // 4. Antispam: campo trappola pieno → rifiutata senza chiamare il gestionale; poi troppe richieste dallo stesso indirizzo.
   await compila(page);
   const before = (await stato()).bookings.length;
-  must(await page.locator('input[name="website"]').evaluate((el) => el.getBoundingClientRect().right < 0 && el.tabIndex === -1), "il campo trappola è visibile o raggiungibile con la tastiera");
-  await page.locator('input[name="website"]').evaluate((el) => {
+  must(await page.locator('input[name="wr_campo_vuoto"]').evaluate((el) => el.getBoundingClientRect().right < 0 && el.tabIndex === -1), "il campo trappola è visibile o raggiungibile con la tastiera");
+  await page.locator('input[name="wr_campo_vuoto"]').evaluate((el) => {
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(el, "http://spam.example");
     el.dispatchEvent(new Event("input", { bubbles: true }));
   });
@@ -136,7 +145,7 @@ try {
   let limited = false;
   for (let i = 0; i < 8 && !limited; i++) {
     await paga(page).click();
-    limited = await page.getByText("Troppe richieste in poco tempo").waitFor({ timeout: 5000 }).then(() => true, () => false);
+    limited = await page.getByText("Troppi tentativi in poco tempo").waitFor({ timeout: 5000 }).then(() => true, () => false);
   }
   must(limited, "nessun limite dopo molti tentativi dallo stesso indirizzo");
   must((await stato()).bookings.length === before, "prenotazioni create durante la prova dell'antispam");

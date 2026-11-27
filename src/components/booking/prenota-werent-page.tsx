@@ -28,7 +28,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { Turnstile, TURNSTILE_SITE_KEY } from "@/components/booking/turnstile";
 import { company } from "@/lib/company";
-import { categoryPhoto, eur, fmtDay } from "@/lib/werent-ui";
+import { categoryPhoto, eur, fmtDay, safeCheckoutUrl } from "@/lib/werent-ui";
 import { useI18n } from "@/lib/i18n";
 import { storedUtm } from "@/lib/tracking";
 import { cn } from "@/lib/utils";
@@ -394,6 +394,8 @@ function BookingForm({
   // Antispam: campo trappola (invisibile, le persone lo lasciano vuoto) e Turnstile, spento finché mancano le chiavi.
   const [trap, setTrap] = useState("");
   const [turnstile, setTurnstile] = useState<string | null>(null);
+  // Il gettone di Turnstile vale una volta sola: dopo una risposta non riuscita il riquadro si rifà.
+  const [turnstileRound, setTurnstileRound] = useState(0);
   const online = config.rules.onlineBooking?.enabled !== false;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -447,6 +449,19 @@ function BookingForm({
     quote.data?.available;
 
   const submit = async () => {
+    // (revisione del 27/11) Codice promo scritto ma non applicato: lo si applica e si chiede di ricontrollare il totale,
+    // invece di far pagare il prezzo pieno a chi pensava di avere lo sconto.
+    if (promoInput.trim() !== (coupon ?? "")) {
+      setCouponError(null);
+      setCoupon(promoInput.trim() || null);
+      setError(
+        t(
+          "Abbiamo applicato il codice promo che hai scritto: controlla il totale nel riepilogo e premi di nuovo Paga.",
+          "We applied the promo code you typed: check the total in the summary and press Pay again.",
+        ),
+      );
+      return;
+    }
     setBusy(true);
     setError(null);
     const r = await bookFn({
@@ -477,10 +492,30 @@ function BookingForm({
       setBusy(false);
       // Dati cambiati dopo un errore: nuovo tentativo con una chiave nuova.
       idemKey.current = `web-${crypto.randomUUID()}`;
+      setTurnstile(null);
+      setTurnstileRound((n) => n + 1);
+      // Codice promo rifiutato alla prenotazione (es. coupon personale): lo si dice accanto al campo e si toglie.
+      if (r.code === "invalid_coupon" || r.code === "coupon_customer_limit") {
+        setCouponError(r.message);
+        setCoupon(null);
+      }
+      return;
+    }
+    if (!safeCheckoutUrl(r.data.checkout.url)) {
+      setError(t("Pagamento non disponibile: contattaci", "Payment not available: please contact us"));
+      setBusy(false);
       return;
     }
     window.location.href = r.data.checkout.url;
   };
+  // Tornando indietro dalla pagina di pagamento il browser può riproporre la pagina com'era, con «Paga» spento.
+  useEffect(() => {
+    const back = (ev: PageTransitionEvent) => {
+      if (ev.persisted) setBusy(false);
+    };
+    window.addEventListener("pageshow", back);
+    return () => window.removeEventListener("pageshow", back);
+  }, []);
 
   return (
     <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
@@ -617,6 +652,15 @@ function BookingForm({
                 setPromoInput(e.target.value);
                 setCouponError(null);
               }}
+              onKeyDown={(e) => {
+                // Invio vale «Applica».
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  setCouponError(null);
+                  setCoupon(promoInput.trim() || null);
+                }
+              }}
+              aria-describedby={couponError ? "promo-error" : undefined}
             />
             <Button
               type="button"
@@ -632,7 +676,7 @@ function BookingForm({
             </Button>
           </div>
           {couponError && (
-            <p role="alert" className="text-sm text-destructive" data-testid="promo-error">
+            <p id="promo-error" role="alert" className="text-sm text-destructive" data-testid="promo-error">
               {couponError}
             </p>
           )}
@@ -756,7 +800,7 @@ function BookingForm({
               Website
               <input
                 type="text"
-                name="website"
+                name="wr_campo_vuoto"
                 tabIndex={-1}
                 autoComplete="off"
                 value={trap}
@@ -764,7 +808,7 @@ function BookingForm({
               />
             </label>
           </div>
-          <Turnstile lang={lang} onToken={setTurnstile} />
+          <Turnstile key={turnstileRound} lang={lang} onToken={setTurnstile} />
         </section>
       </div>
 

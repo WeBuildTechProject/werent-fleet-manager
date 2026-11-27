@@ -91,8 +91,13 @@ function loadGoogleTag() {
     analytics_storage: "denied",
     wait_for_update: 500,
   });
-  if (GA4_ID) w.gtag("config", GA4_ID);
-  if (GOOGLE_ADS_ID) w.gtag("config", GOOGLE_ADS_ID);
+  // (revisione del 27/11) Sulle pagine della prenotazione l'indirizzo contiene i codici personali del link (?t=…, ?h=…):
+  // alla misurazione va l'indirizzo senza parametri. Chi ha accesso alle statistiche non deve poter aprire le prenotazioni.
+  const priv = window.location.pathname.startsWith("/prenotazione/")
+    ? { page_location: window.location.origin + window.location.pathname }
+    : undefined;
+  if (GA4_ID) w.gtag("config", GA4_ID, ...(priv ? [priv] : []));
+  if (GOOGLE_ADS_ID) w.gtag("config", GOOGLE_ADS_ID, ...(priv ? [priv] : []));
   const script = document.createElement("script");
   script.async = true;
   script.src = `https://www.googletagmanager.com/gtag/js?id=${TAG_ID}`;

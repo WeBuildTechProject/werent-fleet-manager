@@ -125,6 +125,24 @@ createServer(async (req, res) => {
     if (h.status === "attivo") h.status = "annullato";
     return send(res, 200, { hold: holdView(h) });
   }
+  // «La mia prenotazione» dal link di gestione (forma di GET /bookings/:code del gestionale).
+  const manage = /^\/bookings\/([A-Za-z0-9-]+)$/.exec(path);
+  if (manage && req.method === "GET") {
+    const h = [...state.holds.values()].find((x) => x.code === manage[1]);
+    if (!h || url.searchParams.get("t") !== "codice-di-gestione-finto-0001") return fail(res, 404, "not_found", "Prenotazione non trovata");
+    const br = { id: branches[0].id, code: "CAG", name: branches[0].name, address: branches[0].address, phone: null };
+    return send(res, 200, {
+      code: h.code, state: "confermata", status: "confermata",
+      customer: { firstName: "Giulia", lastName: "Prova", email: "giulia.prova@example.test" },
+      category: { code: "ECONOMY", name: "Economy", exampleModels: "Modello di prova o simile" },
+      pickup: { at: new Date(Date.now() + 20 * 86_400_000).toISOString(), branch: br, afterHours: false },
+      return: { at: new Date(Date.now() + 23 * 86_400_000).toISOString(), branch: br, afterHours: false },
+      protection: null, lines: [{ kind: "noleggio", code: null, label: "Noleggio 3 giorni", quantity: 3, unitCents: 4000, totalCents: 12000 }],
+      totalCents: h.totalCents, paidCents: h.payNowCents, payAtPickupCents: h.totalCents - h.payNowCents, depositCents: 80000,
+      payment: null, paymentDueBy: null,
+      cancellation: { possible: true, free: true, penaltyCents: 0, refundCents: h.payNowCents, noticeHours: 48 }, cancelReason: null,
+    });
+  }
   if (path.startsWith("/bookings/")) return fail(res, 404, "not_found", "Prenotazione non trovata");
   return fail(res, 404, "not_found", "Risorsa inesistente");
 }).listen(PORT, () => console.log(`Gestionale finto pronto sulla porta ${PORT}`));

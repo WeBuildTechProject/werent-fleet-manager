@@ -40,3 +40,6 @@ dist-ssr
 
 # Schermate delle prove locali
 prove-locali/
+
+# File di servizio del Mac
+._*

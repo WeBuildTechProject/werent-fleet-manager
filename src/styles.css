@@ -172,9 +172,14 @@
 }
 
 /* Fuoco da tastiera sempre visibile, come nel gestionale (i componenti con il loro anello lo tengono in più). */
-:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: 2px;
+/* (revisione del 27/11) Nel livello «base»: i componenti che spengono il contorno e usano il loro anello continuano a
+   vincere. Fuori i campi di testo (hanno già l'anello, e il browser li considera «a fuoco visibile» anche al clic) e gli
+   elementi con tabindex="-1" (finestre e menu a cui il fuoco viene dato dal codice). */
+@layer base {
+  :where(a, button, summary, [tabindex]:not([tabindex="-1"])):focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+  }
 }
 
 /* (audit del 27/11/2026) Bersagli al tocco alti almeno 24 px per i link del piè di pagina (WCAG 2.5.8). */

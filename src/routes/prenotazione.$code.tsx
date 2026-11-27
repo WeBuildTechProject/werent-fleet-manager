@@ -21,10 +21,10 @@ import { company } from "@/lib/company";
 import { useI18n } from "@/lib/i18n";
 import { trackBookingConversion, useConsent } from "@/lib/tracking";
 import { cn } from "@/lib/utils";
+import { safeCheckoutUrl } from "@/lib/werent-ui";
 import {
   werentBooking,
   werentCancel,
-  werentResumePayment,
   type WBookingView,
 } from "@/lib/werent-booking.functions";
 
@@ -66,7 +66,6 @@ function ManageBookingPage() {
   const qc = useQueryClient();
   const load = useServerFn(werentBooking);
   const cancelFn = useServerFn(werentCancel);
-  const payFn = useServerFn(werentResumePayment);
   const consent = useConsent();
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -277,14 +276,16 @@ function ManageBookingPage() {
               <Button
                 className="w-full rounded-full"
                 disabled={busy}
-                onClick={async () => {
-                  setBusy(true);
-                  const r = await payFn({ data: { code, t: token, lang } });
-                  if (r.ok) window.location.href = r.data.checkout.url;
-                  else {
-                    setError(r.message);
-                    setBusy(false);
+                onClick={() => {
+                  // (revisione del 27/11) L'indirizzo della pagina di pagamento arriva già con la prenotazione: la rotta
+                  // «/bookings/:code/pay» nel gestionale non esiste.
+                  const url = b.payment?.url;
+                  if (!safeCheckoutUrl(url)) {
+                    setError(t("Pagamento non disponibile: contattaci", "Payment not available: please contact us"));
+                    return;
                   }
+                  setBusy(true);
+                  window.location.href = url!;
                 }}
               >
                 <CreditCard className="size-4" /> {t("Paga", "Pay")}{" "}

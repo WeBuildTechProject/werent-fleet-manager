@@ -10,7 +10,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { company } from "@/lib/company";
 import { useI18n } from "@/lib/i18n";
 import { trackBookingConversion, useConsent } from "@/lib/tracking";
-import { eur } from "@/lib/werent-ui";
+import { eur, safeCheckoutUrl } from "@/lib/werent-ui";
 import {
   werentHold,
   werentHoldCancel,
@@ -65,9 +65,19 @@ function BookingResultPage() {
     enabled: valid,
     retry: 1,
     // Il pagamento può arrivare qualche secondo dopo il ritorno da Stripe: si ricontrolla finché non c'è un esito.
+    // Attesa crescente (3, 5, poi 10 secondi): il gestionale conta le richieste di tutto il sito insieme.
     refetchInterval: (query) => {
       const s = query.state.data?.state;
-      return s === "in_verifica" || (s === "in_attesa_pagamento" && esito === "ok") ? 3000 : false;
+      if (s === "in_verifica" || (s === "in_attesa_pagamento" && esito === "ok")) {
+        const n = query.state.dataUpdateCount;
+        return n < 5 ? 3000 : n < 12 ? 5000 : 10_000;
+      }
+      // Pagamento non completato: si rilegge quando scade il blocco, così i bottoni non restano dopo la scadenza.
+      if (s === "in_attesa_pagamento" && query.state.data) {
+        const left = new Date(query.state.data.expiresAt).getTime() - Date.now();
+        return left > 0 ? Math.min(left + 1500, 20 * 60_000) : false;
+      }
+      return false;
     },
   });
   const hold = q.data;
@@ -89,18 +99,22 @@ function BookingResultPage() {
       await fn();
     } catch (e) {
       setError(e instanceof Error ? e.message : t("Qualcosa non ha funzionato", "Something went wrong"));
+      // Dopo un errore lo stato può essere cambiato (blocco scaduto): si rilegge.
+      void q.refetch();
     } finally {
       setBusy(false);
     }
   };
   const resume = () =>
     run(async () => {
-      if (hold?.payment?.url) {
-        window.location.href = hold.payment.url;
+      const direct = hold?.payment?.url;
+      if (direct && safeCheckoutUrl(direct)) {
+        window.location.href = direct;
         return;
       }
       const r = await payFn({ data: { h, t: token } });
       if (!r.ok) throw new Error(r.message);
+      if (!safeCheckoutUrl(r.data.checkout.url)) throw new Error(t("Pagamento non disponibile: contattaci", "Payment not available: please contact us"));
       window.location.href = r.data.checkout.url;
     });
   const giveUp = () =>
@@ -180,10 +194,12 @@ function BookingResultPage() {
                 : ""}
             </p>
             <Button asChild className="rounded-full">
+              {/* Caricamento completo della pagina: così la misurazione riparte con l'indirizzo senza il codice (vedi tracking). */}
               <Link
                 to="/prenotazione/$code"
                 params={{ code: hold.booking.code }}
                 search={{ t: hold.booking.manageToken }}
+                reloadDocument
               >
                 {t("Vedi la prenotazione", "View your booking")}
               </Link>
@@ -232,8 +248,8 @@ function BookingResultPage() {
             </h1>
             <p>
               {t(
-                "Il pagamento è arrivato quando il veicolo non era più riservato. L'importo ti viene restituito sulla stessa carta; i tempi dipendono dalla banca. Puoi rifare la prenotazione o contattarci.",
-                "The payment arrived when the vehicle was no longer held. The amount is returned to the same card; timing depends on your bank. You can book again or contact us.",
+                "Il pagamento è arrivato quando il veicolo non era più riservato. L'importo ti verrà restituito sulla stessa carta; i tempi dipendono dalla banca. Se non lo vedi entro qualche giorno, contattaci. Puoi rifare la prenotazione quando vuoi.",
+                "The payment arrived when the vehicle was no longer held. The amount will be returned to the same card; timing depends on your bank. If you do not see it within a few days, please contact us. You can book again whenever you like.",
               )}
             </p>
             <Again />

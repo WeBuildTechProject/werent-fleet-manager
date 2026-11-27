@@ -33,3 +33,17 @@ export function fmtDay(iso: string, lang: "it" | "en") {
     timeZone: "UTC",
   }).format(new Date(Date.UTC(y, m - 1, d)));
 }
+
+/**
+ * La pagina di pagamento è un indirizzo che arriva dal gestionale (Stripe): il sito lo segue solo se è https
+ * (http://localhost vale per le prove sul computer). Una fonte fidata, ma il controllo costa poco.
+ */
+export function safeCheckoutUrl(url: string | null | undefined): boolean {
+  if (!url) return false;
+  try {
+    const u = new URL(url);
+    return u.protocol === "https:" || (u.protocol === "http:" && (u.hostname === "localhost" || u.hostname === "127.0.0.1"));
+  } catch {
+    return false;
+  }
+}

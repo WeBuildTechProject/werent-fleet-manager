@@ -249,16 +249,20 @@ function guard(scope: string, max: number, windowMs: number) {
     throw new WerentApiError(
       429,
       "too_many_requests",
-      "Troppe richieste in poco tempo: attendi un minuto e riprova",
+      windowMs > 60_000
+        ? "Troppi tentativi in poco tempo: attendi qualche minuto e riprova, oppure contattaci"
+        : "Troppe richieste in poco tempo: attendi un minuto e riprova",
     );
 }
+// (revisione del 27/11) Il gestionale conta le richieste di TUTTO il sito insieme (120 al minuto per ricerca e preventivo,
+// 60 per l'esito): un solo visitatore non deve poterne consumare la gran parte.
 const MINUTE = 60_000;
 
 export const werentSearch = createServerFn({ method: "POST" })
   .inputValidator((input: unknown) => tripInput.parse(input))
   .handler(async ({ data }) =>
     wrap(() => {
-      guard("search", 40, MINUTE);
+      guard("search", 20, MINUTE);
       return werentApi<{ results: WSearchRow[] }>("POST", "/search", trip(data));
     }),
   );
@@ -267,7 +271,7 @@ export const werentQuote = createServerFn({ method: "POST" })
   .inputValidator((input: unknown) => choiceInput.parse(input))
   .handler(async ({ data }) =>
     wrap(() => {
-      guard("quote", 80, MINUTE);
+      guard("quote", 40, MINUTE);
       return werentApi<WFullQuote>("POST", "/quote", {
         ...trip(data),
         categoryId: data.categoryId,
@@ -295,7 +299,7 @@ const bookingInput = choiceInput.extend({
   /** Gettone Turnstile: serve solo quando la verifica è accesa (chiavi presenti). */
   turnstileToken: z.string().max(4096).nullish(),
   /** Campo trappola, invisibile alle persone: se arriva pieno è un programma. */
-  website: z.string().max(200).nullish(),
+  website: z.string().max(200).nullish(), // nome del campo nella funzione; nel modulo il campo ha un nome che i gestori di password non compilano
   /** Generata dal browser una volta per tentativo: un doppio clic non crea due prenotazioni. */
   idempotencyKey: z.string().regex(/^[A-Za-z0-9_-]{8,80}$/),
 });
@@ -346,7 +350,7 @@ export const werentHold = createServerFn({ method: "POST" })
   .inputValidator((input: unknown) => holdInput.parse(input))
   .handler(async ({ data }) =>
     wrap(() => {
-      guard("hold", 60, MINUTE);
+      guard("hold", 30, MINUTE);
       return werentApi<WHoldView>("GET", `${holdPath(data)}?t=${encodeURIComponent(data.t)}`);
     }),
   );
@@ -408,14 +412,5 @@ export const werentCancel = createServerFn({ method: "POST" })
     ),
   );
 
-export const werentResumePayment = createServerFn({ method: "POST" })
-  .inputValidator((input: unknown) => manageInput.parse(input))
-  .handler(async ({ data }) =>
-    wrap(() =>
-      werentApi<{ checkout: { url: string; expiresAt: string }; amountCents: number }>(
-        "POST",
-        `/bookings/${encodeURIComponent(data.code)}/pay`,
-        { t: data.t },
-      ),
-    ),
-  );
+// (revisione del 27/11) Tolta «werentResumePayment»: chiamava «/bookings/:code/pay», che nel gestionale non esiste. La pagina
+// della prenotazione usa l'indirizzo di pagamento che arriva già con la prenotazione (`payment.url`).

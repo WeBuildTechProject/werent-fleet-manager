@@ -41,10 +41,18 @@ Testi, prezzi, pagine legali, indirizzi delle pagine, `sitemap.xml`, `robots.txt
 logo nel piè), `src/routes/__root.tsx` (icone), `public/` (icone del logo D copiate dal gestionale).
 
 ## Da decidere dal responsabile
-1. Le **icone del browser** passano da «we» verde su bianco a «w» verde chiaro su scuro (logo D): se per il sito pubblico si
-   preferisce tenere quella di prima, basta rimettere i due file `favicon.ico` e `apple-touch-icon.png`.
+1. Le **icone del browser** (quelle che compaiono anche nei risultati di Google) sul ramo sono **già sostituite**: da «we»
+   verde su bianco a «w» verde chiaro su scuro (logo D). Se per il sito pubblico si preferisce tenere quella di prima, prima
+   di unire il ramo basta rimettere i due file `favicon.ico` e `apple-touch-icon.png` di `main` e togliere le righe delle
+   icone nuove in `src/routes/__root.tsx`.
 2. Il **colore della barra del browser** sul telefono: verde chiaro (oggi) o scuro come il gestionale.
 3. Usare la classe `tabular` nei riepiloghi dei prezzi (cambia solo l'allineamento delle cifre).
+
+## Attenzione: cosa cambia sul sito di oggi quando il ramo viene unito
+Anche con RentHub come motore, tre cose si vedono: l'icona del browser, i colori di stato (errori più scuri, pallino «live»
+delle landing nel verde di stato del gestionale) e il contorno blu del fuoco da tastiera su link e pulsanti. Vanno approvate
+dal responsabile sulle schermate prima/dopo. Dopo la revisione indipendente il contorno non compare più nei campi di testo
+al clic né attorno a finestre e menu.
 
 ## Prove
 Schermate prima/dopo in locale, computer e telefono, di 10 pagine: `prove-locali/prima` e `prove-locali/dopo`
