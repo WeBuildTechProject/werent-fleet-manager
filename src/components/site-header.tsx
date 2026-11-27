@@ -32,7 +32,8 @@ function LangSwitch() {
           onClick={() => setLang(code)}
           aria-pressed={lang === code}
           className={cn(
-            "rounded-full px-2 py-0.5 text-xs font-bold uppercase transition-colors",
+            // (audit del 27/11/2026) Bersaglio al tocco di almeno 24 px.
+            "min-h-6 min-w-8 rounded-full px-2 py-0.5 text-xs font-bold uppercase transition-colors",
             lang === code
               ? "bg-primary text-primary-foreground"
               : "text-muted-foreground hover:text-foreground",

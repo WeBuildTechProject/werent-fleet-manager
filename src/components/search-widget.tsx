@@ -130,6 +130,7 @@ function BranchPicker({
               autoFocus
               value={query}
               onChange={(e) => setQuery(e.target.value)}
+              aria-label={t("Cerca una sede: aeroporto, città o indirizzo", "Search a location: airport, city or address")}
               placeholder={t("Aeroporto, città o indirizzo", "Airport, city or address")}
               className={baseField}
             />
@@ -528,6 +529,7 @@ export function SearchWidget({
             className={baseField}
             value={promo}
             onChange={(e) => setPromo(e.target.value)}
+            aria-label={t("Codice promo (opzionale)", "Promo code (optional)")}
             placeholder={t("Convenzione o promo", "Agreement or promo")}
             maxLength={24}
           />

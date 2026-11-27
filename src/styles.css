@@ -177,6 +177,13 @@
   outline-offset: 2px;
 }
 
+/* (audit del 27/11/2026) Bersagli al tocco alti almeno 24 px per i link del piè di pagina (WCAG 2.5.8). */
+#site-footer a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+}
+
 /* Prezzi e numeri allineati in colonna, come nelle tabelle del gestionale. */
 @utility tabular {
   font-variant-numeric: tabular-nums;

@@ -343,7 +343,7 @@ function HomePage() {
                 <Link
                   to="/prenota"
                   search={{ from: b.code }}
-                  className="mt-5 inline-flex items-center gap-2 text-sm font-bold text-primary-soft hover:underline"
+                  className="mt-5 inline-flex min-h-6 items-center gap-2 text-sm font-bold text-primary-soft hover:underline"
                 >
                   {t("Prenota da qui", "Book from here")}
                   <ArrowRight className="size-4" aria-hidden />

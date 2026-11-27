@@ -33,6 +33,10 @@ const GOOGLE_TAG_CONNECT = [
   "https://pagead2.googlesyndication.com",
 ].join(" ");
 
+// Turnstile (verifica antispam di Cloudflare) è spento finché manca la chiave della pagina: solo allora il suo dominio
+// entra tra quelli ammessi per i riquadri. Gli script da https sono già ammessi.
+const TURNSTILE_FRAME = import.meta.env["VITE_TURNSTILE_SITE_KEY"] ? " https://challenges.cloudflare.com" : "";
+
 function contentSecurityPolicy(): string {
   return [
     "default-src 'self'",
@@ -47,7 +51,7 @@ function contentSecurityPolicy(): string {
     "child-src 'self' blob:",
     // RentHub (motore di prenotazione, iframe) e Google Maps (embed sede) —
     // gli unici due iframe di terze parti usati dal sito pubblico.
-    "frame-src 'self' https://werentsardegna.renthubsoftware.com https://www.google.com https://td.doubleclick.net https://www.googletagmanager.com",
+    `frame-src 'self' https://werentsardegna.renthubsoftware.com https://www.google.com https://td.doubleclick.net https://www.googletagmanager.com${TURNSTILE_FRAME}`,
     "object-src 'none'",
     "base-uri 'self'",
     "form-action 'self'",
