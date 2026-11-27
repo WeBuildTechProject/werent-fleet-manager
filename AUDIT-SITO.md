@@ -24,6 +24,12 @@ Google Ads e tracciamento non toccati; niente pubblicato.
    delle funzioni server (XSS riflesso). La versione corretta è la 1.169.7 o successiva. **Vale anche per il sito oggi online.**
    Ho provato l'aggiornamento: con la sola 1.169.7 e poi anche con il router 1.170.46 il sito **non si compila più** (i pacchetti
    TanStack vanno aggiornati tutti insieme, con la configurazione Lovable e Vite 8.4). Sono tornato alle versioni di prima.
+   **Seconda prova (27/11 sera), cosa ho capito**: aggiornando insieme `@tanstack/react-start@1.169.7`,
+   `@tanstack/react-router@1.170.46` e `@tanstack/router-plugin@1.169.0` (senza `npm dedupe`, che rompe la libreria delle
+   email) il sito **si compila**, ma nella versione corretta le funzioni server non hanno più `.inputValidator(...)`: il
+   metodo si chiama `.validator(...)`. Vanno rinominate le 39 chiamate in `src/` e riprovate tutte le funzioni (prenotazione,
+   area clienti, vecchio gestionale). Non l'ho fatto: tocca tutto il lato server di un progetto collegato a Lovable, e va
+   fatto con chi lo pubblica. Sono tornato di nuovo alle versioni di prima.
    *Da fare*: aggiornamento coordinato di tutti i pacchetti `@tanstack/*` e di `vite`, in una sessione dedicata, con la prova
    `scripts/prova-prenotazione-locale.mjs` e le schermate. Finché non è fatto: le pagine pubbliche non mostrano dati
    personali e la politica dei contenuti (CSP) limita i danni, ma il punto resta alto.
