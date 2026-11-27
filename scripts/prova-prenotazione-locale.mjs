@@ -45,6 +45,8 @@ const paga = (page) => page.getByRole("button", { name: /^(Paga|Pay)/ });
 const browser = await chromium.launch();
 const errors = [];
 try {
+  // Ogni prova parte da zero (il gestionale finto tiene in memoria quello che riceve).
+  await fetch(FINTO + "/__prova/azzera", { method: "POST" });
   await imposta({ online: true, esito: "confermata" });
   const ctx = await browser.newContext({ locale: "it-IT", timezoneId: "Europe/Rome", viewport: { width: 1280, height: 900 } });
   const page = await ctx.newPage();

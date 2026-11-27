@@ -62,6 +62,12 @@ createServer(async (req, res) => {
   const p = url.pathname;
 
   if (p === "/__prova/stato") return send(res, 200, { online: state.online, bookings: state.bookings, calls: state.calls, holds: [...state.holds.values()] });
+  if (p === "/__prova/azzera" && req.method === "POST") {
+    Object.assign(state, { online: true, esito: "confermata", bookings: [], calls: [], counter: 0 });
+    state.idempotency.clear();
+    state.holds.clear();
+    return send(res, 200, { ok: true });
+  }
   if (p === "/__prova/config" && req.method === "POST") {
     Object.assign(state, body);
     return send(res, 200, { ok: true });
