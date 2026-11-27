@@ -222,6 +222,8 @@ const choiceInput = tripInput.extend({
     .max(20)
     .default([]),
   insurancePackageId: z.string().uuid().nullish(),
+  /** Codice promo: lo valuta il gestionale (vale solo se è lo sconto più conveniente). */
+  couponCode: z.string().trim().max(40).nullish(),
 });
 
 function trip(t: z.infer<typeof tripInput>) {
@@ -271,6 +273,7 @@ export const werentQuote = createServerFn({ method: "POST" })
         categoryId: data.categoryId,
         extras: data.extras,
         insurancePackageId: data.insurancePackageId ?? null,
+        ...(data.couponCode ? { couponCode: data.couponCode } : {}),
       });
     }),
   );

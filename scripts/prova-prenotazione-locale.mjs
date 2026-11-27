@@ -82,8 +82,18 @@ try {
   must(!requests.some((u) => u.includes("challenges.cloudflare.com")), "Turnstile caricato senza chiavi (deve restare spento)");
   ok(`prenotazione completa: pagamento finto riuscito, esito «confermata» con il numero ${code}; consenso marketing «no», chiave solo lato server, Turnstile spento`);
 
-  // 2. Consenso marketing spuntato; ritorno da Stripe senza pagare; rinuncia.
+  // 2. Consenso marketing spuntato; codice promo sbagliato e poi giusto; ritorno da Stripe senza pagare; rinuncia.
   await compila(page, { marketing: true });
+  await page.locator("#promo").fill("NONESISTE");
+  await page.getByRole("button", { name: "Applica" }).click();
+  await page.getByTestId("promo-error").waitFor({ timeout: 30_000 });
+  must((await page.getByTestId("promo-error").textContent()).includes("non valido"), "codice promo sbagliato senza spiegazione");
+  await page.getByText("120,00 €").first().waitFor();
+  await page.locator("#promo").fill("prova10");
+  await page.getByRole("button", { name: "Applica" }).click();
+  await page.getByTestId("promo-ok").waitFor({ timeout: 30_000 });
+  await page.getByText("Coupon PROVA10 (10 %)").waitFor();
+  await page.getByText("108,00 €").first().waitFor();
   await paga(page).click();
   await page.waitForURL(/stripe-finto/, { timeout: 30_000 });
   await page.locator("#indietro").click();
@@ -93,8 +103,10 @@ try {
   await page.getByRole("heading", { name: "Prenotazione non completata" }).waitFor({ timeout: 30_000 });
   s = await stato();
   must(s.bookings.length === 2 && s.bookings[1].body.marketingConsent === true, "consenso marketing spuntato non arrivato al gestionale");
+  must(s.bookings[1].body.couponCode === "prova10", "codice promo non arrivato al gestionale con la prenotazione");
+  must(!("couponCode" in b1.body) || b1.body.couponCode == null, "codice promo inviato senza che il cliente lo abbia scritto");
   must(s.bookings[1].idempotencyKey !== b1.idempotencyKey, "stessa Idempotency-Key per due tentativi diversi");
-  ok("consenso marketing spuntato arrivato al gestionale; ritorno senza pagare: «riprendi o rinuncia», la rinuncia libera il blocco");
+  ok("consenso marketing e codice promo arrivati al gestionale (codice sbagliato spiegato, prezzo senza sconto); ritorno senza pagare: «riprendi o rinuncia», la rinuncia libera il blocco");
 
   // 3. Pagamento arrivato tardi: rimborsata. Link di esito non valido.
   await imposta({ esito: "rimborsata" });

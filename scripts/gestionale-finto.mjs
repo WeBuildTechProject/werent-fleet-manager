@@ -32,6 +32,8 @@ function quoteFor(b) {
   const lines = [{ kind: "noleggio", code: null, label: `Noleggio ${d} giorni`, quantity: d, unitCents: daily, totalCents: d * daily }];
   for (const e of b.extras ?? []) if (e.quantity > 0) lines.push({ kind: "extra", code: "SEGGIOLINO", label: "Seggiolino", quantity: e.quantity * d, unitCents: 800, totalCents: Math.min(5600, 800 * d) * e.quantity });
   if (b.insurancePackageId) lines.push({ kind: "protezione", code: "PLUS", label: "Protezione di prova", quantity: d, unitCents: 1500, totalCents: 1500 * d });
+  // Codice promo di prova: PROVA10 toglie il 10 % dal noleggio.
+  if (b.couponCode && b.couponCode.toUpperCase() === "PROVA10") lines.push({ kind: "sconto", code: "PROVA10", label: "Coupon PROVA10 (10 %)", quantity: 1, unitCents: -Math.round(d * daily * 0.1), totalCents: -Math.round(d * daily * 0.1) });
   return { days: d, dailyRateCents: daily, lines, totalCents: lines.reduce((a, l) => a + l.totalCents, 0), afterHoursPickup: false, afterHoursReturn: false };
 }
 function holdView(h) {
@@ -92,6 +94,7 @@ createServer(async (req, res) => {
 
   if (path === "/config") return send(res, 200, { branches, categories, extras, protections, oneWay: [], rules: { driverAgeMin: 21, driverAgeMax: 80, minLeadHours: 2, holdMinutes: 15, advancePct: 20, fullPaymentWithinDays: 7, cancellationNoticeHours: 48, cancellationMinPenaltyCents: 8000, onlineBooking: { enabled: state.online, live: false, mode: "test" } } });
   if (path === "/search") return send(res, 200, { results: categories.map((c) => ({ categoryId: c.id, code: c.code, available: true, reason: null, quote: quoteFor({ ...body, categoryId: c.id }), depositCents: c.depositCents })) });
+  if ((path === "/quote" || path === "/bookings") && body?.couponCode && body.couponCode.toUpperCase() !== "PROVA10") return fail(res, 422, "invalid_coupon", `Coupon ${body.couponCode} non valido o scaduto`);
   if (path === "/quote") {
     const q = quoteFor(body);
     const pay = Math.round(q.totalCents * 0.2);

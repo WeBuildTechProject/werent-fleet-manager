@@ -182,6 +182,7 @@ export function PrenotaWerentPage() {
             category={category}
             row={row}
             trip={trip}
+            initialPromo={search.promo ?? ""}
             onBack={() => {
               setChosen(null);
               void navigate({ search: ({ code: _c, ...s }) => s, replace: true });
@@ -367,8 +368,10 @@ function BookingForm({
   category,
   row,
   trip,
+  initialPromo,
   onBack,
 }: {
+  initialPromo: string;
   config: WConfig;
   category: WCategory;
   row: WSearchRow | null;
@@ -394,6 +397,11 @@ function BookingForm({
   const online = config.rules.onlineBooking?.enabled !== false;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Codice promo: arriva dal modulo di ricerca o si scrive qui; lo valuta il gestionale. Se non vale, il prezzo resta
+  // quello senza codice e sotto il campo compare il motivo.
+  const [promoInput, setPromoInput] = useState(initialPromo);
+  const [coupon, setCoupon] = useState<string | null>(initialPromo.trim() || null);
+  const [couponError, setCouponError] = useState<string | null>(null);
   // Una chiave per tentativo: doppio clic o ricarica non creano due prenotazioni.
   const idemKey = useRef(`web-${crypto.randomUUID()}`);
 
@@ -402,19 +410,25 @@ function BookingForm({
     .filter(([, q]) => q > 0)
     .map(([extraId, quantity]) => ({ extraId, quantity }));
   const quote = useQuery({
-    queryKey: ["werent-quote", trip, category.id, protectionId, extrasList, validBirth],
-    queryFn: async () =>
-      unwrap(
-        await quoteFn({
-          data: {
-            ...trip,
-            categoryId: category.id,
-            insurancePackageId: protectionId,
-            extras: extrasList,
-            driverBirthDate: validBirth,
-          },
-        }),
-      ),
+    queryKey: ["werent-quote", trip, category.id, protectionId, extrasList, validBirth, coupon],
+    queryFn: async () => {
+      const data = {
+        ...trip,
+        categoryId: category.id,
+        insurancePackageId: protectionId,
+        extras: extrasList,
+        driverBirthDate: validBirth,
+      };
+      if (coupon) {
+        const r = await quoteFn({ data: { ...data, couponCode: coupon } });
+        if (r.ok) return r.data;
+        if (r.code !== "invalid_coupon" && r.code !== "coupon_customer_limit") throw new Error(r.message);
+        // Codice non valido: lo si dice al cliente e si mostra il prezzo senza codice.
+        setCouponError(r.message);
+        setCoupon(null);
+      }
+      return unwrap(await quoteFn({ data }));
+    },
     placeholderData: (prev) => prev,
   });
 
@@ -441,6 +455,7 @@ function BookingForm({
         categoryId: category.id,
         insurancePackageId: protectionId,
         extras: extrasList,
+        couponCode: coupon,
         driverBirthDate: validBirth!,
         customer,
         flightNumber: flight || null,
@@ -588,6 +603,48 @@ function BookingForm({
             </div>
           </section>
         )}
+
+        {/* codice promo */}
+        <section className="space-y-2">
+          <Label htmlFor="promo">{t("Codice promo (facoltativo)", "Promo code (optional)")}</Label>
+          <div className="flex max-w-md gap-2">
+            <Input
+              id="promo"
+              value={promoInput}
+              maxLength={40}
+              autoComplete="off"
+              onChange={(e) => {
+                setPromoInput(e.target.value);
+                setCouponError(null);
+              }}
+            />
+            <Button
+              type="button"
+              variant="outline"
+              className="rounded-full"
+              disabled={quote.isFetching || promoInput.trim() === (coupon ?? "")}
+              onClick={() => {
+                setCouponError(null);
+                setCoupon(promoInput.trim() || null);
+              }}
+            >
+              {t("Applica", "Apply")}
+            </Button>
+          </div>
+          {couponError && (
+            <p role="alert" className="text-sm text-destructive" data-testid="promo-error">
+              {couponError}
+            </p>
+          )}
+          {coupon && !couponError && !quote.isFetching && quote.data && (
+            <p className="text-sm text-muted-foreground" data-testid="promo-ok">
+              {t(
+                "Codice applicato: lo sconto, se è il più conveniente, è nel riepilogo.",
+                "Code applied: the discount, if it is the best one, is shown in the summary.",
+              )}
+            </p>
+          )}
+        </section>
 
         {/* dati */}
         <section className="space-y-3">
