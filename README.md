@@ -41,3 +41,22 @@ npm run dev
 Il sito non calcola prezzi: chiama l'API del gestionale dalle funzioni server (`src/lib/werent-booking.functions.ts`),
 con la chiave che resta sul server. Prova sul Mac: vedi `.env.werent.example` (porta del sito 3000, API 8080;
 nel gestionale l'impostazione «Indirizzo del sito» va messa a `http://localhost:3000` durante le prove).
+
+### Aggiornamento del 27/11/2026 (ramo locale `prenotazione-nativa`, non pubblicato)
+
+Il sito segue l'API del gestionale descritta in `werent-management-system/docs/werent/API-SITO.md`:
+
+- **Nessun numero di prenotazione finché il cliente non paga.** `POST /bookings` crea solo il blocco temporaneo
+  dell'auto e la pagina di pagamento Stripe. Dopo il pagamento il cliente torna su **`/prenotazione/esito?h=…&t=…`**
+  (`src/routes/prenotazione.esito.tsx`), che chiede l'esito al gestionale: confermata (con il numero WR e il link
+  «Vedi la prenotazione»), in verifica, pagamento non completato (riprendi o rinuncia), non riuscita, rimborsata.
+- **Prenotazioni online spente nel gestionale** (`rules.onlineBooking.enabled = false`): il sito mostra ricerca e
+  prezzi ma al posto del pagamento compare «chiamaci o scrivici».
+- **Consenso marketing**: casella facoltativa, mai preselezionata; il valore va al gestionale, che lo registra con data e
+  canale «sito». Le due accettazioni obbligatorie (condizioni e privacy) restano separate.
+- **Antispam** (`src/lib/antispam.server.ts`): indirizzo reale del visitatore da `CF-Connecting-IP`, limite di
+  richieste per indirizzo (ricerca, preventivo, prenotazione, esito), campo trappola invisibile nel modulo.
+- **Turnstile predisposto e SPENTO**: si accende solo mettendo tutte e due le chiavi, `VITE_TURNSTILE_SITE_KEY`
+  (pagina) e `TURNSTILE_SECRET_KEY` (segreto del server). Senza chiavi il sito non carica nulla da Cloudflare per
+  questa verifica. Accenderlo è una decisione del responsabile (va citato nell'informativa privacy).
+- L'iframe RentHub resta il motore in uso: la prenotazione nativa parte solo con `VITE_BOOKING_ENGINE=werent`.

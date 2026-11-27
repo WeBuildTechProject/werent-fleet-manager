@@ -26,6 +26,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
+import { Turnstile, TURNSTILE_SITE_KEY } from "@/components/booking/turnstile";
+import { company } from "@/lib/company";
 import { categoryPhoto, eur, fmtDay } from "@/lib/werent-ui";
 import { useI18n } from "@/lib/i18n";
 import { storedUtm } from "@/lib/tracking";
@@ -47,7 +49,8 @@ import {
  * Prenotazione nativa collegata al gestionale We Rent (lotto 7b).
  * 1. risultati per categoria (disponibilità e prezzo dal gestionale);
  * 2. protezione, servizi, dati del conducente e consensi, con riepilogo aggiornato dal gestionale;
- * 3. pagamento sulla pagina sicura di Stripe; il ritorno è la pagina «la mia prenotazione».
+ * 3. pagamento sulla pagina sicura di Stripe; il ritorno è la pagina di esito /prenotazione/esito (il numero di
+ *    prenotazione nasce solo a pagamento riuscito).
  */
 const routeApi = getRouteApi("/prenota");
 
@@ -383,7 +386,12 @@ function BookingForm({
   const [notes, setNotes] = useState("");
   const [terms, setTerms] = useState(false);
   const [privacy, setPrivacy] = useState(false);
+  // Consenso marketing: facoltativo e mai preselezionato (parte sempre da «no»).
   const [marketing, setMarketing] = useState(false);
+  // Antispam: campo trappola (invisibile, le persone lo lasciano vuoto) e Turnstile, spento finché mancano le chiavi.
+  const [trap, setTrap] = useState("");
+  const [turnstile, setTurnstile] = useState<string | null>(null);
+  const online = config.rules.onlineBooking?.enabled !== false;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // Una chiave per tentativo: doppio clic o ricarica non creano due prenotazioni.
@@ -420,6 +428,8 @@ function BookingForm({
     customer.phone.trim().length >= 5 &&
     terms &&
     privacy &&
+    (!TURNSTILE_SITE_KEY || turnstile) &&
+    online &&
     quote.data?.available;
 
   const submit = async () => {
@@ -438,6 +448,8 @@ function BookingForm({
         acceptTerms: true,
         acceptPrivacy: true,
         marketingConsent: marketing,
+        turnstileToken: turnstile,
+        website: trap || null,
         idempotencyKey: idemKey.current,
       },
     }).catch((e: unknown) => ({
@@ -681,6 +693,21 @@ function BookingForm({
               "I'd like to receive We Rent offers and news (optional).",
             )}
           </Consent>
+          {/* Campo trappola: fuori dallo schermo, escluso dalla tastiera e dai lettori di schermo. */}
+          <div aria-hidden="true" className="absolute -left-[9999px] h-0 w-0 overflow-hidden">
+            <label>
+              Website
+              <input
+                type="text"
+                name="website"
+                tabIndex={-1}
+                autoComplete="off"
+                value={trap}
+                onChange={(e) => setTrap(e.target.value)}
+              />
+            </label>
+          </div>
+          <Turnstile lang={lang} onToken={setTurnstile} />
         </section>
       </div>
 
@@ -707,6 +734,25 @@ function BookingForm({
           {error && (
             <p role="alert" className="rounded-lg bg-destructive/10 p-3 text-sm text-destructive">
               {error}
+            </p>
+          )}
+          {!online && (
+            <p role="status" className="rounded-lg bg-muted p-3 text-sm" data-testid="online-off">
+              {t(
+                "La prenotazione online non è ancora attiva. Per prenotare questo veicolo chiamaci o scrivici: ",
+                "Online booking is not active yet. To book this vehicle call or write to us: ",
+              )}
+              <a className="font-semibold underline" href={company.phoneHref}>
+                {company.phone}
+              </a>
+              {" · "}
+              <a className="font-semibold underline" href={company.whatsapp} target="_blank" rel="noreferrer">
+                WhatsApp
+              </a>
+              {" · "}
+              <a className="font-semibold underline" href={`mailto:${company.email}`}>
+                {company.email}
+              </a>
             </p>
           )}
           <Button

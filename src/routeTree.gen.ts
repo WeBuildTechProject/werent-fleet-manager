@@ -29,6 +29,7 @@ import { Route as VeicoliCommercialiRouteImport } from './routes/veicoli-commerc
 import { Route as AuthenticatedGestionaleRouteImport } from './routes/_authenticated/gestionale'
 import { Route as AreaClientiAccediRouteImport } from './routes/area-clienti.accedi'
 import { Route as PrenotazioneCodeRouteImport } from './routes/prenotazione.$code'
+import { Route as PrenotazioneEsitoRouteImport } from './routes/prenotazione.esito'
 import { Route as AuthenticatedGestionaleIndexRouteImport } from './routes/_authenticated/gestionale.index'
 import { Route as AuthenticatedGestionaleAnalyticsRouteImport } from './routes/_authenticated/gestionale.analytics'
 import { Route as AuthenticatedGestionaleCalendarioRouteImport } from './routes/_authenticated/gestionale.calendario'
@@ -148,6 +149,11 @@ const AreaClientiAccediRoute = AreaClientiAccediRouteImport.update({
 const PrenotazioneCodeRoute = PrenotazioneCodeRouteImport.update({
   id: '/prenotazione/$code',
   path: '/prenotazione/$code',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PrenotazioneEsitoRoute = PrenotazioneEsitoRouteImport.update({
+  id: '/prenotazione/esito',
+  path: '/prenotazione/esito',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthenticatedGestionaleIndexRoute =
@@ -291,6 +297,7 @@ export interface FileRoutesByFullPath {
   '/gestionale': typeof AuthenticatedGestionaleRouteWithChildren
   '/area-clienti/accedi': typeof AreaClientiAccediRoute
   '/prenotazione/$code': typeof PrenotazioneCodeRoute
+  '/prenotazione/esito': typeof PrenotazioneEsitoRoute
   '/gestionale/analytics': typeof AuthenticatedGestionaleAnalyticsRoute
   '/gestionale/calendario': typeof AuthenticatedGestionaleCalendarioRoute
   '/gestionale/cargos': typeof AuthenticatedGestionaleCargosRoute
@@ -331,6 +338,7 @@ export interface FileRoutesByTo {
   '/veicoli-commerciali': typeof VeicoliCommercialiRoute
   '/area-clienti/accedi': typeof AreaClientiAccediRoute
   '/prenotazione/$code': typeof PrenotazioneCodeRoute
+  '/prenotazione/esito': typeof PrenotazioneEsitoRoute
   '/gestionale/analytics': typeof AuthenticatedGestionaleAnalyticsRoute
   '/gestionale/calendario': typeof AuthenticatedGestionaleCalendarioRoute
   '/gestionale/cargos': typeof AuthenticatedGestionaleCargosRoute
@@ -375,6 +383,7 @@ export interface FileRoutesById {
   '/_authenticated/gestionale': typeof AuthenticatedGestionaleRouteWithChildren
   '/area-clienti/accedi': typeof AreaClientiAccediRoute
   '/prenotazione/$code': typeof PrenotazioneCodeRoute
+  '/prenotazione/esito': typeof PrenotazioneEsitoRoute
   '/_authenticated/gestionale/analytics': typeof AuthenticatedGestionaleAnalyticsRoute
   '/_authenticated/gestionale/calendario': typeof AuthenticatedGestionaleCalendarioRoute
   '/_authenticated/gestionale/cargos': typeof AuthenticatedGestionaleCargosRoute
@@ -418,6 +427,7 @@ export interface FileRouteTypes {
     | '/gestionale'
     | '/area-clienti/accedi'
     | '/prenotazione/$code'
+    | '/prenotazione/esito'
     | '/gestionale/analytics'
     | '/gestionale/calendario'
     | '/gestionale/cargos'
@@ -458,6 +468,7 @@ export interface FileRouteTypes {
     | '/veicoli-commerciali'
     | '/area-clienti/accedi'
     | '/prenotazione/$code'
+    | '/prenotazione/esito'
     | '/gestionale/analytics'
     | '/gestionale/calendario'
     | '/gestionale/cargos'
@@ -501,6 +512,7 @@ export interface FileRouteTypes {
     | '/_authenticated/gestionale'
     | '/area-clienti/accedi'
     | '/prenotazione/$code'
+    | '/prenotazione/esito'
     | '/_authenticated/gestionale/analytics'
     | '/_authenticated/gestionale/calendario'
     | '/_authenticated/gestionale/cargos'
@@ -544,6 +556,7 @@ export interface RootRouteChildren {
   VeicoliCommercialiRoute: typeof VeicoliCommercialiRoute
   AreaClientiAccediRoute: typeof AreaClientiAccediRoute
   PrenotazioneCodeRoute: typeof PrenotazioneCodeRoute
+  PrenotazioneEsitoRoute: typeof PrenotazioneEsitoRoute
   ApiPublicCronCargosRoute: typeof ApiPublicCronCargosRoute
   ApiPublicCronNotificationsRoute: typeof ApiPublicCronNotificationsRoute
   ApiPublicStripeWebhookRoute: typeof ApiPublicStripeWebhookRoute
@@ -692,6 +705,13 @@ declare module '@tanstack/react-router' {
       path: '/prenotazione/$code'
       fullPath: '/prenotazione/$code'
       preLoaderRoute: typeof PrenotazioneCodeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/prenotazione/esito': {
+      id: '/prenotazione/esito'
+      path: '/prenotazione/esito'
+      fullPath: '/prenotazione/esito'
+      preLoaderRoute: typeof PrenotazioneEsitoRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_authenticated/gestionale/': {
@@ -932,6 +952,7 @@ const rootRouteChildren: RootRouteChildren = {
   VeicoliCommercialiRoute: VeicoliCommercialiRoute,
   AreaClientiAccediRoute: AreaClientiAccediRoute,
   PrenotazioneCodeRoute: PrenotazioneCodeRoute,
+  PrenotazioneEsitoRoute: PrenotazioneEsitoRoute,
   ApiPublicCronCargosRoute: ApiPublicCronCargosRoute,
   ApiPublicCronNotificationsRoute: ApiPublicCronNotificationsRoute,
   ApiPublicStripeWebhookRoute: ApiPublicStripeWebhookRoute,

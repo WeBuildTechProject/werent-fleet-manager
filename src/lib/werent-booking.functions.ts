@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
+import { allow, clientIp, verifyTurnstile } from "@/lib/antispam.server";
 import { romeToIso, WerentApiError, werentApi } from "@/lib/werent-api.server";
 
 /**
@@ -87,6 +88,8 @@ export type WRules = {
   fullPaymentWithinDays: number;
   cancellationNoticeHours: number;
   cancellationMinPenaltyCents: number;
+  /** Prenotazioni online accese nel gestionale? Se `enabled` è falso il sito mostra i prezzi ma non fa pagare. */
+  onlineBooking?: { enabled: boolean; live: boolean; mode: "test" | "live" };
 };
 export type WConfig = {
   branches: WBranch[];
@@ -127,16 +130,30 @@ export type WFullQuote = {
   payAtPickupCents: number;
   depositCents: number | null;
 };
+/**
+ * Risposta di POST /bookings: nessun numero di prenotazione finché il cliente non paga. C'è solo il blocco temporaneo
+ * dell'auto (hold), che si segue con GET /holds/:id sulla pagina /prenotazione/esito.
+ */
 export type WBookingCreated = {
-  code: string;
-  manageToken: string;
-  manageUrl: string;
+  holdId: string;
+  holdToken: string;
+  state: "in_attesa_pagamento";
+  expiresAt: string;
+  statusUrl: string;
   checkout: { url: string; expiresAt: string };
   payNow: { amountCents: number; full: boolean };
   payAtPickupCents: number;
   totalCents: number;
   depositCents: number | null;
-  paymentDueBy: string;
+};
+export type WHoldView = {
+  holdId: string;
+  state: "in_attesa_pagamento" | "in_verifica" | "confermata" | "non_riuscita" | "rimborsata";
+  expiresAt: string;
+  totalCents: number;
+  payNowCents: number;
+  payment: { url: string; amountCents: number; expiresAt: string } | null;
+  booking: { code: string; manageToken: string; manageUrl: string } | null;
 };
 export type WBookingView = {
   code: string;
@@ -224,23 +241,38 @@ export const werentConfig = createServerFn({ method: "GET" })
   .inputValidator((input: unknown) => z.object({ lang }).parse(input ?? {}))
   .handler(async ({ data }) => wrap(() => werentApi<WConfig>("GET", `/config?lang=${data.lang}`)));
 
+/** Troppe richieste dallo stesso indirizzo: stesso errore del gestionale (429), messaggio per il cliente. */
+function guard(scope: string, max: number, windowMs: number) {
+  if (!allow(scope, clientIp(), max, windowMs))
+    throw new WerentApiError(
+      429,
+      "too_many_requests",
+      "Troppe richieste in poco tempo: attendi un minuto e riprova",
+    );
+}
+const MINUTE = 60_000;
+
 export const werentSearch = createServerFn({ method: "POST" })
   .inputValidator((input: unknown) => tripInput.parse(input))
   .handler(async ({ data }) =>
-    wrap(() => werentApi<{ results: WSearchRow[] }>("POST", "/search", trip(data))),
+    wrap(() => {
+      guard("search", 40, MINUTE);
+      return werentApi<{ results: WSearchRow[] }>("POST", "/search", trip(data));
+    }),
   );
 
 export const werentQuote = createServerFn({ method: "POST" })
   .inputValidator((input: unknown) => choiceInput.parse(input))
   .handler(async ({ data }) =>
-    wrap(() =>
-      werentApi<WFullQuote>("POST", "/quote", {
+    wrap(() => {
+      guard("quote", 80, MINUTE);
+      return werentApi<WFullQuote>("POST", "/quote", {
         ...trip(data),
         categoryId: data.categoryId,
         extras: data.extras,
         insurancePackageId: data.insurancePackageId ?? null,
-      }),
-    ),
+      });
+    }),
   );
 
 const bookingInput = choiceInput.extend({
@@ -255,7 +287,12 @@ const bookingInput = choiceInput.extend({
   notes: z.string().trim().max(1000).nullish(),
   acceptTerms: z.literal(true),
   acceptPrivacy: z.literal(true),
+  /** Consenso marketing: facoltativo, mai preselezionato; il gestionale lo registra con data e canale «sito». */
   marketingConsent: z.boolean().default(false),
+  /** Gettone Turnstile: serve solo quando la verifica è accesa (chiavi presenti). */
+  turnstileToken: z.string().max(4096).nullish(),
+  /** Campo trappola, invisibile alle persone: se arriva pieno è un programma. */
+  website: z.string().max(200).nullish(),
   /** Generata dal browser una volta per tentativo: un doppio clic non crea due prenotazioni. */
   idempotencyKey: z.string().regex(/^[A-Za-z0-9_-]{8,80}$/),
 });
@@ -263,16 +300,77 @@ const bookingInput = choiceInput.extend({
 export const werentBook = createServerFn({ method: "POST" })
   .inputValidator((input: unknown) => bookingInput.parse(input))
   .handler(async ({ data }) => {
-    const { idempotencyKey, dateFrom: _a, timeFrom: _b, dateTo: _c, timeTo: _d, ...rest } = data;
-    return wrap(() =>
-      werentApi<WBookingCreated>(
+    const {
+      idempotencyKey,
+      turnstileToken,
+      website,
+      dateFrom: _a,
+      timeFrom: _b,
+      dateTo: _c,
+      timeTo: _d,
+      ...rest
+    } = data;
+    return wrap(async () => {
+      const ip = clientIp();
+      // Al massimo 6 tentativi di prenotazione in 10 minuti dallo stesso indirizzo.
+      guard("book", 6, 10 * MINUTE);
+      const refused = new WerentApiError(
+        422,
+        "antispam",
+        "Non siamo riusciti a verificare la richiesta: ricarica la pagina e riprova, oppure contattaci",
+      );
+      if (website) throw refused;
+      if (!(await verifyTurnstile(turnstileToken, ip))) throw refused;
+      return werentApi<WBookingCreated>(
         "POST",
         "/bookings",
         { ...rest, ...trip(data), driverBirthDate: data.driverBirthDate },
         { "idempotency-key": idempotencyKey },
-      ),
-    );
+      );
+    });
   });
+
+/* ------------------------------------------------------------------ blocco dell'auto durante il pagamento */
+
+const holdInput = z.object({
+  h: z.string().uuid(),
+  t: z.string().trim().min(10).max(128),
+});
+const holdPath = (d: z.infer<typeof holdInput>) => `/holds/${encodeURIComponent(d.h)}`;
+
+/** Esito del pagamento: di ritorno da Stripe il gestionale verifica subito l'incasso. */
+export const werentHold = createServerFn({ method: "POST" })
+  .inputValidator((input: unknown) => holdInput.parse(input))
+  .handler(async ({ data }) =>
+    wrap(() => {
+      guard("hold", 60, MINUTE);
+      return werentApi<WHoldView>("GET", `${holdPath(data)}?t=${encodeURIComponent(data.t)}`);
+    }),
+  );
+
+/** Riprendere il pagamento finché il blocco vale (pagina di Stripe chiusa per errore). */
+export const werentHoldPay = createServerFn({ method: "POST" })
+  .inputValidator((input: unknown) => holdInput.parse(input))
+  .handler(async ({ data }) =>
+    wrap(() => {
+      guard("hold-pay", 10, MINUTE);
+      return werentApi<{ checkout: { url: string; expiresAt: string }; amountCents: number }>(
+        "POST",
+        `${holdPath(data)}/pay`,
+        { t: data.t },
+      );
+    }),
+  );
+
+/** Rinuncia: l'auto si libera subito. */
+export const werentHoldCancel = createServerFn({ method: "POST" })
+  .inputValidator((input: unknown) => holdInput.parse(input))
+  .handler(async ({ data }) =>
+    wrap(() => {
+      guard("hold-cancel", 10, MINUTE);
+      return werentApi<{ hold: WHoldView }>("POST", `${holdPath(data)}/cancel`, { t: data.t });
+    }),
+  );
 
 const manageInput = z.object({
   code: z.string().trim().min(4).max(40),
