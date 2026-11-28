@@ -200,6 +200,7 @@ function BookingResultPage() {
                 params={{ code: hold.booking.code }}
                 search={{ t: hold.booking.manageToken }}
                 reloadDocument
+                rel="noreferrer"
               >
                 {t("Vedi la prenotazione", "View your booking")}
               </Link>

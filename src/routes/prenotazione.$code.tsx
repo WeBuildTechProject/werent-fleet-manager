@@ -12,7 +12,7 @@ import {
 } from "lucide-react";
 import { useEffect, useState } from "react";
 
-import { categoryPhoto, eur } from "@/lib/werent-ui";
+import { categoryPhoto, eur, safeCheckoutUrl } from "@/lib/werent-ui";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -21,7 +21,6 @@ import { company } from "@/lib/company";
 import { useI18n } from "@/lib/i18n";
 import { trackBookingConversion, useConsent } from "@/lib/tracking";
 import { cn } from "@/lib/utils";
-import { safeCheckoutUrl } from "@/lib/werent-ui";
 import {
   werentBooking,
   werentCancel,

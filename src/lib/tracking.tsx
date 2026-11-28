@@ -93,9 +93,17 @@ function loadGoogleTag() {
   });
   // (revisione del 27/11) Sulle pagine della prenotazione l'indirizzo contiene i codici personali del link (?t=…, ?h=…):
   // alla misurazione va l'indirizzo senza parametri. Chi ha accesso alle statistiche non deve poter aprire le prenotazioni.
-  const priv = window.location.pathname.startsWith("/prenotazione/")
-    ? { page_location: window.location.origin + window.location.pathname }
-    : undefined;
+  // (seconda revisione, 28/11) Lo stesso per la pagina di provenienza: arrivando da una pagina della prenotazione il
+  // browser la passa intera, codici compresi.
+  const cfg: Record<string, string> = {};
+  if (window.location.pathname.startsWith("/prenotazione/")) cfg["page_location"] = window.location.origin + window.location.pathname;
+  try {
+    const ref = new URL(document.referrer);
+    if (ref.origin === window.location.origin && ref.pathname.startsWith("/prenotazione/")) cfg["page_referrer"] = ref.origin + ref.pathname;
+  } catch {
+    // nessuna provenienza
+  }
+  const priv = Object.keys(cfg).length ? cfg : undefined;
   if (GA4_ID) w.gtag("config", GA4_ID, ...(priv ? [priv] : []));
   if (GOOGLE_ADS_ID) w.gtag("config", GOOGLE_ADS_ID, ...(priv ? [priv] : []));
   const script = document.createElement("script");

@@ -426,12 +426,20 @@ function BookingForm({
         if (r.ok) return r.data;
         if (r.code !== "invalid_coupon" && r.code !== "coupon_customer_limit") throw new Error(r.message);
         // Codice non valido: lo si dice al cliente e si mostra il prezzo senza codice.
+        // (seconda revisione, 28/11) Si svuota anche il campo: se il testo restava, «Paga» lo riapplicava ogni volta e non
+        // si arrivava mai al pagamento.
         setCouponError(r.message);
         setCoupon(null);
+        setPromoInput("");
       }
       return unwrap(await quoteFn({ data }));
     },
     placeholderData: (prev) => prev,
+    // (seconda revisione, 28/11) Il sito ha un limite di preventivi al minuto per visitatore: niente rilettura a ogni
+    // ritorno sulla scheda e un solo nuovo tentativo dopo un errore.
+    refetchOnWindowFocus: false,
+    staleTime: 30_000,
+    retry: 1,
   });
 
   const tier2 = category.protectionTier === 2;
@@ -453,12 +461,18 @@ function BookingForm({
     // invece di far pagare il prezzo pieno a chi pensava di avere lo sconto.
     if (promoInput.trim() !== (coupon ?? "")) {
       setCouponError(null);
-      setCoupon(promoInput.trim() || null);
+      const typed = promoInput.trim();
+      setCoupon(typed || null);
       setError(
-        t(
-          "Abbiamo applicato il codice promo che hai scritto: controlla il totale nel riepilogo e premi di nuovo Paga.",
-          "We applied the promo code you typed: check the total in the summary and press Pay again.",
-        ),
+        typed
+          ? t(
+              "Abbiamo applicato il codice promo che hai scritto: controlla il totale nel riepilogo e premi di nuovo Paga.",
+              "We applied the promo code you typed: check the total in the summary and press Pay again.",
+            )
+          : t(
+              "Abbiamo tolto il codice promo: controlla il totale nel riepilogo e premi di nuovo Paga.",
+              "We removed the promo code: check the total in the summary and press Pay again.",
+            ),
       );
       return;
     }
@@ -498,6 +512,7 @@ function BookingForm({
       if (r.code === "invalid_coupon" || r.code === "coupon_customer_limit") {
         setCouponError(r.message);
         setCoupon(null);
+        setPromoInput("");
       }
       return;
     }
@@ -511,7 +526,12 @@ function BookingForm({
   // Tornando indietro dalla pagina di pagamento il browser può riproporre la pagina com'era, con «Paga» spento.
   useEffect(() => {
     const back = (ev: PageTransitionEvent) => {
-      if (ev.persisted) setBusy(false);
+      if (!ev.persisted) return;
+      setBusy(false);
+      // (seconda revisione, 28/11) Chi torna indietro può cambiare i dati: chiave nuova e verifica antispam nuova.
+      idemKey.current = `web-${crypto.randomUUID()}`;
+      setTurnstile(null);
+      setTurnstileRound((n) => n + 1);
     };
     window.addEventListener("pageshow", back);
     return () => window.removeEventListener("pageshow", back);
@@ -797,7 +817,7 @@ function BookingForm({
           {/* Campo trappola: fuori dallo schermo, escluso dalla tastiera e dai lettori di schermo. */}
           <div aria-hidden="true" className="absolute -left-[9999px] h-0 w-0 overflow-hidden">
             <label>
-              Website
+              Non compilare
               <input
                 type="text"
                 name="wr_campo_vuoto"

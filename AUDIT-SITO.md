@@ -128,3 +128,25 @@ senza lunghezza massima nel modulo; icone `icon-192` e `icon-512` non richiamate
 **Nota sulla prova locale**: il limite di tentativi sta nella memoria del server; tra due giri di
 `scripts/prova-prenotazione-locale.mjs` a meno di 10 minuti il server locale del sito va riavviato.
 
+## Seconda revisione indipendente (28/11 04:17)
+
+Ricontrollate le correzioni M1–M8: M1, M2, M4, M7 e M8 reggono. Trovati e corretti:
+
+| | Cosa non andava | Correzione |
+| --- | --- | --- |
+| Alto | Codice promo rifiutato che restava nel campo: **Paga** lo riapplicava ogni volta e non si arrivava al pagamento (nato dalla correzione M6) | Il campo si svuota quando il codice viene rifiutato, dal preventivo o alla prenotazione; prova aggiunta nello script |
+| Medio | Con «Vedi la prenotazione» l'indirizzo dell'esito, codici compresi, poteva arrivare alla misurazione come pagina di provenienza (M5 chiuso a metà) | Link senza provenienza (`rel="noreferrer"`) e provenienza ripulita dei parametri quando è una pagina `/prenotazione/…` |
+| Medio | Il contorno blu non compariva sui pulsanti a pillola (Paga, Cerca) e sulle caselle: vinceva il loro anello verde di 1 px (da M3) | Anello dei pulsanti e delle caselle blu, 2 px, staccato di 2 px. **Cambia l'aspetto: da approvare sulle schermate** |
+| Basso | Campo promo svuotato: il messaggio diceva «abbiamo applicato» | Messaggio «abbiamo tolto il codice promo» |
+| Basso | Tornando indietro dal pagamento e cambiando i dati, il primo **Paga** falliva | Al ritorno: chiave del tentativo nuova e verifica antispam rifatta |
+| Basso | Preventivo riletto a ogni ritorno sulla scheda e riprovato 3 volte dopo un errore (avvicina il limite dei 40 al minuto) | Niente rilettura al ritorno, un solo nuovo tentativo |
+| Basso | Etichetta nascosta «Website» del campo trappola, doppio import | Sistemati |
+
+**Restano (bassi, non fatti)**: nella pagina della prenotazione, tornando indietro dal pagamento **Paga** e **Annulla**
+restano spenti finché non si ricarica; la pagina di esito «in verifica» rilegge ogni 10 secondi senza un termine; i campi
+del modulo di ricerca non hanno un segno di fuoco (come sul sito di oggi).
+
+**Non verificabile in locale**: cosa inviano davvero i tag di Google (va guardato in DebugView con i tag veri).
+
+**Prima di unire il ramo**: approvare le schermate (colori, fuoco). I due file non tracciati nella cartella del sito
+(`HANDOVER-GESTIONALE-WE-RENT.md`, `vehicles_20260930-11_26.xlsx`) non sono stati aggiunti e non vanno aggiunti.

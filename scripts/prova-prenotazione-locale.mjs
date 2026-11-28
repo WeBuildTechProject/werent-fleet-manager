@@ -93,6 +93,8 @@ try {
   await page.getByRole("button", { name: "Applica" }).click();
   await page.getByTestId("promo-error").waitFor({ timeout: 30_000 });
   must((await page.getByTestId("promo-error").textContent()).includes("non valido"), "codice promo sbagliato senza spiegazione");
+  // (seconda revisione, 28/11) Il codice rifiutato sparisce dal campo: se restava, «Paga» lo riapplicava senza fine.
+  must((await page.locator("#promo").inputValue()) === "", "codice promo rifiutato rimasto nel campo");
   await page.getByText("120,00 €").first().waitFor();
   // Codice scritto ma NON applicato: «Paga» lo applica e chiede di ricontrollare il totale, senza far pagare il prezzo pieno.
   await page.locator("#promo").fill("prova10");
