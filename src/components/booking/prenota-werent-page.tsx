@@ -404,8 +404,13 @@ function BookingForm({
   const [promoInput, setPromoInput] = useState(initialPromo);
   const [coupon, setCoupon] = useState<string | null>(initialPromo.trim() || null);
   const [couponError, setCouponError] = useState<string | null>(null);
-  // Una chiave per tentativo: doppio clic o ricarica non creano due prenotazioni.
+  // Una chiave per tentativo: doppio clic o ritorno dalla pagina di pagamento non creano due prenotazioni.
+  // (terza revisione, 28/11) La chiave resta la stessa finché i dati inviati non cambiano (`sentSig`): chi torna indietro
+  // dal pagamento senza cambiare nulla e ripreme «Paga» ritrova la STESSA pagina di pagamento. Con una chiave nuova a
+  // ogni ritorno il gestionale apriva un secondo blocco dell'auto e una seconda pagina di pagamento (due pagamenti
+  // possibili) e un coupon con limite per cliente risultava già usato.
   const idemKey = useRef(`web-${crypto.randomUUID()}`);
+  const sentSig = useRef<string | null>(null);
 
   const validBirth = /^\d{4}-\d{2}-\d{2}$/.test(birth) ? birth : null;
   const extrasList = Object.entries(extras)
@@ -430,7 +435,9 @@ function BookingForm({
         // si arrivava mai al pagamento.
         setCouponError(r.message);
         setCoupon(null);
-        setPromoInput("");
+        // (terza revisione) Si svuota solo se nel campo c'è ancora il codice rifiutato: se intanto il cliente ne sta
+        // scrivendo un altro, non glielo si cancella.
+        setPromoInput((p) => (p.trim() === coupon ? "" : p));
       }
       return unwrap(await quoteFn({ data }));
     },
@@ -438,7 +445,9 @@ function BookingForm({
     // (seconda revisione, 28/11) Il sito ha un limite di preventivi al minuto per visitatore: niente rilettura a ogni
     // ritorno sulla scheda e un solo nuovo tentativo dopo un errore.
     refetchOnWindowFocus: false,
-    staleTime: 30_000,
+    // (terza revisione) Con un codice promo il preventivo si rilegge sempre: il rifiuto è gestito durante la lettura, e
+    // con il risultato tenuto in memoria un codice rifiutato e riscritto subito compariva come «applicato».
+    staleTime: coupon ? 0 : 30_000,
     retry: 1,
   });
 
@@ -478,20 +487,27 @@ function BookingForm({
     }
     setBusy(true);
     setError(null);
+    const payload = {
+      ...trip,
+      categoryId: category.id,
+      insurancePackageId: protectionId,
+      extras: extrasList,
+      couponCode: coupon,
+      driverBirthDate: validBirth!,
+      customer,
+      flightNumber: flight || null,
+      notes: [notes.trim(), utmNote()].filter(Boolean).join("\n") || null,
+      acceptTerms: true as const,
+      acceptPrivacy: true as const,
+      marketingConsent: marketing,
+    };
+    // Dati diversi dall'ultimo invio: è un altro tentativo, con una chiave nuova. Dati uguali: stessa chiave.
+    const sig = JSON.stringify(payload);
+    if (sentSig.current !== null && sentSig.current !== sig) idemKey.current = `web-${crypto.randomUUID()}`;
+    sentSig.current = sig;
     const r = await bookFn({
       data: {
-        ...trip,
-        categoryId: category.id,
-        insurancePackageId: protectionId,
-        extras: extrasList,
-        couponCode: coupon,
-        driverBirthDate: validBirth!,
-        customer,
-        flightNumber: flight || null,
-        notes: [notes.trim(), utmNote()].filter(Boolean).join("\n") || null,
-        acceptTerms: true,
-        acceptPrivacy: true,
-        marketingConsent: marketing,
+        ...payload,
         turnstileToken: turnstile,
         website: trap || null,
         idempotencyKey: idemKey.current,
@@ -504,8 +520,9 @@ function BookingForm({
     if (!r.ok) {
       setError(r.message);
       setBusy(false);
-      // Dati cambiati dopo un errore: nuovo tentativo con una chiave nuova.
+      // Dopo un errore il tentativo successivo ha una chiave nuova (il gestionale ricorda anche le risposte di errore).
       idemKey.current = `web-${crypto.randomUUID()}`;
+      sentSig.current = null;
       setTurnstile(null);
       setTurnstileRound((n) => n + 1);
       // Codice promo rifiutato alla prenotazione (es. coupon personale): lo si dice accanto al campo e si toglie.
@@ -528,8 +545,8 @@ function BookingForm({
     const back = (ev: PageTransitionEvent) => {
       if (!ev.persisted) return;
       setBusy(false);
-      // (seconda revisione, 28/11) Chi torna indietro può cambiare i dati: chiave nuova e verifica antispam nuova.
-      idemKey.current = `web-${crypto.randomUUID()}`;
+      // (terza revisione, 28/11) Al ritorno si rifà SOLO la verifica antispam (il gettone è già stato usato). La chiave
+      // del tentativo NON cambia qui: cambia in «submit» se i dati sono diversi dall'ultimo invio.
       setTurnstile(null);
       setTurnstileRound((n) => n + 1);
     };
@@ -879,7 +896,8 @@ function BookingForm({
           <Button
             className="w-full rounded-full"
             size="lg"
-            disabled={!formOk || busy}
+            // (terza revisione) Mentre il preventivo si ricalcola il pulsante mostrerebbe l'importo di prima: resta spento.
+            disabled={!formOk || busy || quote.isFetching || quote.isPlaceholderData}
             onClick={() => void submit()}
           >
             {busy ? <Loader2 className="size-4 animate-spin" /> : <CreditCard className="size-4" />}

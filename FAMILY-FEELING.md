@@ -18,7 +18,7 @@ Il sito era già vicino: stessi caratteri (Archivo per i titoli, Manrope per il 
 | **Nero-inchiostro** | `#0a0e11` (menu, logo) | Quasi uguale | Valore esatto | **Fatto** |
 | **Colori di stato** | Errore `#b3261e`, riuscito `#1b7a3a`, attenzione `#9a6700`; il verde del marchio non è mai uno stato | Rosso più acceso, verde e giallo diversi | Valori del gestionale (i messaggi di errore diventano anche più leggibili) | **Fatto** |
 | **Caratteri** | Archivo 700–800 per i titoli, Manrope per il testo | Uguali | Nessuna modifica | Già allineato |
-| **Fuoco da tastiera** | Contorno blu `#2a78d6` di 2 px, sempre visibile | Anello verde, poco visibile sui fondi verdi | Contorno blu come nel gestionale su link, pulsanti e caselle (i campi di testo tengono il loro anello verde) | **Fatto** |
+| **Fuoco da tastiera** | Contorno blu `#2a78d6` di 2 px, sempre visibile | Anello verde, poco visibile sui fondi verdi | Contorno blu come nel gestionale su link, pulsanti e caselle (campi di testo, tendine, interruttori, schede e chiusure delle finestre tengono per ora il loro anello verde) | **Fatto** |
 | **Numeri** | Cifre allineate in colonna nelle tabelle | Cifre proporzionali | Classe `tabular` pronta per prezzi e riepiloghi | Pronta, da usare dove serve |
 | **Icone** | Tratto sottile, stile lineare | Lucide (tratto sottile, stile lineare) | Nessuna modifica: stessa famiglia visiva | Già allineato |
 | **Moduli** | Etichetta sopra il campo, errori in rosso sotto, asterisco solo se serve | Uguale nella prenotazione nativa | Nessuna modifica | Già allineato |

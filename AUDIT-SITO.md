@@ -151,3 +151,28 @@ riaccendono; la pagina di esito «in verifica», dopo una decina di minuti, rile
 
 **Prima di unire il ramo**: approvare le schermate (colori, fuoco). I due file non tracciati nella cartella del sito
 (`HANDOVER-GESTIONALE-WE-RENT.md`, `vehicles_20260930-11_26.xlsx`) non sono stati aggiunti e non vanno aggiunti.
+
+## Terza revisione indipendente (28/11 17:54)
+
+Ricontrollate le correzioni della seconda revisione. Reggono: misurazione, anello blu, rilettura più rada dell'esito,
+ritorno nella pagina della prenotazione. **Due difetti nati da quelle correzioni, corretti:**
+
+| | Cosa non andava | Correzione |
+| --- | --- | --- |
+| Alto | Tornando indietro dal pagamento il sito cambiava la chiave del tentativo: ripremendo **Paga** senza cambiare nulla il gestionale apriva un **secondo blocco dell'auto e una seconda pagina di pagamento** (due pagamenti possibili; un coupon con limite per cliente risultava già usato; con l'ultima auto «non più disponibile») | La chiave resta la stessa finché i dati non cambiano: chi torna e ripreme **Paga** ritrova la stessa pagina di pagamento. Al ritorno si rifà solo la verifica antispam |
+| Medio | Un codice promo rifiutato e riscritto entro 30 secondi compariva come «applicato» (il preventivo veniva preso dalla memoria) | Con un codice promo il preventivo si rilegge sempre |
+| Basso | Il campo promo poteva essere svuotato mentre il cliente scriveva un altro codice | Si svuota solo se contiene ancora il codice rifiutato |
+| Basso | **Paga** acceso con l'importo vecchio mentre il preventivo si ricalcola | Spento durante il ricalcolo |
+| Basso | Anello blu con uno stacco bianco sui fondi scuri | Lo stacco prende il colore del fondo della pagina (da guardare sulle schermate) |
+
+**Restano aperti**
+- **Da verificare con i tag veri di Google** (DebugView): nelle navigazioni interne senza ricarica, partendo da una pagina
+  `/prenotazione/…`, la misurazione potrebbe ricevere come provenienza l'indirizzo con i codici. Proposta: togliere `t` e `h`
+  dalla barra dopo la lettura, oppure ricaricare la pagina sui link in uscita da quelle pagine.
+- **Da decidere nel gestionale prima di accendere**: «un solo blocco per cliente e viaggio» (oggi il tetto è 2, provvisorio);
+  un nuovo tentativo dello stesso cliente dovrebbe chiudere il suo blocco precedente.
+- Dopo un errore di rete durante **Paga** il tentativo successivo ha una chiave nuova: se la prima richiesta era arrivata lo
+  stesso, nasce un secondo blocco (raro; legato al punto sopra).
+- Anello verde rimasto in tendine, interruttori, schede, chiusure delle finestre, calendario.
+
+**Non provato**: il ritorno indietro vero da Stripe (serve Stripe di test); la prova locale copre il resto.

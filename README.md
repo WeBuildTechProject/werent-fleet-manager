@@ -53,7 +53,7 @@ Il sito segue l'API del gestionale descritta in `werent-management-system/docs/w
 - **Prenotazioni online spente nel gestionale** (`rules.onlineBooking.enabled = false`): il sito mostra ricerca e
   prezzi ma al posto del pagamento compare «chiamaci o scrivici».
 - **Codice promo**: arriva dal modulo di ricerca o si scrive nel modulo; lo valuta il gestionale (`couponCode`). Se non vale,
-  sotto il campo compare il motivo, il campo si svuota e il prezzo resta quello senza codice. Un codice scritto e non
+  sotto il campo compare il motivo, il campo si svuota (se il cliente non sta già scrivendo un altro codice) e il prezzo resta quello senza codice. Un codice scritto e non
   applicato lo applicano **Paga** (che si ferma e chiede di ricontrollare il totale) e il tasto Invio.
 - **Consenso marketing**: casella facoltativa, mai preselezionata; il valore va al gestionale, che lo registra con data e
   canale «sito». Le due accettazioni obbligatorie (condizioni e privacy) restano separate.
