@@ -85,6 +85,16 @@ function ManageBookingPage() {
   });
   const b = q.data;
 
+  // (seconda revisione, 28/11) Tornando indietro dalla pagina di pagamento il browser può riproporre la pagina com'era,
+  // con «Paga» e «Annulla» spenti: si riaccendono.
+  useEffect(() => {
+    const back = (ev: PageTransitionEvent) => {
+      if (ev.persisted) setBusy(false);
+    };
+    window.addEventListener("pageshow", back);
+    return () => window.removeEventListener("pageshow", back);
+  }, []);
+
   useEffect(() => {
     if (b && esito === "ok" && b.state === "confermata" && b.paidCents > 0) {
       trackBookingConversion({

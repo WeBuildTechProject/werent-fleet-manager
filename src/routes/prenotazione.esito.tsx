@@ -70,7 +70,9 @@ function BookingResultPage() {
       const s = query.state.data?.state;
       if (s === "in_verifica" || (s === "in_attesa_pagamento" && esito === "ok")) {
         const n = query.state.dataUpdateCount;
-        return n < 5 ? 3000 : n < 12 ? 5000 : 10_000;
+        // (seconda revisione, 28/11) Dopo una decina di minuti senza esito si rilegge una volta al minuto: una scheda
+        // dimenticata aperta non deve chiedere al gestionale ogni 10 secondi per ore.
+        return n < 5 ? 3000 : n < 12 ? 5000 : n < 70 ? 10_000 : 60_000;
       }
       // Pagamento non completato: si rilegge quando scade il blocco, così i bottoni non restano dopo la scadenza.
       if (s === "in_attesa_pagamento" && query.state.data) {

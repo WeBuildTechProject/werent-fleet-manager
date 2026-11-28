@@ -142,9 +142,10 @@ Ricontrollate le correzioni M1–M8: M1, M2, M4, M7 e M8 reggono. Trovati e corr
 | Basso | Preventivo riletto a ogni ritorno sulla scheda e riprovato 3 volte dopo un errore (avvicina il limite dei 40 al minuto) | Niente rilettura al ritorno, un solo nuovo tentativo |
 | Basso | Etichetta nascosta «Website» del campo trappola, doppio import | Sistemati |
 
-**Restano (bassi, non fatti)**: nella pagina della prenotazione, tornando indietro dal pagamento **Paga** e **Annulla**
-restano spenti finché non si ricarica; la pagina di esito «in verifica» rilegge ogni 10 secondi senza un termine; i campi
-del modulo di ricerca non hanno un segno di fuoco (come sul sito di oggi).
+**Corretti subito dopo**: nella pagina della prenotazione, tornando indietro dal pagamento **Paga** e **Annulla** si
+riaccendono; la pagina di esito «in verifica», dopo una decina di minuti, rilegge una volta al minuto invece che ogni 10 secondi.
+
+**Resta (basso, non fatto)**: i campi del modulo di ricerca non hanno un segno di fuoco (come sul sito di oggi).
 
 **Non verificabile in locale**: cosa inviano davvero i tag di Google (va guardato in DebugView con i tag veri).
 
