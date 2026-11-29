@@ -33,7 +33,7 @@ Google Ads e tracciamento non toccati; niente pubblicato.
    metodo si chiama `.validator(...)`. Vanno rinominate le 39 chiamate in `src/` e riprovate tutte le funzioni (prenotazione,
    area clienti, vecchio gestionale). Non l'ho fatto: tocca tutto il lato server di un progetto collegato a Lovable, e va
    fatto con chi lo pubblica. Sono tornato di nuovo alle versioni di prima.
-   *Da fare*: aggiornamento coordinato di tutti i pacchetti `@tanstack/*` e di `vite`, in una sessione dedicata, con la prova
+   *Da fare (superato: vedi sopra e in fondo)*: aggiornamento coordinato di tutti i pacchetti `@tanstack/*` e di `vite`, in una sessione dedicata, con la prova
    `scripts/prova-prenotazione-locale.mjs` e le schermate. Finché non è fatto: le pagine pubbliche non mostrano dati
    personali e la politica dei contenuti (CSP) limita i danni, ma il punto resta alto.
 2. **Altre dipendenze con avvisi alti** — **non corretto**, tranne `seroval`, chiuso il 29/11 insieme al punto 1 (ripensamento dopo la revisione indipendente). `npm audit fix`
@@ -111,7 +111,7 @@ gestionale non arriva al browser; il contratto con l'API coincide campo per camp
 | M8 | Con Turnstile acceso, dopo un errore il gettone era già consumato | Il riquadro si rifà dopo ogni risposta non riuscita |
 
 **Da fare PRIMA di accendere la prenotazione nativa** (`VITE_BOOKING_ENGINE=werent`), non risolvibile dal solo sito:
-- il punto alto 1 (aggiornamento del framework);
+- il punto alto 1 (aggiornamento del framework): fatto in locale il 29/11, **va pubblicato**;
 - nel gestionale, un limite di richieste **per chiave del sito** più alto di quello per indirizzo: oggi tutti i visitatori del
   sito condividono 120 ricerche e 60 letture dell'esito al minuto (decisione e modifica nel gestionale);
 - accendere Turnstile (decisione del responsabile): il limite per indirizzo del sito è un freno, non una garanzia (vale per
