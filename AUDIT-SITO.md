@@ -13,14 +13,16 @@ Google Ads e tracciamento non toccati; niente pubblicato.
 
 | Gravità | Trovati | Corretti qui | Restano |
 | --- | --- | --- | --- |
-| Alto | 2 | 0 | 2 (aggiornamento del framework e delle altre dipendenze, da fare a parte) |
+| Alto | 2 | 1 (in locale, il 29/11: aggiornamento di sicurezza del framework) | 1 (altre dipendenze, da fare con chi pubblica); **il sito online resta scoperto finché non si pubblica** |
 | Medio | 5 | 5 | 0 |
 | Basso | 9 | 1 | 8 (annotati) |
 
 ## Alto
 
-1. **Pacchetto del framework con un difetto di sicurezza noto** — NON corretto, **da fare a parte**.
-   **Aggiornamento del 29/11: chiuso sul ramo locale, in un commit a parte** (vedi in fondo «Aggiornamento del framework»).
+1. **Pacchetto del framework con un difetto di sicurezza noto** — **chiuso il 29/11 sul ramo locale, in un commit a parte**
+   (vedi in fondo «Aggiornamento del framework»). **Quello che segue è la storia dei tentativi del 27/11, superata**: la
+   correzione esiste anche nella serie in uso (dalla 1.168.60), quindi non servono né il salto alla 1.169.7 né la rinomina
+   delle chiamate `.inputValidator` (38, non 39), che restano valide con un avviso di «deprecato».
    `@tanstack/react-start` 1.168.32 (e i suoi pacchetti collegati) ha un avviso «critico»: codice iniettabile nelle risposte
    delle funzioni server (XSS riflesso). La versione corretta è la 1.169.7 o successiva. **Vale anche per il sito oggi online.**
    Ho provato l'aggiornamento: con la sola 1.169.7 e poi anche con il router 1.170.46 il sito **non si compila più** (i pacchetti
@@ -34,7 +36,7 @@ Google Ads e tracciamento non toccati; niente pubblicato.
    *Da fare*: aggiornamento coordinato di tutti i pacchetti `@tanstack/*` e di `vite`, in una sessione dedicata, con la prova
    `scripts/prova-prenotazione-locale.mjs` e le schermate. Finché non è fatto: le pagine pubbliche non mostrano dati
    personali e la politica dei contenuti (CSP) limita i danni, ma il punto resta alto.
-2. **Altre dipendenze con avvisi alti** — **non corretto** (ripensamento dopo la revisione indipendente). `npm audit fix`
+2. **Altre dipendenze con avvisi alti** — **non corretto**, tranne `seroval`, chiuso il 29/11 insieme al punto 1 (ripensamento dopo la revisione indipendente). `npm audit fix`
    aggiornava `seroval`, `source-map-js` e `dompurify`, ma nel file dei pacchetti trascinava con sé altri 160 cambi (tra cui
    lo strumento di pubblicazione di Cloudflare e il suo motore), mai provati in una pubblicazione vera: ho rimesso
    `package-lock.json` uguale a quello di `main`. Questi aggiornamenti vanno fatti insieme al punto 1. Restano anche: `vite` 8.1.5 (avviso sullo strumento
@@ -241,3 +243,15 @@ mostra il motore nativo.
   le versioni per conto suo).
 - Non provato: la pubblicazione vera su Cloudflare e le funzioni dell'area clienti e del vecchio gestionale Lovable
   (spente con `VITE_PUBLIC_SITE_ONLY`): compilano e passano il controllo dei tipi, ma non sono state esercitate.
+
+### Revisione indipendente del commit di aggiornamento (29/11 09:44)
+
+«Il commit regge», nessun riscontro critico o alto: cambiano solo le tre dipendenze dichiarate (a versione fissa), tutti i
+pacchetti arrivano dal registro ufficiale con la loro impronta, l'unico file sorgente toccato è `src/routes/__root.tsx`,
+il critico rimasto (`shell-quote`) è solo negli strumenti di sviluppo. **Da sapere**: insieme al framework salgono
+`@tanstack/store` e `@tanstack/react-store` da 0.9.3 a 0.11.x (li usa solo il router; in una serie 0.x è un salto che
+può cambiare comportamenti): prima di pubblicare conviene allargare la prova a moduli, area clienti e ritorno dal
+pagamento. I «27 pacchetti cambiati» sono circa 24 voci modificate, una nuova e una tolta.
+**Prima di pubblicare sul sito vero**: verificare che chi pubblica installi da `package-lock.json`; rilanciare
+`npm audit` e la compilazione in quell'ambiente; provare le funzioni server spente in locale (area clienti, vecchio
+gestionale) e il ritorno vero da Stripe.
