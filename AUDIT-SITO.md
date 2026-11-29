@@ -20,6 +20,7 @@ Google Ads e tracciamento non toccati; niente pubblicato.
 ## Alto
 
 1. **Pacchetto del framework con un difetto di sicurezza noto** — NON corretto, **da fare a parte**.
+   **Aggiornamento del 29/11: chiuso sul ramo locale, in un commit a parte** (vedi in fondo «Aggiornamento del framework»).
    `@tanstack/react-start` 1.168.32 (e i suoi pacchetti collegati) ha un avviso «critico»: codice iniettabile nelle risposte
    delle funzioni server (XSS riflesso). La versione corretta è la 1.169.7 o successiva. **Vale anche per il sito oggi online.**
    Ho provato l'aggiornamento: con la sola 1.169.7 e poi anche con il router 1.170.46 il sito **non si compila più** (i pacchetti
@@ -176,3 +177,67 @@ ritorno nella pagina della prenotazione. **Due difetti nati da quelle correzioni
 - Anello verde rimasto in tendine, interruttori, schede, chiusure delle finestre, calendario.
 
 **Non provato**: il ritorno indietro vero da Stripe (serve Stripe di test); la prova locale copre il resto.
+
+## Aggiornamento del framework (29/11/2026, commit a parte)
+
+Chiude il punto **alto 1**. È un commit separato sul ramo locale `prenotazione-nativa`: si può tenere o togliere da solo.
+
+**Cosa ho capito.** Le prove precedenti puntavano alla 1.169.7, che è un salto di serie e toglie `.inputValidator(...)`.
+Non serve arrivare lì: la correzione di sicurezza è stata pubblicata anche nella **stessa serie** che usa il sito, dalla
+`@tanstack/react-start` **1.168.60** in poi (per `npm audit` sono a rischio le versioni fino alla 1.168.59, e il pacchetto
+interno `@tanstack/start-server-core` fino alla 1.169.38). Ho preso l'ultima della serie, la 1.168.61 (del 10/10/2026).
+Non ho preso la 1.170.0 proposta da `npm audit`: è uscita il 28/11 ed è un salto più grande.
+
+**Cosa è stato aggiornato** (solo questi tre in `package.json`, a versione fissa come prima; il resto lo trascinano loro):
+
+| Pacchetto | Prima | Dopo |
+| --- | --- | --- |
+| `@tanstack/react-start` | 1.168.32 | 1.168.61 |
+| `@tanstack/react-router` | 1.170.18 | 1.170.42 (quella che la 1.168.61 richiede) |
+| `@tanstack/router-plugin` | 1.168.23 | 1.168.43 (quella che la 1.168.61 richiede) |
+| interni: `start-server-core` | 1.169.17 | 1.169.40 |
+| interni: `start-plugin-core`, `start-client-core`, `router-core` | 1.171.24, 1.170.14, 1.171.15 | 1.171.50, 1.170.35, 1.171.35 |
+| trascinati: `seroval` | 1.6.4 | 1.8.2 (chiude anche il suo avviso alto) |
+
+In `package-lock.json` cambiano 27 pacchetti: i `@tanstack/*` del router e di Start, `seroval`, `seroval-plugins`, e pochi
+piccoli di contorno (`unplugin`, `vitefu`, `ansis`, `use-sync-external-store`, `zod` 4 interno agli strumenti TanStack).
+**Non cambiano** `vite` (8.1.5), `nitro`, la configurazione Lovable, lo strumento di pubblicazione di Cloudflare, `zod` del sito.
+Fatto con `npm install` dei tre pacchetti a versione esatta; niente `npm audit fix`, niente `npm dedupe`.
+
+**Cosa è cambiato nel codice**: una sola riga di tipo in `src/routes/__root.tsx` (più due righe di commento). Con il router
+nuovo l'errore passato alla pagina «Questa pagina non si è caricata» ha tipo `unknown` invece di `Error`; lì l'errore viene
+solo scritto nel registro e segnalato, quindi il comportamento è identico. Nessun testo, stile o pagina toccati.
+**Le 38 chiamate `.inputValidator(...)` NON sono state rinominate**: ho controllato nei tipi e nel codice installato
+(`node_modules/@tanstack/start-client-core/dist/esm/createServerFn.d.ts` e `.js`) che nella 1.168.61 esistono tutti e due i
+nomi, `.validator` e `.inputValidator` (segnato «deprecato»), e fanno la stessa cosa. Nessuna modifica a `vite.config.ts`.
+
+**Come è stato verificato** (tutto in locale, dati inventati):
+- controllo dei tipi `npx tsc --noEmit`: nessun errore;
+- compilazione di produzione (`npx vite build`): riuscita;
+- prova della prenotazione nativa con il gestionale finto (`scripts/prova-prenotazione-locale.mjs`): «Prova superata (6 punti)»;
+- navigazione a campione con il motore di oggi (RentHub), a 1280 e a 390 px: home, `/dove-siamo`, `/flotta`, `/contatti`,
+  `/noleggio-auto`, `/noleggio-van`, `/business`, `/prenota`, `/condizioni-generali`, `/privacy-policy`, più tre passaggi
+  interni senza ricarica: nessun errore JavaScript; l'iframe RentHub c'è in home, flotta, landing e `/prenota`. Uniche righe
+  rosse in console, già note: il servizio dei testi legali che in locale non risponde (punto 14) e la pagina inesistente (404 voluto).
+
+**Nota per le prove locali**: nella cartella c'è un file di ambiente locale che accende la prenotazione nativa. Per vedere
+il sito con RentHub il server va avviato con `VITE_BOOKING_ENGINE=` (vuoto) davanti al comando, altrimenti `/prenota`
+mostra il motore nativo.
+
+**Cosa dice ora `npm audit`**: da 24 avvisi (6 critici, 10 alti, 7 medi, 1 basso) a **18** (1 critico, 9 alti, 7 medi,
+1 basso). Chiusi i 5 critici di TanStack Start e l'alto di `seroval`.
+
+**Cosa resta**
+- 1 critico `shell-quote`: arriva dagli strumenti di sviluppo TanStack dentro la configurazione Lovable («apri il file
+  nell'editor»); funziona solo sul computer di chi sviluppa, non nel sito pubblicato. Si chiude aggiornando
+  `@lovable.dev/vite-tanstack-config`, da fare con chi pubblica.
+- Alti rimasti (punto 2, non toccati): `vite` 8.1.5 e `launch-editor` (solo server di sviluppo), lo strumento di
+  pubblicazione di Cloudflare con `miniflare`, `sharp`, `undici`, poi `source-map-js`, `brace-expansion`, `zod` 3.
+- Il server di sviluppo ora avvisa che `.inputValidator()` è deprecato: nella serie 1.169 sparisce. Al prossimo salto di
+  serie vanno rinominate le 38 chiamate in `.validator(...)` (rinomina pura, già accettata dalla versione di oggi).
+- **Il sito oggi online ha ancora la versione vecchia**: l'avviso si chiude davvero solo con una pubblicazione. Questo
+  commit tocca solo `package.json`, `package-lock.json` e una riga di tipo: può essere portato su `main` anche da solo,
+  prima del resto del ramo (decisione del responsabile; va verificato che Lovable usi `package-lock.json` e non rigeneri
+  le versioni per conto suo).
+- Non provato: la pubblicazione vera su Cloudflare e le funzioni dell'area clienti e del vecchio gestionale Lovable
+  (spente con `VITE_PUBLIC_SITE_ONLY`): compilano e passano il controllo dei tipi, ma non sono state esercitate.
