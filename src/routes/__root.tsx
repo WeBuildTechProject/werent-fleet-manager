@@ -46,7 +46,9 @@ function NotFoundComponent() {
   );
 }
 
-function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
+// Dal router 1.170.42 l'errore arriva con tipo «unknown» (può essere qualsiasi cosa lanciata):
+// qui serve solo per il registro e la segnalazione, quindi cambia solo il tipo, non il comportamento.
+function ErrorComponent({ error, reset }: { error: unknown; reset: () => void }) {
   console.error(error);
   const router = useRouter();
   useEffect(() => {
