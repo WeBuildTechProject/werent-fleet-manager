@@ -83,6 +83,10 @@ if ($ramo -ne "main") { Esci 1 "sei sul ramo '$ramo': il sito si pubblica da mai
 # Confronto del contenuto (non dello stato): la compilazione riscrive src/routeTree.gen.ts con altri fine riga.
 $sporchi = (GitElenco @("diff", "--name-only", "HEAD")) + (GitElenco @("diff", "--cached", "--name-only"))
 if ($sporchi) { Esci 1 "ci sono modifiche non committate:`n$sporchi" }
+# (revisione dell'11/12) Un file nuovo non committato in src o public finirebbe nel sito pubblicato senza essere nel commit
+# (per esempio i file «._*» del Mac): si toglie o si committa prima.
+$nuovi = GitElenco @("ls-files", "--others", "--exclude-standard", "--", "src", "public")
+if ($nuovi) { Esci 1 "file non committati in src o public (finirebbero nel sito):`n$nuovi" }
 GitOk @("fetch", "origin") | Out-Null
 $ErrorActionPreference = "Continue"
 & git merge-base --is-ancestor origin/main HEAD
