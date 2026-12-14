@@ -56,9 +56,10 @@ function contentSecurityPolicy(): string {
   return [
     "default-src 'self'",
     "script-src 'self' 'unsafe-inline' https:",
-    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+    // (P3, 14/12/2026) Caratteri serviti dal sito: niente più Google Fonts.
+    "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob: https:",
-    "font-src 'self' data: https://fonts.gstatic.com",
+    "font-src 'self' data:",
     // Google Analytics 4 e Google Ads (tag Google): senza questi domini gli invii di misurazione verrebbero bloccati.
     `connect-src 'self' ${SUPABASE_ORIGIN} ${SUPABASE_WS_ORIGIN} ${GOOGLE_TAG_CONNECT}`,
     "media-src 'self' blob:",

@@ -8,7 +8,11 @@
 import { Outlet, createFileRoute, notFound, redirect } from "@tanstack/react-router";
 
 import { testiDellaPagina } from "@/i18n/carica";
-import { LinguaProvider } from "@/i18n/contesto";
+import { AvvisoProvider } from "@/components/sito/avviso";
+import { NastroAnteprima } from "@/components/sito/nastro";
+import { Piede } from "@/components/sito/piede";
+import { Testata } from "@/components/sito/testata";
+import { LinguaProvider, useLingua } from "@/i18n/contesto";
 import { CHIAVI_COMUNI } from "@/i18n/gruppi";
 import { eLingua, infoLingua, linguaDaParametro, percorsoSenzaLingua } from "@/i18n/lingue";
 
@@ -36,7 +40,25 @@ function LayoutLingua() {
   const testi = Route.useLoaderData();
   return (
     <LinguaProvider lingua={linguaDaParametro(lang)} testi={testi}>
-      <Outlet />
+      <AvvisoProvider>
+        <Guscio />
+      </AvvisoProvider>
     </LinguaProvider>
+  );
+}
+
+/** Guscio delle pagine nuove (P3): salto al contenuto, nastro dell'anteprima, testata, pagina, piè. */
+function Guscio() {
+  const { t } = useLingua();
+  return (
+    <div className="sito">
+      <a className="salta" href="#contenuto">
+        {t("salta")}
+      </a>
+      <NastroAnteprima />
+      <Testata />
+      <Outlet />
+      <Piede />
+    </div>
   );
 }

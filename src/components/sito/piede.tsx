@@ -1,0 +1,55 @@
+/**
+ * Piè di pagina del sito nuovo (`disegnaPiede` della demo): colonne, dati legali della società, note legali, lingua.
+ * Dati della società da src/lib/company.ts (unica fonte del sito), non dalla demo. Niente app né social: non ci sono
+ * ancora (l'app è «in preparazione»).
+ */
+import { useLingua } from "@/i18n/contesto";
+import { company } from "@/lib/company";
+
+import { COLONNE_PIEDE, LEGALI, testoVoce } from "./menu";
+import { SceltaLingua } from "./scelta-lingua";
+
+export function Piede() {
+  const { t } = useLingua();
+  return (
+    <footer className="piede">
+      <div className="contenitore piede__griglia">
+        {COLONNE_PIEDE.map((c) => (
+          <div key={c.titolo}>
+            <h2>{t(c.titolo)}</h2>
+            <ul>
+              {c.voci.map((v) => (
+                <li key={v.chiave}>
+                  <a href={v.href}>{testoVoce(v.chiave, t)}</a>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
+      </div>
+      <div className="contenitore piede__fondo">
+        <p className="piede__copy">
+          <span>
+            <bdi dir="ltr" suppressHydrationWarning>
+              © {new Date().getFullYear()} {company.name}
+            </bdi>
+          </span>
+          <span>
+            {t("disegnaPiede.sede_legale")} <bdi dir="ltr">{company.legalAddress}</bdi>
+          </span>
+          <span>
+            {t("disegnaPiede.p_iva")} <bdi dir="ltr">IT{company.vat}</bdi>
+          </span>
+        </p>
+        <SceltaLingua dove="piede" />
+        <nav className="piede__legali" aria-label={t("disegnaPiede.note_legali")}>
+          {LEGALI.map((l) => (
+            <a key={l.chiave} href={l.href}>
+              {t(l.chiave)}
+            </a>
+          ))}
+        </nav>
+      </div>
+    </footer>
+  );
+}

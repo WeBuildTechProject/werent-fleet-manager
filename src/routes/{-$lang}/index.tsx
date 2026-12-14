@@ -1,5 +1,6 @@
 /**
- * Home nuova nelle 9 lingue (P2: indirizzi e testi; la grafica arriva col pacchetto P3, il resto della home col P4).
+ * Home nuova nelle 9 lingue, minima (P3): testata, foto grande con titolo e «Prenota», piè. Il resto della home
+ * (ricerca, riquadri, recensioni, domande) è il pacchetto P4.
  * Sostituisce la home di prima (src/routes/index.tsx, che resta nella storia di git e su main).
  */
 import { createFileRoute } from "@tanstack/react-router";
@@ -7,9 +8,13 @@ import { createFileRoute } from "@tanstack/react-router";
 import { testiDellaPagina } from "@/i18n/carica";
 import { LinguaProvider, useLingua } from "@/i18n/contesto";
 import { CHIAVI_HOME } from "@/i18n/gruppi";
-import { LINGUE, linguaDaParametro, percorsoInLingua } from "@/i18n/lingue";
+import { Hero, precaricaFotoHero } from "@/components/sito/hero";
+import { Icona } from "@/components/sito/icona";
+import { linguaDaParametro } from "@/i18n/lingue";
 import { creaTraduttore } from "@/i18n/risolvi";
 import { linkLingue } from "@/i18n/seo-lingue";
+
+const FOTO_HERO = "studio-suv";
 
 export const Route = createFileRoute("/{-$lang}/")({
   loader: ({ params }) => testiDellaPagina(linguaDaParametro(params.lang), CHIAVI_HOME),
@@ -27,7 +32,7 @@ export const Route = createFileRoute("/{-$lang}/")({
         { property: "og:description", content: descrizione },
         { property: "og:url", content: links[0]!.href },
       ],
-      links,
+      links: [...links, ...precaricaFotoHero(FOTO_HERO)],
     };
   },
   component: Home,
@@ -45,18 +50,19 @@ function Home() {
 function ContenutoHome() {
   const { t } = useLingua();
   return (
-    <main id="contenuto">
-      <h1>{t("h1_auto")}</h1>
-      <p>{t("mottoHTML.il_prezzo_totale_prima_di")}</p>
-      <ul>
-        {LINGUE.map((l) => (
-          <li key={l.codice}>
-            <a href={percorsoInLingua("/", l.codice)} lang={l.tag} hrefLang={l.tag}>
-              {l.nome}
-            </a>
-          </li>
-        ))}
-      </ul>
+    <main id="contenuto" tabIndex={-1}>
+      <Hero
+        foto={FOTO_HERO}
+        alt={t("altSfondo.immagine_illustrativa_suv_a_noleggio")}
+        titolo={t("h1_auto")}
+      >
+        <p className="hero4__riga">{t("mottoHTML.il_prezzo_totale_prima_di")}</p>
+        {/* La ricerca con date e sede arriva col pacchetto P4/P5: per ora si va alla prenotazione di oggi. */}
+        <a className="btn btn--primario btn--grande" href="/prenota">
+          {t("m_prenota")}
+          <Icona nome="freccia" />
+        </a>
+      </Hero>
     </main>
   );
 }
