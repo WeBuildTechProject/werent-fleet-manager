@@ -12,11 +12,13 @@
 # "anteprima-riservata"). Dice sempre ai motori di ricerca di non indicizzare. Codice: src/lib/anteprima.ts.
 # Anche i file statici passano dal cancello (assets.run_worker_first e collegamento ASSETS_ANTEPRIMA, vedi sotto) e i
 # log delle richieste sono spenti. Prima del deploy: scripts/prova-ingresso-anteprima.mjs sulla compilazione vera.
-# Dopo il deploy: la home e i file statici (llms.txt, /img, /assets, /font, icona) NON devono rispondere 200 a chi non
-# e' entrato (devono mandare all'accesso o rifiutare).
-# Se risponde aperta: ritorno automatico alla versione di prima (o ritiro dell'indirizzo) e STOP.
-# Esito: 0 pubblicato; 1 fermo prima del deploy; 2 deploy non riuscito; 3 controllo fallito e TORNATO INDIETRO (STOP);
-# 4 controllo fallito e ritorno non riuscito (URGENTE).
+# Dopo il deploy: la home e i file statici (llms.txt, /img, /assets, /font, icona) NON devono rispondere 2xx a chi non
+# e' entrato (devono mandare all'accesso o rifiutare). Senza risposta si riprova per circa 10 minuti, anche chiedendo
+# l'indirizzo al DNS 1.1.1.1 e forzando l'IP (la cache DNS di Windows puo' tenere il nome come inesistente).
+# Se risponde aperta (qualunque 2xx): ritorno automatico alla versione di prima (o ritiro dell'indirizzo) e STOP.
+# Esito: 0 pubblicata e verificata chiusa (o -Prova riuscita); 1 fermo prima del deploy; 2 deploy non riuscito;
+# 3 anteprima APERTA e TORNATO INDIETRO (STOP); 4 anteprima APERTA e ritorno non riuscito (URGENTE);
+# 5 pubblicata ma NON VERIFICATA (ne' chiusa ne' aperta per circa 10 minuti, motivo nel registro): da ricontrollare.
 param([switch]$Prova)
 $ErrorActionPreference = "Stop"
 $Scadenza = [DateTimeOffset]::Parse("2027-01-31T23:59:00+01:00")
@@ -33,7 +35,7 @@ function Annota([string]$riga) {
 }
 function Esci([int]$codice, [string]$motivo) {
   Annota "ESITO $codice : $motivo"
-  Write-Host "ESITO $codice : $motivo" -ForegroundColor $(if ($codice -eq 0) { "Green" } else { "Red" })
+  Write-Host "ESITO $codice : $motivo" -ForegroundColor $(if ($codice -eq 0) { "Green" } elseif ($codice -eq 5) { "Yellow" } else { "Red" })
   exit $codice
 }
 function GitOk([string[]]$a) {
@@ -56,43 +58,117 @@ function Passo([string]$nome, [string]$comando) {
   $out | Select-Object -Last 8 | ForEach-Object { Write-Host "  $_" }
   return @{ rc = $rc; out = ($out -join "`n") }
 }
+# --- inizio controllo dell'anteprima (lo estrae e lo prova scripts/controllo-anteprima.test.mjs) ---
 # L'anteprima e' "chiusa" se chi non e' entrato viene mandato all'accesso del gestionale (302 con Location che inizia
 # con https://gestionale.werentsrl.com/anteprima-accesso) oppure rifiutato dal Worker (403 con il segno
-# "anteprima-riservata"). "Aperta" = 200.
+# "anteprima-riservata"). (revisione del 14/12/2026, secondo giro) "APERTA" = QUALUNQUE risposta 2xx (non solo 200):
+# ritorno indietro e STOP. Ogni altra risposta, o nessuna risposta, e' "non verificata", sempre con il motivo.
 # (revisione del 14/12/2026, punto ALTO) Si controllano la home e i file statici veri della compilazione (llms.txt, un
-# file di /img, uno di /assets, uno di /font, l'icona): tutti chiusi, altrimenti l'anteprima e' "APERTA".
+# file di /img, uno di /assets, uno di /font, l'icona): tutti chiusi, altrimenti l'anteprima non e' verificata.
 $PercorsiControllo = @("/")
+# "Non verificata": si riprova per circa 10 minuti prima di arrendersi (esito 5).
+$AttesaMassimaS = 600
+$PausaS = 20
+# (revisione del 14/12/2026, secondo giro) Dopo il primo deploy la cache DNS di Windows teneva il nome come inesistente:
+# se la richiesta normale non ha risposta, si chiede l'indirizzo a un DNS esterno (1.1.1.1) e si riprova con l'IP
+# forzato (curl.exe --resolve: stesso nome, quindi stesso certificato e stesso Host).
+$RisolviIp = {
+  param([string]$nome)
+  $r = Resolve-DnsName -Name $nome -Server 1.1.1.1 -Type A -DnsOnly -QuickTimeout -ErrorAction Stop
+  return (@($r) | Where-Object { $_.IPAddress } | Select-Object -First 1).IPAddress
+}
+function ClassificaRisposta([int]$code, [string]$loc, [string]$corpo) {
+  if ($code -eq 302 -and $loc -and $loc.StartsWith("https://gestionale.werentsrl.com/anteprima-accesso")) { return "chiusa-gestionale" }
+  if ($code -eq 403 -and $corpo -match "anteprima-riservata") { return "chiusa-worker" }
+  if ($code -ge 200 -and $code -le 299) { return "APERTA (risposta $code)" }
+  if ($loc) { return "non verificata (risposta $code verso $loc)" }
+  return "non verificata (risposta $code)"
+}
+# Richiesta normale. Restituisce @{ code; loc; corpo }; senza risposta lancia un errore con il motivo.
+function RichiestaDiretta([string]$url) {
+  $ErrorActionPreference = "Continue"
+  $req = [Net.HttpWebRequest]::Create($url)
+  $req.AllowAutoRedirect = $false; $req.Timeout = 30000; $req.Headers.Add("Cache-Control", "no-cache")
+  $resp = $null
+  try { $resp = $req.GetResponse() } catch {
+    $e = $_.Exception
+    while ($e -and -not ($e -is [Net.WebException])) { $e = $e.InnerException }
+    if ($e -and $e.Response) { $resp = $e.Response }
+    else {
+      $m = if ($e) { "$($e.Status): $($e.Message)" } else { "$($_.Exception.Message)" }
+      if (-not $m.Trim()) { $m = "nessuna risposta, nessun messaggio di errore" }
+      throw $m
+    }
+  }
+  try {
+    $corpo = ""; try { $corpo = (New-Object IO.StreamReader($resp.GetResponseStream())).ReadToEnd() } catch { }
+    return @{ code = [int]$resp.StatusCode; loc = "$($resp.Headers['Location'])"; corpo = $corpo }
+  } finally { $resp.Close() }
+}
+# Richiesta con l'IP forzato (curl.exe di Windows). Restituisce @{ code; loc; corpo }; senza risposta lancia il motivo.
+function RichiestaConIp([string]$url, [string]$ip) {
+  $ErrorActionPreference = "Continue"
+  $u = [Uri]$url
+  $ipR = if ($ip.Contains(":")) { "[$ip]" } else { $ip }
+  $tmp = [IO.Path]::GetTempFileName(); $err = [IO.Path]::GetTempFileName()
+  try {
+    # Solo il riassunto (-w) sull'uscita; i messaggi di curl in un file a parte, per il motivo.
+    $out = & curl.exe -s -S -o $tmp --stderr $err -w "%{http_code}|%{redirect_url}" --max-time 30 `
+      -H "Cache-Control: no-cache" --resolve "$($u.Host):$($u.Port):$ipR" $url
+    $rc = $LASTEXITCODE
+    $testo = (@($out) -join " ").Trim()
+    $ok = ($rc -eq 0) -and ($testo -match '^(\d{3})\|(\S*)$')
+    if (-not $ok -or $Matches[1] -eq "000") {
+      $msg = ""; try { $msg = ([IO.File]::ReadAllText($err) -replace '\s+', ' ').Trim() } catch { }
+      if (-not $msg) { $msg = "nessun messaggio" }
+      throw "curl.exe con IP $ip, codice ${rc}: $msg"
+    }
+    $code = [int]$Matches[1]; $loc = $Matches[2]
+    $corpo = ""; try { $corpo = [IO.File]::ReadAllText($tmp) } catch { }
+    return @{ code = $code; loc = $loc; corpo = $corpo }
+  } finally { Remove-Item -Force -ErrorAction SilentlyContinue $tmp, $err }
+}
+# Un tentativo su un percorso: "chiusa-...", "APERTA (...)" o "non verificata (motivo)". Il motivo c'e' sempre.
+function StatoPercorso([string]$percorso) {
+  $url = "$Sito$percorso"
+  try {
+    $r = RichiestaDiretta $url
+    return ClassificaRisposta $r.code $r.loc $r.corpo
+  } catch { $motivo = "$($_.Exception.Message)"; if (-not $motivo.Trim()) { $motivo = "nessuna risposta" } }
+  $nome = ([Uri]$Sito).Host
+  $ip = $null
+  try { $ip = & $RisolviIp $nome } catch { return "non verificata (non risponde: $motivo; DNS 1.1.1.1: $($_.Exception.Message))" }
+  if (-not $ip) { return "non verificata (non risponde: $motivo; DNS 1.1.1.1: nessun indirizzo per $nome)" }
+  try {
+    $r = RichiestaConIp $url $ip
+    return "$(ClassificaRisposta $r.code $r.loc $r.corpo) [con IP $ip dal DNS 1.1.1.1; senza: $motivo]"
+  } catch { return "non verificata (non risponde: $motivo; con IP $ip dal DNS 1.1.1.1: $($_.Exception.Message))" }
+}
+# Un giro su tutti i percorsi: APERTA se uno qualunque e' aperto; chiusa solo se lo sono tutti.
 function StatoAnteprima {
-  $nonRisponde = $null; $primo = $null
+  $nonVerificata = $null; $primo = $null
   foreach ($p in $PercorsiControllo) {
     $s = StatoPercorso $p
-    if ($s -eq "APERTA") { return "APERTA ($p)" }
-    if ($s -like "non risponde*") { if (-not $nonRisponde) { $nonRisponde = "$s su $p" } }
-    elseif (-not $primo) { $primo = $s }
+    if ($s -like "APERTA*") { return "$s su $p" }
+    if ($s -like "chiusa-*") { if (-not $primo) { $primo = $s } }
+    elseif (-not $nonVerificata) { $nonVerificata = "$s su $p" }
   }
-  if ($nonRisponde) { return $nonRisponde }
+  if ($nonVerificata) { return $nonVerificata }
   return $primo
 }
-function StatoPercorso([string]$percorso) {
-  for ($i = 1; $i -le 4; $i++) {
-    try {
-      $req = [Net.HttpWebRequest]::Create("$Sito$percorso")
-      $req.AllowAutoRedirect = $false; $req.Timeout = 30000; $req.Headers.Add("Cache-Control", "no-cache")
-      try { $resp = $req.GetResponse() } catch [Net.WebException] { $resp = $_.Exception.Response }
-      if ($resp) {
-        $code = [int]$resp.StatusCode; $loc = $resp.Headers["Location"]
-        $corpo = ""; try { $corpo = (New-Object IO.StreamReader($resp.GetResponseStream())).ReadToEnd() } catch { }
-        $resp.Close()
-        if ($code -eq 302 -and $loc -and $loc.StartsWith("https://gestionale.werentsrl.com/anteprima-accesso")) { return "chiusa-gestionale" }
-        if ($code -eq 403 -and $corpo -match "anteprima-riservata") { return "chiusa-worker" }
-        if ($code -eq 200) { return "APERTA" }
-        $ultimo = "risposta $code"
-      }
-    } catch { $ultimo = $_.Exception.Message }
-    Start-Sleep -Seconds 15
+# Giri ripetuti per circa $AttesaMassimaS secondi finche' l'anteprima non risulta chiusa o aperta.
+function AttendiStatoAnteprima {
+  $fine = (Get-Date).AddSeconds($AttesaMassimaS); $n = 0
+  while ($true) {
+    $n++
+    $s = StatoAnteprima
+    if ($s -like "chiusa-*" -or $s -like "APERTA*") { return $s }
+    if ((Get-Date) -ge $fine) { return "$s, ancora dopo $n tentativi in circa $([math]::Round($AttesaMassimaS / 60)) minuti" }
+    Write-Host "  anteprima $s : riprovo tra $PausaS secondi"
+    Start-Sleep -Seconds $PausaS
   }
-  return "non risponde ($ultimo)"
 }
+# --- fine controllo dell'anteprima ---
 function VersioneOnline {
   $r = Passo "versione online dell'anteprima" "npx wrangler deployments status --name $Nome --json"
   if ($r.rc -ne 0) { return $null }
@@ -190,15 +266,18 @@ $nuova = if ($r.out -match "Current Version ID:\s*([0-9a-f-]{36})") { $Matches[1
 Annota "versione NUOVA dell'anteprima: $nuova (commit $($commit.Substring(0, 7)))"
 
 Start-Sleep -Seconds 20
-$stato = StatoAnteprima
+$stato = AttendiStatoAnteprima
 if ($stato -like "chiusa-*") { Esci 0 "anteprima pubblicata: versione $nuova (commit $($commit.Substring(0, 7))), $stato." }
-# Non raggiungibile (per esempio certificato del nuovo indirizzo ancora in preparazione) non e' un pericolo: non e' aperta.
-if ($stato -like "non risponde*") { Esci 0 "anteprima pubblicata (versione $nuova) ma l'indirizzo non risponde ancora: $stato. Da ricontrollare." }
+# (revisione del 14/12/2026, secondo giro) Mai chiusa ne' aperta per circa 10 minuti (anche col DNS esterno): non e' un
+# pericolo provato, ma non e' verificata. Niente ritorno indietro, esito 5 da ricontrollare (non 0).
+if ($stato -notlike "APERTA*") { Esci 5 "anteprima pubblicata (versione $nuova) ma NON VERIFICATA: $stato. Da ricontrollare a mano." }
 Annota "controllo fallito: anteprima $stato"
 if ($prima) {
   $rb = Passo "ritorno indietro" "npx wrangler rollback $prima --name $Nome --message `"ritorno automatico: controllo fallito`" --yes"
   Start-Sleep -Seconds 20
-  if ($rb.rc -eq 0 -and ((StatoAnteprima) -like "chiusa-*")) { Esci 3 "anteprima $stato con la versione ${nuova}: TORNATO INDIETRO alla $prima. STOP." }
+  $dopo = if ($rb.rc -eq 0) { AttendiStatoAnteprima } else { "ritorno non riuscito (codice $($rb.rc))" }
+  Annota "dopo il ritorno indietro: anteprima $dopo"
+  if ($rb.rc -eq 0 -and $dopo -like "chiusa-*") { Esci 3 "anteprima $stato con la versione ${nuova}: TORNATO INDIETRO alla $prima. STOP." }
 } else {
   $rb = Passo "ritiro dell'anteprima (primo deploy)" "npx wrangler delete --name $Nome --force"
   if ($rb.rc -eq 0) { Esci 3 "anteprima $stato al primo deploy: Worker dell'anteprima ritirato. STOP." }
