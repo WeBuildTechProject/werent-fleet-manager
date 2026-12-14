@@ -1,7 +1,10 @@
 import { useEffect, useRef } from "react";
 
 /**
- * Verifica «non sono un robot» di Cloudflare Turnstile, PREDISPOSTA e spenta.
+ * Verifica «non sono un robot» di Cloudflare Turnstile.
+ * (P5, 14/12/2026) Nel percorso nuovo la chiave pubblica arriva dal gestionale (`/config.turnstileSiteKey`, prop
+ * `siteKey`) e il gettone lo verifica il gestionale; senza chiave nessun riquadro. Il percorso di prima (/prenota)
+ * usa ancora la chiave della pagina qui sotto.
  * Si accende solo quando esistono tutte e due le chiavi: `VITE_TURNSTILE_SITE_KEY` (questa pagina) e
  * `TURNSTILE_SECRET_KEY` (server, vedi src/lib/antispam.server.ts). Senza la chiave della pagina il componente non
  * carica nulla da Cloudflare e non mostra nulla.
@@ -45,19 +48,29 @@ function loadScript(): Promise<void> {
   return loading;
 }
 
-export function Turnstile({ lang, onToken }: { lang: "it" | "en"; onToken: (token: string | null) => void }) {
+export function Turnstile({
+  lang,
+  onToken,
+  siteKey = TURNSTILE_SITE_KEY,
+  className = "min-h-[65px]",
+}: {
+  lang: string;
+  onToken: (token: string | null) => void;
+  siteKey?: string | null;
+  className?: string;
+}) {
   const box = useRef<HTMLDivElement>(null);
   const cb = useRef(onToken);
   cb.current = onToken;
   useEffect(() => {
-    if (!TURNSTILE_SITE_KEY) return;
+    if (!siteKey) return;
     let id: string | null = null;
     let gone = false;
     void loadScript()
       .then(() => {
         if (gone || !box.current || !window.turnstile) return;
         id = window.turnstile.render(box.current, {
-          sitekey: TURNSTILE_SITE_KEY,
+          sitekey: siteKey,
           language: lang,
           callback: (token) => cb.current(token),
           "expired-callback": () => cb.current(null),
@@ -69,7 +82,7 @@ export function Turnstile({ lang, onToken }: { lang: "it" | "en"; onToken: (toke
       gone = true;
       if (id && window.turnstile) window.turnstile.remove(id);
     };
-  }, [lang]);
-  if (!TURNSTILE_SITE_KEY) return null;
-  return <div ref={box} className="min-h-[65px]" data-testid="turnstile" />;
+  }, [lang, siteKey]);
+  if (!siteKey) return null;
+  return <div ref={box} className={className} data-testid="turnstile" />;
 }

@@ -1,0 +1,1063 @@
+/**
+ * Percorso di prenotazione breve (pacchetto P5, grafica della demo): ricerca → auto → protezione → extra → dati e
+ * pagamento (Stripe Checkout del gestionale) → esito (/prenotazione/esito).
+ *
+ * - Tutto quello che conta arriva dal gestionale: sedi, regole e protezioni da `/config`, auto e prezzi da `/search`,
+ *   righe, totale, quanto si paga ora e al ritiro, cauzione da `/quote` (decisione del responsabile del 14/12/2026).
+ * - La ricerca e le scelte stanno nell'indirizzo (`?da=CAG&dal=…&cat=…&prot=…&extra=…`): Indietro e Ricarica
+ *   funzionano; i dati della persona no (restano nella pagina, mai nell'indirizzo né salvati).
+ * - Turnstile solo se `/config.turnstileSiteKey` c'è; il gettone lo verifica il gestionale.
+ * - Lingua, gclid e utm (letti all'arrivo, src/lib/tracking.tsx) vanno a `POST /bookings`.
+ * - `siteTest`: nastro «prenotazione di prova», niente misurazioni.
+ * - Misurazioni: add_to_cart alla scelta dell'auto, begin_checkout all'apertura dei dati, purchase nell'esito.
+ */
+import { useQuery } from "@tanstack/react-query";
+import { createFileRoute, notFound, useRouter } from "@tanstack/react-router";
+import { useServerFn } from "@tanstack/react-start";
+import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from "react";
+
+import { Turnstile } from "@/components/booking/turnstile";
+import { Icona } from "@/components/sito/icona";
+import {
+  BarraPercorso,
+  Errore,
+  NastroProva,
+  PassoMobile,
+  Riepilogo,
+  Sagome,
+  SchedaAuto,
+  useTestoErrore,
+  type Viaggio,
+} from "@/components/sito/percorso";
+import { Ricerca, testoProblema } from "@/components/sito/ricerca";
+import { LinguaProvider, useLingua } from "@/i18n/contesto";
+import { CHIAVI_PRENOTA } from "@/i18n/gruppi";
+import { creaTraduttore } from "@/i18n/risolvi";
+import { headPagina } from "@/i18n/seo-lingue";
+import { prenotabileOnline } from "@/lib/sito/config";
+import { euro } from "@/lib/sito/formati";
+import { romeToIso } from "@/lib/sito/fuso";
+import { datiPagina } from "@/lib/sito/pagina";
+import {
+  CHIAVE_LINGUA_ESITO,
+  PASSI,
+  controllaRicerca,
+  extraDaTesto,
+  extraInTesto,
+  leggiRicerca,
+  perTipo,
+  viaggioDa,
+  type Passo,
+  type Ricerca as StatoRicerca,
+} from "@/lib/sito/prenotazione";
+import { attribuzionePrenotazione, trackAddToCart, trackBeginCheckout } from "@/lib/tracking";
+import { safeCheckoutUrl } from "@/lib/werent-ui";
+import {
+  werentBook,
+  werentQuote,
+  werentSearch,
+  type WCategory,
+  type WConfig,
+  type WFullQuote,
+} from "@/lib/werent-booking.functions";
+
+export const Route = createFileRoute("/{-$lang}/prenota/$passo")({
+  validateSearch: (s: Record<string, unknown>) => leggiRicerca(s),
+  loader: async ({ params }) => {
+    if (!(PASSI as readonly string[]).includes(params.passo)) throw notFound();
+    return datiPagina(params.lang, CHIAVI_PRENOTA);
+  },
+  head: ({ loaderData, params }) => {
+    if (!loaderData) return {};
+    const { t } = creaTraduttore(loaderData.lingua, loaderData.testi);
+    return headPagina({
+      percorsoBase: `/prenota/${params.passo}`,
+      lingua: loaderData.lingua,
+      titolo: t(`passi.${params.passo}.1`) || "WeRent",
+      descrizione: t("sito.prenota.descrizione"),
+      privata: true,
+    });
+  },
+  component: Pagina,
+});
+
+function Pagina() {
+  const { lingua, testi, config } = Route.useLoaderData();
+  return (
+    <LinguaProvider lingua={lingua} testi={testi}>
+      <Percorso config={config} />
+    </LinguaProvider>
+  );
+}
+
+/** Passo senza la scelta che gli serve (indirizzo incompleto): si torna al passo giusto, senza una voce in più. */
+function Rimanda({ href }: { href: string }) {
+  const router = useRouter();
+  useEffect(() => {
+    router.history.replace(href);
+  }, [router, href]);
+  return null;
+}
+
+function Percorso({ config }: { config: WConfig | null }) {
+  const { t, percorso, info } = useLingua();
+  const { passo: p } = Route.useParams();
+  const passo = p as Passo;
+  const r = Route.useSearch();
+  const router = useRouter();
+  const viaggio = useMemo(() => viaggioDa(r, config), [r, config]);
+  const tipo = r.tipo ?? "auto";
+  const hrefRicerca = `${percorso(tipo === "furgone" ? "/furgoni" : "/")}?${new URLSearchParams(
+    Object.entries({ da: r.da, a: r.a, dal: r.dal, oraDal: r.oraDal, al: r.al, oraAl: r.oraAl, codice: r.codice }).filter(
+      (e): e is [string, string] => typeof e[1] === "string",
+    ),
+  ).toString()}`;
+  const href = (np: Passo, cambi: Partial<StatoRicerca> = {}) => {
+    const q = new URLSearchParams();
+    for (const [k, v] of Object.entries({ ...r, ...cambi })) if (typeof v === "string" && v) q.set(k, v);
+    return `${percorso(`/prenota/${np}`)}?${q.toString()}`;
+  };
+  const vai = (np: Passo, cambi: Partial<StatoRicerca> = {}, sostituisci = false) => {
+    const h = href(np, cambi);
+    if (sostituisci) router.history.replace(h);
+    else router.history.push(h);
+    if (!sostituisci) window.scrollTo({ top: 0 });
+  };
+
+  if (!config)
+    return (
+      <Guscio>
+        <div className="contenitore pagina">
+          <Errore>{t("sito.errori.unreachable")}</Errore>
+        </div>
+      </Guscio>
+    );
+  const problema = viaggio ? controllaRicerca(r, config, Date.now(), romeToIso) : ({ codice: "sede" } as const);
+  if (!viaggio || problema)
+    return (
+      <Guscio prova={config.siteTest}>
+        <div className="contenitore pagina">
+          <div className="pagina__titolo">
+            <h1>{t("sito.prenota.cerca_t")}</h1>
+            {problema ? <p role="alert">{testoProblema(problema, t, info.locale)}</p> : null}
+          </div>
+          <Ricerca config={config} tipo={tipo} iniziale={r} />
+        </div>
+      </Guscio>
+    );
+
+  const categorie = perTipo(config.categories, tipo);
+  const categoria = r.cat ? (config.categories.find((c) => c.id === r.cat) ?? null) : null;
+  // Senza auto scelta i passi dopo non hanno senso: si torna alla scelta.
+  if (passo !== "auto" && !categoria)
+    return (
+      <Guscio prova={config.siteTest}>
+        <Rimanda href={href("auto", { cat: undefined })} />
+      </Guscio>
+    );
+  const fatti: Passo[] = categoria ? ["auto", "protezione", "extra"] : [];
+  return (
+    <Guscio prova={config.siteTest}>
+      <Contenuto
+        config={config}
+        viaggio={viaggio}
+        passo={passo}
+        r={r}
+        categorie={categorie}
+        categoria={categoria}
+        fatti={fatti}
+        href={href}
+        vai={vai}
+        hrefRicerca={hrefRicerca}
+      />
+    </Guscio>
+  );
+}
+
+function Guscio({ children, prova }: { children?: React.ReactNode; prova?: boolean | undefined }) {
+  return (
+    <main id="contenuto" tabIndex={-1}>
+      {prova ? <NastroProva /> : null}
+      {children}
+    </main>
+  );
+}
+
+type Trip = NonNullable<ReturnType<typeof viaggioDa>>["trip"];
+
+function Contenuto({
+  config,
+  viaggio,
+  passo,
+  r,
+  categorie,
+  categoria,
+  fatti,
+  href,
+  vai,
+  hrefRicerca,
+}: {
+  config: WConfig;
+  viaggio: Viaggio & { trip: Trip };
+  passo: Passo;
+  r: StatoRicerca;
+  categorie: WCategory[];
+  categoria: WCategory | null;
+  fatti: Passo[];
+  href: (p: Passo, c?: Partial<StatoRicerca>) => string;
+  vai: (p: Passo, c?: Partial<StatoRicerca>, sostituisci?: boolean) => void;
+  hrefRicerca: string;
+}) {
+  const { t, lingua, info } = useLingua();
+  const testoErrore = useTestoErrore();
+  const quoteFn = useServerFn(werentQuote);
+  const extra = useMemo(() => extraDaTesto(r.extra), [r.extra]);
+  const [nascita, setNascita] = useState("");
+  const nascitaValida = /^\d{4}-\d{2}-\d{2}$/.test(nascita) ? nascita : null;
+  const [erroreCodice, setErroreCodice] = useState<string | null>(null);
+  const valoriErrore = {
+    ore: config.rules.minLeadHours,
+    min: config.rules.driverAgeMin,
+    max: config.rules.driverAgeMax,
+  };
+
+  // Protezione: quella scelta, altrimenti la consigliata, altrimenti la prima che dà il gestionale.
+  const protezioni = config.protections;
+  const protezione =
+    protezioni.find((x) => x.id === r.prot) ?? protezioni.find((x) => x.recommended) ?? protezioni[0] ?? null;
+
+  const preventivo = useQuery({
+    queryKey: ["sito-quote", viaggio.trip, categoria?.id, protezione?.id, extra, nascitaValida, r.codice, lingua],
+    enabled: Boolean(categoria) && passo !== "auto",
+    queryFn: async (): Promise<WFullQuote> => {
+      const dati = {
+        ...viaggio.trip,
+        lang: lingua,
+        categoryId: categoria!.id,
+        insurancePackageId: protezione?.id ?? null,
+        extras: extra,
+        driverBirthDate: nascitaValida,
+      };
+      if (r.codice) {
+        const q = await quoteFn({ data: { ...dati, couponCode: r.codice } });
+        if (q.ok) {
+          setErroreCodice(null);
+          return q.data;
+        }
+        if (q.code !== "invalid_coupon" && q.code !== "coupon_customer_limit") throw q;
+        // Codice non valido: si dice accanto al campo e si mostra il prezzo senza codice.
+        setErroreCodice(testoErrore(q.code, q.message));
+        vai(passo, { codice: undefined }, true);
+      }
+      const q = await quoteFn({ data: dati });
+      if (!q.ok) throw q;
+      return q.data;
+    },
+    placeholderData: (prima) => prima,
+    refetchOnWindowFocus: false,
+    staleTime: 30_000,
+    retry: 1,
+  });
+  const erroreQuote = preventivo.error as { code?: string; message?: string } | null;
+  const testoErroreQuote = erroreQuote ? testoErrore(erroreQuote.code ?? "error", erroreQuote.message, valoriErrore) : null;
+  const totale = preventivo.data?.quote.totalCents ?? null;
+
+  const riepilogo = (
+    <Riepilogo
+      categoria={categoria}
+      viaggio={viaggio}
+      preventivo={preventivo.data}
+      caricamento={preventivo.isFetching}
+      errore={testoErroreQuote}
+    />
+  );
+
+  return (
+    <>
+      <BarraPercorso
+        viaggio={viaggio}
+        passo={passo}
+        fatti={fatti}
+        hrefPasso={(p) => href(p)}
+        hrefModifica={hrefRicerca}
+        totale={passo === "auto" ? null : totale}
+      />
+      <div className="contenitore pagina">
+        <PassoMobile passo={passo} />
+        {passo === "auto" ? (
+          <PassoAuto
+            config={config}
+            viaggio={viaggio}
+            tipo={r.tipo ?? "auto"}
+            categorie={categorie}
+            scelta={r.cat}
+            hrefRicerca={hrefRicerca}
+            onScegli={(c, totaleCents) => {
+              if (!config.siteTest) trackAddToCart(c.code, totaleCents);
+              vai(protezioni.length ? "protezione" : "extra", { cat: c.id });
+            }}
+          />
+        ) : passo === "protezione" ? (
+          <div className="due-colonne">
+            <PassoProtezione
+              config={config}
+              categoria={categoria!}
+              giorni={preventivo.data?.quote.days ?? null}
+              scelta={protezione?.id ?? null}
+              onScegli={(id) => vai("protezione", { prot: id }, true)}
+              onContinua={() => vai("extra", { prot: protezione?.id })}
+            />
+            <aside>{riepilogo}</aside>
+          </div>
+        ) : passo === "extra" ? (
+          <div className="due-colonne">
+            <PassoExtra
+              config={config}
+              extra={extra}
+              onCambia={(nuovi) => vai("extra", { extra: extraInTesto(nuovi) }, true)}
+              onContinua={() => vai("dati")}
+            />
+            <aside>{riepilogo}</aside>
+          </div>
+        ) : (
+          <div className="due-colonne">
+            <PassoDati
+              config={config}
+              viaggio={viaggio}
+              categoria={categoria!}
+              protezioneId={protezione?.id ?? null}
+              extra={extra}
+              r={r}
+              nascita={nascita}
+              setNascita={setNascita}
+              preventivo={preventivo.data}
+              erroreCodice={erroreCodice}
+              onCodice={(c) => {
+                setErroreCodice(null);
+                vai("dati", { codice: c || undefined }, true);
+              }}
+              valoriErrore={valoriErrore}
+            />
+            <aside>{riepilogo}</aside>
+          </div>
+        )}
+      </div>
+      {passo !== "auto" && totale != null ? (
+        <div className="barra-basso">
+          <div>
+            <small>{t("barraBasso.totale")}</small>
+            <strong>{euro(totale, info.locale)}</strong>
+          </div>
+          {passo === "protezione" ? (
+            <button type="button" className="btn btn--primario" onClick={() => vai("extra", { prot: protezione?.id })}>
+              {t("barraPercorso.continua")}
+            </button>
+          ) : passo === "extra" ? (
+            <button type="button" className="btn btn--primario" onClick={() => vai("dati")}>
+              {t("barraPercorso.continua")}
+            </button>
+          ) : (
+            <a className="btn btn--contorno btn--piccolo" href="#riepilogo">
+              {t("paginaExtra.riepilogo")}
+            </a>
+          )}
+        </div>
+      ) : null}
+    </>
+  );
+}
+
+/* ------------------------------------------------------------------ passo 1: auto */
+
+type Ordine = "prezzo" | "prezzo_alto" | "posti";
+
+function PassoAuto({
+  config,
+  viaggio,
+  tipo,
+  categorie,
+  scelta,
+  hrefRicerca,
+  onScegli,
+}: {
+  config: WConfig;
+  viaggio: Viaggio & { trip: Trip };
+  tipo: "auto" | "furgone";
+  categorie: WCategory[];
+  scelta: string | undefined;
+  hrefRicerca: string;
+  onScegli: (c: WCategory, totale: number | null) => void;
+}) {
+  const { t, lingua } = useLingua();
+  const testoErrore = useTestoErrore();
+  const searchFn = useServerFn(werentSearch);
+  const [soloAutomatico, setSoloAutomatico] = useState(false);
+  const [ordine, setOrdine] = useState<Ordine>("prezzo");
+  const ricerca = useQuery({
+    queryKey: ["sito-search", viaggio.trip, lingua],
+    queryFn: async () => {
+      const q = await searchFn({ data: { ...viaggio.trip, lang: lingua } });
+      if (!q.ok) throw q;
+      return q.data.results;
+    },
+    refetchOnWindowFocus: false,
+    staleTime: 60_000,
+    retry: 1,
+  });
+  const righe = new Map((ricerca.data ?? []).map((x) => [x.categoryId, x]));
+  const automatico = (c: WCategory) => Boolean(c.transmission?.toLowerCase().startsWith("auto"));
+  const elenco = categorie
+    .filter((c) => righe.has(c.id))
+    .filter((c) => !soloAutomatico || automatico(c))
+    .sort((a, b) => {
+      const ra = righe.get(a.id)!;
+      const rb = righe.get(b.id)!;
+      // Le non disponibili in fondo.
+      if (ra.available !== rb.available) return ra.available ? -1 : 1;
+      if (ordine === "posti") return (b.seats ?? 0) - (a.seats ?? 0);
+      const pa = ra.quote?.totalCents ?? Infinity;
+      const pb = rb.quote?.totalCents ?? Infinity;
+      return ordine === "prezzo" ? pa - pb : pb - pa;
+    });
+  const disponibili = categorie.filter((c) => righe.get(c.id)?.available);
+  const conAutomatico = categorie.filter((c) => automatico(c) && righe.has(c.id)).length;
+  const errore = ricerca.error as { code?: string; message?: string } | null;
+
+  return (
+    <>
+      <div className="pagina__titolo">
+        <h1>{tipo === "furgone" ? t("paginaAuto.i_furgoni_per_le_tue") : t("paginaAuto.le_auto_per_le_tue")}</h1>
+      </div>
+      <ul className="vantaggi-riga">
+        <li>
+          <Icona nome="check" />
+          {t("paginaAuto.prezzo_totale_prima_di_confermare")}
+        </li>
+        <li>
+          <Icona nome="lucchetto" />
+          {t("sito.prenota.pagamento_sicuro")}
+        </li>
+      </ul>
+      {errore ? (
+        <Errore
+          azioni={
+            <a className="btn btn--primario btn--piccolo" href={hrefRicerca}>
+              {t("paginaAuto.cambia_date")}
+            </a>
+          }
+        >
+          {testoErrore(errore.code ?? "error", errore.message, {
+            ore: config.rules.minLeadHours,
+            min: config.rules.driverAgeMin,
+            max: config.rules.driverAgeMax,
+          })}
+        </Errore>
+      ) : ricerca.isLoading ? (
+        <Sagome />
+      ) : disponibili.length === 0 ? (
+        <div className="vuoto">
+          <h2>{tipo === "furgone" ? t("paginaAuto.nessun_furgone_disponibile") : t("paginaAuto.nessuna_auto_disponibile")}</h2>
+          <p>{t("paginaAuto.prova_con_date_vicine_oppure")}</p>
+          <a className="btn btn--primario" href={hrefRicerca}>
+            {t("paginaAuto.cambia_date")}
+          </a>
+        </div>
+      ) : (
+        <>
+          <div className="filtri" role="group" aria-label={t("paginaAuto.filtri")}>
+            <button type="button" className="chip" aria-pressed={!soloAutomatico} onClick={() => setSoloAutomatico(false)}>
+              {t("paginaAuto.tutte")}
+            </button>
+            {conAutomatico > 0 ? (
+              <button type="button" className="chip" aria-pressed={soloAutomatico} onClick={() => setSoloAutomatico(true)}>
+                {t("paginaAuto.automatico")} <span className="conta">{conAutomatico}</span>
+              </button>
+            ) : null}
+            <label className="filtri__ordina">
+              {t("paginaAuto.ordina_per")}
+              <select value={ordine} onChange={(e) => setOrdine(e.target.value as Ordine)}>
+                <option value="prezzo">{t("paginaAuto.prezzo_piu_basso")}</option>
+                <option value="prezzo_alto">{t("paginaAuto.prezzo_piu_alto")}</option>
+                <option value="posti">{t("paginaAuto.piu_posti")}</option>
+              </select>
+            </label>
+          </div>
+          {elenco.length === 0 ? (
+            <div className="vuoto">
+              <p>{t("paginaAuto.nessuna_auto_con_questi_filtri")}</p>
+              <button type="button" className="btn btn--contorno" onClick={() => setSoloAutomatico(false)}>
+                {t("paginaAuto.togli_i_filtri")}
+              </button>
+            </div>
+          ) : (
+            <ul className="elenco-auto">
+              {elenco.map((c, i) => (
+                <li key={c.id}>
+                  <SchedaAuto
+                    categoria={c}
+                    riga={righe.get(c.id)}
+                    scelta={c.id === scelta}
+                    pigra={i > 2}
+                    onScegli={() => onScegli(c, righe.get(c.id)?.quote?.totalCents ?? null)}
+                  />
+                </li>
+              ))}
+            </ul>
+          )}
+        </>
+      )}
+    </>
+  );
+}
+
+/* ------------------------------------------------------------------ passo 2: protezione */
+
+function PassoProtezione({
+  config,
+  categoria,
+  giorni,
+  scelta,
+  onScegli,
+  onContinua,
+}: {
+  config: WConfig;
+  categoria: WCategory;
+  giorni: number | null;
+  scelta: string | null;
+  onScegli: (id: string) => void;
+  onContinua: () => void;
+}) {
+  const { t, info } = useLingua();
+  const nome = useId();
+  const voci = config.protections.map((p) => {
+    const perCat = p.byCategory?.find((b) => b.categoryId === categoria.id);
+    return {
+      p,
+      giorno: perCat?.dailyPriceCents ?? p.dailyPriceCents,
+      danni: perCat?.damageDeductibleCents ?? null,
+      furto: perCat?.theftDeductibleCents ?? null,
+      cauzione: perCat?.depositCents ?? p.depositByCategory[categoria.id] ?? categoria.depositCents ?? null,
+    };
+  });
+  return (
+    <div>
+      <div className="pagina__titolo">
+        <h1>{t("paginaProtezione.scegli_la_protezione")}</h1>
+        <p>{categoria.isCommercial ? t("paginaProtezione.la_franchigia_e_quanto_paghi") : t("paginaProtezione.la_franchigia_e_quanto_paghi_2")}</p>
+      </div>
+      <fieldset style={{ border: 0, padding: 0, margin: 0 }}>
+        <legend className="sr">{t("paginaProtezione.scegli_la_protezione")}</legend>
+        <div className={`protezioni${voci.length > 2 ? " protezioni--molte" : ""}`}>
+          {voci.map(({ p, giorno, danni, furto, cauzione }) => (
+            <label key={p.id} className="prot">
+              <input type="radio" name={nome} value={p.id} checked={scelta === p.id} onChange={() => onScegli(p.id)} />
+              <span className="prot__testa">
+                <span className="prot__riga">
+                  <span className="prot__nome">{p.name}</span>
+                  <span className="prot__tondo" aria-hidden="true" />
+                </span>
+                {p.recommended ? <span className="badge-consigliata">{t("paginaProtezione.consigliata")}</span> : null}
+                <span className="prot__prezzo">
+                  {giorno > 0 ? (
+                    <>
+                      <strong>{euro(giorno, info.locale)}</strong> / {t("paginaProtezione.giorno")}
+                      {giorni ? (
+                        <span>
+                          {euro(giorno * giorni, info.locale)} {t("paginaProtezione.in_tutto")}
+                        </span>
+                      ) : null}
+                    </>
+                  ) : (
+                    <>
+                      <strong>{t("paginaProtezione.inclusa")}</strong>
+                      <span>{t("paginaProtezione.nessun_costo_in_piu")}</span>
+                    </>
+                  )}
+                </span>
+              </span>
+              <span className="prot__corpo">
+                {p.description ? <p>{p.description}</p> : null}
+                <dl className="prot__cifre">
+                  {danni != null ? (
+                    <>
+                      <dt>{t("paginaProtezione.franchigia_danni")}</dt>
+                      <dd>{euro(danni, info.locale)}</dd>
+                    </>
+                  ) : null}
+                  {furto != null ? (
+                    <>
+                      <dt>{t("paginaProtezione.furto_e_incendio")}</dt>
+                      <dd>{euro(furto, info.locale)}</dd>
+                    </>
+                  ) : null}
+                  {cauzione != null ? (
+                    <>
+                      <dt>{t("paginaProtezione.cauzione")}</dt>
+                      <dd>{euro(cauzione, info.locale)}</dd>
+                    </>
+                  ) : null}
+                </dl>
+                {p.coveredDamages?.length ? (
+                  <ul className="elenco-spunte">
+                    {p.coveredDamages.map((d) => (
+                      <li key={d}>
+                        <Icona nome="check" />
+                        <span>{d}</span>
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
+                {p.excludedDamages?.length ? (
+                  <p className="nota-piccola">
+                    {t("sito.prenota.esclusi")}: {p.excludedDamages.join(", ")}
+                  </p>
+                ) : null}
+                {p.deductibleNote ? <p className="nota-piccola">{p.deductibleNote}</p> : null}
+              </span>
+            </label>
+          ))}
+        </div>
+      </fieldset>
+      <p className="nota-piccola" style={{ marginTop: 12 }}>
+        {t("paginaProtezione.la_cauzione_viene_bloccata_sulla")}
+      </p>
+      <div className="azioni-passo">
+        <button type="button" className="btn btn--primario btn--grande" onClick={onContinua}>
+          {t("paginaProtezione.continua")}
+          <Icona nome="freccia" />
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ passo 3: extra */
+
+/** Quantità massima per extra: il gestionale non la dice (API-SITO), il sito accetta fino a 5 («da verificare»). */
+const MAX_EXTRA = 5;
+
+function PassoExtra({
+  config,
+  extra,
+  onCambia,
+  onContinua,
+}: {
+  config: WConfig;
+  extra: { extraId: string; quantity: number }[];
+  onCambia: (e: { extraId: string; quantity: number }[]) => void;
+  onContinua: () => void;
+}) {
+  const { t, info } = useLingua();
+  const q = (id: string) => extra.find((e) => e.extraId === id)?.quantity ?? 0;
+  const imposta = (id: string, n: number) =>
+    onCambia([...extra.filter((e) => e.extraId !== id), { extraId: id, quantity: Math.max(0, Math.min(MAX_EXTRA, n)) }]);
+  return (
+    <div>
+      <div className="pagina__titolo">
+        <h1>{t("paginaExtra.personalizza_il_noleggio")}</h1>
+        <p>{t("sito.prenota.extra_sotto")}</p>
+      </div>
+      {config.extras.length === 0 ? (
+        <p className="avviso-riga">{t("sito.prenota.nessun_extra")}</p>
+      ) : (
+        <ul className="extra-elenco">
+          {config.extras.map((x) => {
+            const n = q(x.id);
+            return (
+              <li key={x.id} className={`extra-riga${n > 0 ? " extra-riga--attiva" : ""}`}>
+                <span className="extra-riga__ic" aria-hidden="true">
+                  <Icona nome={/SEGG/i.test(x.code) ? "seggiolino" : /GUID|COND|DRIV/i.test(x.code) ? "patente" : /NEVE|CATEN|SNOW/i.test(x.code) ? "neve" : "piu"} />
+                </span>
+                <span className="extra-riga__testo">
+                  <strong>{x.name}</strong>
+                  <span>
+                    {euro(x.priceCents, info.locale)} / {x.pricing === "giorno" ? t("extraRiga.giorno") : t("extraRiga.noleggio")}
+                  </span>
+                </span>
+                <span className="quantita">
+                  <button type="button" onClick={() => imposta(x.id, n - 1)} disabled={n === 0} aria-label={`${t("extraRiga.togli")} ${x.name}`}>
+                    <Icona nome="meno" />
+                  </button>
+                  <output aria-live="polite" aria-label={x.name}>
+                    {n}
+                  </output>
+                  <button type="button" onClick={() => imposta(x.id, n + 1)} disabled={n >= MAX_EXTRA} aria-label={`${t("extraRiga.aggiungi")} ${x.name}`}>
+                    <Icona nome="piu" />
+                  </button>
+                </span>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      <div className="azioni-passo">
+        <button type="button" className="btn btn--primario btn--grande" onClick={onContinua}>
+          {t("paginaExtra.continua")}
+          <Icona nome="freccia" />
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ passo 4: dati e pagamento */
+
+function etaAl(nascita: string, giorno: string): number {
+  const [y, m, d] = nascita.split("-").map(Number) as [number, number, number];
+  const [Y, M, D] = giorno.split("-").map(Number) as [number, number, number];
+  return Y - y - (M < m || (M === m && D < d) ? 1 : 0);
+}
+
+function PassoDati({
+  config,
+  viaggio,
+  categoria,
+  protezioneId,
+  extra,
+  r,
+  nascita,
+  setNascita,
+  preventivo,
+  erroreCodice,
+  onCodice,
+  valoriErrore,
+}: {
+  config: WConfig;
+  viaggio: Viaggio & { trip: Trip };
+  categoria: WCategory;
+  protezioneId: string | null;
+  extra: { extraId: string; quantity: number }[];
+  r: StatoRicerca;
+  nascita: string;
+  setNascita: (v: string) => void;
+  preventivo: WFullQuote | undefined;
+  erroreCodice: string | null;
+  onCodice: (c: string) => void;
+  valoriErrore: Record<string, number>;
+}) {
+  const { t, lingua, info, percorso } = useLingua();
+  const testoErrore = useTestoErrore();
+  const bookFn = useServerFn(werentBook);
+  const id = useId();
+  const [cliente, setCliente] = useState({ firstName: "", lastName: "", email: "", phone: "" });
+  const [volo, setVolo] = useState("");
+  const [note, setNote] = useState("");
+  const [termini, setTermini] = useState(false);
+  const [privacy, setPrivacy] = useState(false);
+  const [marketing, setMarketing] = useState(false);
+  const [trappola, setTrappola] = useState("");
+  const [codice, setCodice] = useState(r.codice ?? "");
+  const [gettone, setGettone] = useState<string | null>(null);
+  const [giroTurnstile, setGiroTurnstile] = useState(0);
+  const [prova, setProva] = useState(false);
+  const [occupato, setOccupato] = useState(false);
+  const [errore, setErrore] = useState<string | null>(null);
+  // Una chiave per tentativo; resta la stessa finché i dati inviati non cambiano (stessa logica del percorso di prima,
+  // terza revisione del 28/11): chi torna dal pagamento e ripreme ritrova la stessa pagina di pagamento.
+  const chiave = useRef(`web-${crypto.randomUUID()}`);
+  const ultimiDati = useRef<string | null>(null);
+  const misurato = useRef(false);
+  const online = prenotabileOnline(config);
+  const siteKey = config.turnstileSiteKey ?? null;
+
+  useEffect(() => {
+    if (misurato.current || config.siteTest) return;
+    misurato.current = true;
+    trackBeginCheckout("werent", viaggio.ritiro.code);
+  }, [config.siteTest, viaggio.ritiro.code]);
+  // Tornando indietro dalla pagina di pagamento il browser può riproporre la pagina com'era: si riaccende il bottone e
+  // si rifà solo la verifica antispam (il gettone vale una volta).
+  useEffect(() => {
+    const indietro = (ev: PageTransitionEvent) => {
+      if (!ev.persisted) return;
+      setOccupato(false);
+      setGettone(null);
+      setGiroTurnstile((n) => n + 1);
+    };
+    window.addEventListener("pageshow", indietro);
+    return () => window.removeEventListener("pageshow", indietro);
+  }, []);
+
+  const eta = /^\d{4}-\d{2}-\d{2}$/.test(nascita) ? etaAl(nascita, viaggio.trip.dateFrom) : null;
+  const etaFuori = eta != null && (eta < config.rules.driverAgeMin || eta > config.rules.driverAgeMax);
+  const errori = {
+    firstName: !cliente.firstName.trim(),
+    lastName: !cliente.lastName.trim(),
+    email: !/^\S+@\S+\.\S+$/.test(cliente.email.trim()),
+    phone: cliente.phone.replace(/\D/g, "").length < 6,
+    nascita: eta == null || etaFuori,
+    termini: !termini,
+    privacy: !privacy,
+    turnstile: Boolean(siteKey) && !gettone,
+  };
+  const valido = !Object.values(errori).some(Boolean);
+  const mostra = (k: keyof typeof errori) => prova && errori[k];
+
+  const invia = async (e: FormEvent) => {
+    e.preventDefault();
+    setProva(true);
+    setErrore(null);
+    // Campi mancanti: il messaggio lo mostra la pagina finché restano (sotto, `prova && !valido`).
+    if (!valido || !online || !preventivo?.available) return;
+    // Codice promo scritto ma non applicato: lo si applica e si chiede di ricontrollare il totale.
+    if (codice.trim() !== (r.codice ?? "")) {
+      onCodice(codice.trim());
+      setErrore(t("sito.prenota.codice_applicato"));
+      return;
+    }
+    setOccupato(true);
+    const dati = {
+      ...viaggio.trip,
+      lang: lingua,
+      categoryId: categoria.id,
+      insurancePackageId: protezioneId,
+      extras: extra,
+      couponCode: r.codice ?? null,
+      driverBirthDate: nascita,
+      customer: {
+        firstName: cliente.firstName.trim(),
+        lastName: cliente.lastName.trim(),
+        email: cliente.email.trim(),
+        phone: cliente.phone.trim(),
+      },
+      flightNumber: volo.trim() || null,
+      notes: note.trim() || null,
+      acceptTerms: true as const,
+      acceptPrivacy: true as const,
+      marketingConsent: marketing,
+      ...attribuzionePrenotazione(),
+    };
+    const firma = JSON.stringify(dati);
+    if (ultimiDati.current !== null && ultimiDati.current !== firma) chiave.current = `web-${crypto.randomUUID()}`;
+    ultimiDati.current = firma;
+    const esito = await bookFn({
+      data: { ...dati, turnstileToken: gettone, website: trappola || null, idempotencyKey: chiave.current },
+    }).catch((err: unknown) => ({
+      ok: false as const,
+      code: "error",
+      message: err instanceof Error ? err.message : "",
+    }));
+    if (!esito.ok) {
+      setOccupato(false);
+      setErrore(testoErrore(esito.code, esito.message, valoriErrore));
+      // Il gestionale ricorda anche le risposte di errore: il tentativo dopo ha una chiave nuova e un gettone nuovo.
+      chiave.current = `web-${crypto.randomUUID()}`;
+      ultimiDati.current = null;
+      setGettone(null);
+      setGiroTurnstile((n) => n + 1);
+      if (esito.code === "invalid_coupon" || esito.code === "coupon_customer_limit") {
+        setCodice("");
+        onCodice("");
+      }
+      return;
+    }
+    if (!safeCheckoutUrl(esito.data.checkout.url)) {
+      setOccupato(false);
+      setErrore(t("sito.errori.payments_unavailable"));
+      return;
+    }
+    try {
+      // Per l'esito: l'indirizzo di ritorno del gestionale non ha la lingua (nessun dato personale).
+      sessionStorage.setItem(CHIAVE_LINGUA_ESITO, lingua);
+    } catch {
+      /* navigazione privata: l'esito resta in italiano */
+    }
+    window.location.href = esito.data.checkout.url;
+  };
+
+  const campo = (
+    k: "firstName" | "lastName" | "email" | "phone",
+    etichetta: string,
+    tipo: string,
+    auto: string,
+    aiuto?: string,
+  ) => (
+    <div className="campo">
+      <label htmlFor={`${id}-${k}`}>{etichetta}</label>
+      <input
+        id={`${id}-${k}`}
+        type={tipo}
+        autoComplete={auto}
+        value={cliente[k]}
+        maxLength={k === "email" ? 200 : 80}
+        required
+        aria-invalid={mostra(k) || undefined}
+        aria-describedby={aiuto ? `${id}-${k}-aiuto` : undefined}
+        onChange={(e) => setCliente({ ...cliente, [k]: e.target.value })}
+      />
+      {aiuto ? (
+        <span className="campo__aiuto" id={`${id}-${k}-aiuto`}>
+          {aiuto}
+        </span>
+      ) : null}
+    </div>
+  );
+
+  return (
+    <form onSubmit={invia} noValidate aria-describedby={errore ? `${id}-errore` : undefined}>
+      <div className="pagina__titolo">
+        <h1>{t("paginaDati.i_tuoi_dati")}</h1>
+      </div>
+      {!online ? (
+        <div style={{ marginBottom: 16 }}>
+          <Errore>{t("sito.errori.online_bookings_off")}</Errore>
+        </div>
+      ) : null}
+      <section className="blocco" aria-labelledby={`${id}-t1`}>
+        <div className="blocco__testa">
+          <span className="carta__ic" aria-hidden="true">
+            <Icona nome="patente" />
+          </span>
+          <div>
+            <h2 id={`${id}-t1`}>{t("paginaDati.conducente_principale")}</h2>
+            <p>{t("paginaDati.come_sulla_patente")}</p>
+          </div>
+        </div>
+        <div className="campi campi--2">
+          {campo("firstName", t("paginaDati.nome"), "text", "given-name")}
+          {campo("lastName", t("paginaDati.cognome"), "text", "family-name")}
+          {campo("email", t("sito.prenota.email"), "email", "email", t("paginaDati.qui_ti_mandiamo_la_conferma"))}
+          {campo("phone", t("paginaDati.cellulare"), "tel", "tel")}
+          <div className="campo">
+            <label htmlFor={`${id}-nascita`}>{t("sito.prenota.nascita")}</label>
+            <input
+              id={`${id}-nascita`}
+              type="date"
+              autoComplete="bday"
+              value={nascita}
+              max={viaggio.trip.dateFrom}
+              required
+              aria-invalid={mostra("nascita") || undefined}
+              aria-describedby={`${id}-nascita-aiuto`}
+              onChange={(e) => setNascita(e.target.value)}
+            />
+            <span className={etaFuori ? "campo__errore" : "campo__aiuto"} id={`${id}-nascita-aiuto`}>
+              {etaFuori
+                ? t("sito.errori.driver_age", valoriErrore)
+                : t("sito.prenota.nascita_aiuto", valoriErrore)}
+            </span>
+          </div>
+          {viaggio.ritiro.showFlightDetails !== false ? (
+            <div className="campo">
+              <label htmlFor={`${id}-volo`}>{t("paginaDati.numero_del_volo")}</label>
+              <input id={`${id}-volo`} value={volo} maxLength={20} onChange={(e) => setVolo(e.target.value)} aria-describedby={`${id}-volo-aiuto`} />
+              <span className="campo__aiuto" id={`${id}-volo-aiuto`}>
+                {t("paginaDati.se_il_volo_ritarda_lo")}
+              </span>
+            </div>
+          ) : null}
+        </div>
+        <div className="campo">
+          <label htmlFor={`${id}-note`}>{t("sito.prenota.note")}</label>
+          <textarea id={`${id}-note`} value={note} maxLength={1000} onChange={(e) => setNote(e.target.value)} />
+        </div>
+        {/* Campo trappola: invisibile alle persone, un nome che i gestori di password non compilano. */}
+        <div className="trappola" aria-hidden="true">
+          <label htmlFor={`${id}-sito`}>Sito</label>
+          <input id={`${id}-sito`} name="werent_hp_url" tabIndex={-1} autoComplete="off" value={trappola} onChange={(e) => setTrappola(e.target.value)} />
+        </div>
+      </section>
+
+      <section className="blocco" aria-labelledby={`${id}-t2`}>
+        <div className="blocco__testa">
+          <span className="carta__ic" aria-hidden="true">
+            <Icona nome="euro" />
+          </span>
+          <div>
+            <h2 id={`${id}-t2`}>{t("paginaDati.pagamento")}</h2>
+            <p>{t("sito.prenota.pagamento_sotto")}</p>
+          </div>
+        </div>
+        <div className="campo">
+          <label htmlFor={`${id}-codice`}>{t("sito.ricerca.codice_promo")}</label>
+          <span style={{ display: "flex", gap: 8 }}>
+            <input
+              id={`${id}-codice`}
+              value={codice}
+              maxLength={40}
+              autoComplete="off"
+              aria-invalid={erroreCodice ? true : undefined}
+              aria-describedby={`${id}-codice-esito`}
+              onChange={(e) => setCodice(e.target.value)}
+            />
+            <button type="button" className="btn btn--contorno" onClick={() => onCodice(codice.trim())}>
+              {t("sito.prenota.applica")}
+            </button>
+          </span>
+          <span id={`${id}-codice-esito`} className={erroreCodice ? "campo__errore" : "campo__aiuto"} aria-live="polite">
+            {erroreCodice ?? (r.codice ? t("sito.prenota.codice_ok", { codice: r.codice }) : "")}
+          </span>
+        </div>
+        {preventivo ? (
+          <div className="pagamenti">
+            <div>
+              <span>{t("sito.prenota.paghi_ora")}</span>
+              <strong>{euro(preventivo.payNow.amountCents, info.locale)}</strong>
+            </div>
+            {preventivo.payAtPickupCents > 0 ? (
+              <div>
+                <span>{t("sito.prenota.al_ritiro")}</span>
+                <strong>{euro(preventivo.payAtPickupCents, info.locale)}</strong>
+              </div>
+            ) : null}
+          </div>
+        ) : null}
+        <label className="consenso">
+          <input type="checkbox" checked={termini} onChange={(e) => setTermini(e.target.checked)} aria-invalid={mostra("termini") || undefined} />
+          <span>
+            {t("sito.prenota.accetto_termini")}{" "}
+            <a href="/termini-e-condizioni" target="_blank" rel="noreferrer">
+              {t("paginaDati.termini_e_condizioni")}
+            </a>
+          </span>
+        </label>
+        <label className="consenso">
+          <input type="checkbox" checked={privacy} onChange={(e) => setPrivacy(e.target.checked)} aria-invalid={mostra("privacy") || undefined} />
+          <span>
+            <a href="/privacy-policy" target="_blank" rel="noreferrer">
+              {t("sito.prenota.letto_privacy")}
+            </a>
+          </span>
+        </label>
+        <label className="consenso">
+          <input type="checkbox" checked={marketing} onChange={(e) => setMarketing(e.target.checked)} />
+          <span>{t("sito.prenota.marketing")}</span>
+        </label>
+        {siteKey ? (
+          <Turnstile
+            key={giroTurnstile}
+            siteKey={siteKey}
+            lang={lingua === "zh" ? "zh-cn" : lingua}
+            onToken={setGettone}
+            className="turnstile"
+          />
+        ) : null}
+        {mostra("turnstile") ? <p className="campo__errore">{t("sito.errori.turnstile_failed")}</p> : null}
+        {prova && !valido ? (
+          <p className="campo__errore" role="alert">
+            {t("sito.prenota.controlla_campi")}
+          </p>
+        ) : null}
+        {errore ? (
+          <div id={`${id}-errore`}>
+            <Errore>{errore}</Errore>
+          </div>
+        ) : null}
+        <button
+          type="submit"
+          className="btn btn--primario btn--grande"
+          disabled={occupato || !online || !preventivo?.available}
+          aria-disabled={occupato || !online || !preventivo?.available}
+        >
+          {occupato ? <Icona nome="orologio" className="gira" /> : <Icona nome="lucchetto" />}
+          {preventivo
+            ? t("sito.prenota.prenota_e_paga", { importo: euro(preventivo.payNow.amountCents, info.locale) })
+            : t("paginaDati.prenota")}
+        </button>
+        <p className="nota-piccola">
+          {t("sito.prenota.stripe_nota")} <a href={percorso("/contatti")}>{t("m_contatti")}</a>
+        </p>
+      </section>
+    </form>
+  );
+}

@@ -1,0 +1,98 @@
+/**
+ * Contatti (pacchetto P4): recapiti generali della società (src/lib/company.ts, unica fonte del sito) e recapiti
+ * delle sedi dal gestionale (`GET /config`). Sostituisce la pagina /contatti di prima (solo italiano).
+ */
+import { createFileRoute } from "@tanstack/react-router";
+
+import { Sezione, TestaPagina } from "@/components/sito/blocchi";
+import { precaricaFotoLarga } from "@/components/sito/foto";
+import { SedeCarta, SediNonDisponibili } from "@/components/sito/sedi";
+import { LinguaProvider, useLingua } from "@/i18n/contesto";
+import { CHIAVI_CONTATTI } from "@/i18n/gruppi";
+import { creaTraduttore } from "@/i18n/risolvi";
+import { headPagina } from "@/i18n/seo-lingue";
+import { company } from "@/lib/company";
+import { datiPagina } from "@/lib/sito/pagina";
+import type { WConfig } from "@/lib/werent-booking.functions";
+
+const FOTO = "contatti-banco";
+
+export const Route = createFileRoute("/{-$lang}/contatti")({
+  loader: ({ params }) => datiPagina(params.lang, CHIAVI_CONTATTI),
+  head: ({ loaderData }) => {
+    if (!loaderData) return {};
+    const { t } = creaTraduttore(loaderData.lingua, loaderData.testi);
+    return headPagina({
+      percorsoBase: "/contatti",
+      lingua: loaderData.lingua,
+      titolo: t("sito.contatti.titolo"),
+      descrizione: t("sito.contatti.descrizione"),
+      altriLink: precaricaFotoLarga(FOTO),
+    });
+  },
+  component: Pagina,
+});
+
+function Pagina() {
+  const { lingua, testi, config } = Route.useLoaderData();
+  return (
+    <LinguaProvider lingua={lingua} testi={testi}>
+      <Contenuto config={config} />
+    </LinguaProvider>
+  );
+}
+
+function Contenuto({ config }: { config: WConfig | null }) {
+  const { t } = useLingua();
+  return (
+    <main id="contenuto" tabIndex={-1}>
+      <TestaPagina foto={FOTO} titolo={t("sito.contatti.titolo")} sotto={t("paginaContatti.al_telefono_e_su_whatsapp")} />
+      <Sezione id="t-scrivici" titolo={t("sito.contatti.come_t")}>
+        <div className="griglia-3">
+          <a className="contatto-grande" href={company.phoneHref}>
+            <small>{t("sito.contatti.telefono")}</small>
+            <strong>
+              <bdi dir="ltr">{company.phone}</bdi>
+            </strong>
+          </a>
+          <a className="contatto-grande" href={company.whatsapp} target="_blank" rel="noreferrer">
+            <small>WhatsApp</small>
+            <strong>
+              <bdi dir="ltr">{company.phone}</bdi>
+            </strong>
+          </a>
+          <a className="contatto-grande" href={`mailto:${company.email}`}>
+            <small>{t("paginaContatti.assistenza_clienti")}</small>
+            <strong style={{ fontSize: "clamp(18px, 2.2vw, 24px)", overflowWrap: "anywhere" }}>{company.email}</strong>
+          </a>
+        </div>
+        <p className="nota-piccola" style={{ marginTop: 12 }}>
+          {t("paginaContatti.danni_pratiche_fatture_e_privacy")}
+        </p>
+      </Sezione>
+      <Sezione id="t-sedi" titolo={t("paginaContatti.sedi_di_ritiro")} variante="grigia">
+        {config?.branches.length ? (
+          <div className="sedi-elenco">
+            {config.branches.map((s) => (
+              <SedeCarta key={s.id} sede={s} titolo="h3" />
+            ))}
+          </div>
+        ) : (
+          <SediNonDisponibili />
+        )}
+      </Sezione>
+      <Sezione id="t-societa" titolo={t("sito.contatti.societa_t")}>
+        <dl className="orari">
+          <dt>{t("sito.contatti.ragione_sociale")}</dt>
+          <dd>{company.name}</dd>
+          <dt>{t("sito.contatti.sede_legale")}</dt>
+          <dd>{company.legalAddress}</dd>
+          <dt>{t("sito.contatti.partita_iva")}</dt>
+          <dd>
+            <bdi dir="ltr">IT{company.vat}</bdi>
+          </dd>
+        </dl>
+      </Sezione>
+    </main>
+  );
+}

@@ -78,8 +78,21 @@ function applyConsent(consent: Consent) {
 
 let tagLoaded = false;
 
+const inLocale = () =>
+  typeof window !== "undefined" && /^(localhost|127\.0\.0\.1|\[::1\])$/.test(window.location.hostname);
+/** In locale gli eventi finiscono qui al posto di Google: li legge la prova nel browser (scripts/prova-percorso.mjs). */
+function registraInLocale(nome: string, params: Record<string, unknown>): boolean {
+  if (!inLocale()) return false;
+  const w = window as unknown as { __eventiProva?: { nome: string; params: Record<string, unknown> }[] };
+  (w.__eventiProva ??= []).push({ nome, params });
+  return true;
+}
+
 function loadGoogleTag() {
   if (tagLoaded || !TAG_ID || typeof document === "undefined") return;
+  // Prove sul computer (sito in locale, gestionale finto): niente tag Google, così le prove non mandano
+  // visite, inizi di prenotazione o acquisti finti all'account vero (P5, 14/12/2026).
+  if (inLocale()) return;
   tagLoaded = true;
   const w = window as unknown as { dataLayer?: unknown[]; gtag?: Gtag };
   w.gtag = ensureGtag();
@@ -226,6 +239,36 @@ export function captureUtm() {
   }
 }
 
+/**
+ * (P5, 14/12/2026) Provenienza della pubblicità da mandare con la prenotazione (`POST /bookings`: gclid e UTM,
+ * API-SITO §3bis). Si legge quella salvata all'arrivo nella sessione (captureUtm), mai dati personali; al massimo
+ * 200 caratteri per campo, come accetta il gestionale.
+ */
+export function attribuzionePrenotazione(): {
+  gclid?: string;
+  utmSource?: string;
+  utmMedium?: string;
+  utmCampaign?: string;
+} {
+  const a = attributionParams();
+  const v = (k: string) => {
+    const x = a[k]?.trim();
+    return x ? x.slice(0, 200) : undefined;
+  };
+  const out = {
+    gclid: v("gclid"),
+    utmSource: v("utm_source"),
+    utmMedium: v("utm_medium"),
+    utmCampaign: v("utm_campaign"),
+  };
+  return Object.fromEntries(Object.entries(out).filter(([, x]) => x)) as {
+    gclid?: string;
+    utmSource?: string;
+    utmMedium?: string;
+    utmCampaign?: string;
+  };
+}
+
 export function storedUtm(): Utm {
   if (typeof window === "undefined") return {};
   try {
@@ -240,6 +283,7 @@ export function storedUtm(): Utm {
 
 /** Evento GA4 (e Ads, se importato). Parte solo se il tag è caricato, cioè dopo il consenso cookie. */
 export function trackEvent(name: string, params: Record<string, unknown> = {}) {
+  if (registraInLocale(name, params)) return;
   if (!tagLoaded) return;
   gtag("event", name, params);
 }
@@ -338,6 +382,15 @@ export function trackBeginCheckout(engine: "renthub" | "werent", branch?: string
   });
 }
 
+/** (P5) Scelta dell'auto nel percorso nativo (COLLEGAMENTI della demo: «add_to_cart alla scelta dell'auto»). */
+export function trackAddToCart(categoria: string, totaleCents: number | null) {
+  trackEvent("add_to_cart", {
+    currency: "EUR",
+    ...(totaleCents != null ? { value: totaleCents / 100 } : {}),
+    items: [{ item_id: categoria, item_name: categoria, item_category: "noleggio" }],
+  });
+}
+
 /* ------------------------------- Conversioni ------------------------------ */
 
 const firedConversions = new Set<string>();
@@ -369,6 +422,11 @@ export function trackBookingConversion(input: {
   currency?: string;
   consent: Consent | null;
 }) {
+  if (inLocale()) {
+    if (!alreadyFired(input.reservationCode))
+      registraInLocale("purchase", { transaction_id: input.reservationCode, value: input.value });
+    return;
+  }
   if (!tagLoaded) return;
   if (alreadyFired(input.reservationCode)) return;
   const currency = input.currency ?? "EUR";

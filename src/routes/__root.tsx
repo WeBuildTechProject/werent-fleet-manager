@@ -18,7 +18,7 @@ import { SiteHeader } from "@/components/site-header";
 import { WhatsappFab } from "@/components/whatsapp-fab";
 import { infoLingua, linguaDaPercorso, percorsoSenzaLingua } from "@/i18n/lingue";
 import { ambienteSito } from "@/lib/ambiente";
-import { PAGINE_MULTILINGUA } from "@/lib/sitemap";
+import { ePaginaMultilingua } from "@/lib/sitemap";
 import { I18nProvider } from "@/lib/i18n";
 import { absoluteUrl, buildAutoRentalJsonLd, buildOrganizationJsonLd } from "@/lib/seo";
 import { ConsentProvider } from "@/lib/tracking";
@@ -147,11 +147,10 @@ function ScriptAmbiente() {
 }
 
 /** (P2, 14/12/2026) Pagine rifatte con le 9 lingue: hanno testata e piè nuovi (src/routes/{-$lang}/route.tsx). */
-const PERCORSI_NUOVI = new Set(PAGINE_MULTILINGUA.map((p) => p.percorso));
 function eNuovaGrafica(pathname: string): boolean {
   const primo = pathname.split("/")[1] ?? "";
   const conPrefissoValido = linguaDaPercorso(pathname) !== "it" || primo === "" || !/^[a-z]{2}$/.test(primo);
-  return conPrefissoValido && PERCORSI_NUOVI.has(percorsoSenzaLingua(pathname));
+  return conPrefissoValido && ePaginaMultilingua(percorsoSenzaLingua(pathname));
 }
 
 function RootShell({ children }: { children: ReactNode }) {

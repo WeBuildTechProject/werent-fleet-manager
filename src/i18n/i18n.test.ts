@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { catena, testiPer } from "./dizionari.server";
 import { linguaDaPercorso, percorsoInLingua, percorsoSenzaLingua } from "./lingue";
 import { chiaveChiesta, creaTraduttore, riempi, risolviTesti } from "./risolvi";
-import { creaSitemap } from "@/lib/sitemap";
+import { creaSitemap, PAGINE_MULTILINGUA, PAGINE_SOLO_ITALIANO } from "@/lib/sitemap";
 
 describe("indirizzi e lingue", () => {
   it("italiano senza prefisso, le altre con il prefisso", () => {
@@ -108,6 +108,9 @@ describe("sitemap", () => {
     expect(x).toContain('hreflang="x-default" href="https://anteprima.werentsrl.com/"');
     expect(x).toContain("<loc>https://anteprima.werentsrl.com/noleggio-auto</loc>");
     expect(x).not.toContain("/en/noleggio-auto");
-    expect(x.match(/<url>/g)).toHaveLength(9 + 10);
+    expect(x).toContain("<loc>https://anteprima.werentsrl.com/en/sedi/olb</loc>");
+    expect(x).not.toContain("/en/flotta");
+    // Pagine nuove (P4) in 9 lingue più le pagine di prima solo in italiano.
+    expect(x.match(/<url>/g)).toHaveLength(PAGINE_MULTILINGUA.length * 9 + PAGINE_SOLO_ITALIANO.length);
   });
 });

@@ -1,0 +1,153 @@
+import { describe, expect, it } from "vitest";
+
+import { romeToIso } from "@/lib/sito/fuso";
+import type { WBranch, WConfig } from "@/lib/werent-booking.functions";
+
+import {
+  aggiungiGiorni,
+  chiaveErrore,
+  controllaRicerca,
+  eCodiceProva,
+  extraDaTesto,
+  extraInTesto,
+  fotoCategoria,
+  giornoSettimana,
+  inStagione,
+  leggiRicerca,
+  numeroWhatsapp,
+  orariDelGiorno,
+  perTipo,
+  slugSede,
+  viaggioDa,
+} from "./prenotazione";
+
+const sede = (x: Partial<WBranch>): WBranch => ({
+  id: "11111111-1111-4111-8111-111111111111",
+  code: "CAG",
+  name: "Sede di prova",
+  city: "Città",
+  address: "Via di prova",
+  phone: null,
+  isAirport: true,
+  afterHoursAvailable: false,
+  afterHoursFeeCents: null,
+  seasonStart: null,
+  seasonEnd: null,
+  ...x,
+});
+const config = (branches: WBranch[], minLeadHours = 2): WConfig => ({
+  branches,
+  categories: [],
+  extras: [],
+  protections: [],
+  oneWay: [],
+  rules: {
+    driverAgeMin: 19,
+    driverAgeMax: 86,
+    minLeadHours,
+    holdMinutes: 15,
+    advancePct: 20,
+    fullPaymentWithinDays: 7,
+    cancellationNoticeHours: 48,
+    cancellationMinPenaltyCents: 8000,
+  },
+});
+
+describe("stato della ricerca nell'indirizzo", () => {
+  it("tiene solo i campi validi", () => {
+    expect(
+      leggiRicerca({ da: "CAG", dal: "2027-03-01", oraDal: "10:00", al: "x", tipo: "barca", cat: "non-uuid" }),
+    ).toEqual({ da: "CAG", dal: "2027-03-01", oraDal: "10:00" });
+  });
+  it("extra in testo e ritorno", () => {
+    const id = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
+    expect(extraInTesto([{ extraId: id, quantity: 2 }, { extraId: id, quantity: 0 }])).toBe(`${id}:2`);
+    expect(extraDaTesto(`${id}:2`)).toEqual([{ extraId: id, quantity: 2 }]);
+    expect(extraInTesto([])).toBeUndefined();
+  });
+  it("viaggio solo con sedi del gestionale e date", () => {
+    const c = config([sede({}), sede({ id: "22222222-2222-4222-8222-222222222222", code: "OLB" })]);
+    expect(viaggioDa({ da: "XXX", dal: "2027-03-01", al: "2027-03-04" }, c)).toBeNull();
+    const v = viaggioDa({ da: "cag", a: "OLB", dal: "2027-03-01", al: "2027-03-04" }, c)!;
+    expect(v.trip.returnBranchId).toBe("22222222-2222-4222-8222-222222222222");
+    expect(v.trip.timeFrom).toBe("10:00");
+  });
+});
+
+describe("orari e stagione dalle sedi del gestionale", () => {
+  it("giorno della settimana come nel gestionale (1 = lunedì)", () => {
+    expect(giornoSettimana("2027-03-01")).toBe(1);
+    expect(giornoSettimana("2027-03-07")).toBe(7);
+    expect(aggiungiGiorni("2027-02-27", 3)).toBe("2027-03-02");
+  });
+  it("fasce che passano la mezzanotte valgono anche il giorno dopo", () => {
+    const orari = [1, 2, 3, 4, 5, 6, 7].map((weekday) => ({ weekday, opensAt: "07:00", closesAt: "01:30" }));
+    const o = orariDelGiorno({ afterHoursAvailable: false, orari }, "2027-03-02");
+    expect(o).toContain("00:15");
+    expect(o).toContain("01:30");
+    expect(o).not.toContain("01:45");
+    expect(o).not.toContain("06:45");
+    expect(o).toContain("07:00");
+    expect(o).toContain("23:45");
+  });
+  it("giorno chiuso, orario speciale, fuori orario", () => {
+    const orari = [{ weekday: 1, opensAt: "09:00", closesAt: "18:00" }];
+    expect(orariDelGiorno({ afterHoursAvailable: false, orari, closedDays: ["2027-03-01"] }, "2027-03-01")).toEqual([]);
+    expect(
+      orariDelGiorno(
+        { afterHoursAvailable: false, orari, specialDays: [{ day: "2027-03-01", opensAt: "10:00", closesAt: "11:00" }] },
+        "2027-03-01",
+      ),
+    ).toEqual(["10:00", "10:15", "10:30", "10:45", "11:00"]);
+    expect(orariDelGiorno({ afterHoursAvailable: true, orari }, "2027-03-01")).toHaveLength(96);
+    expect(orariDelGiorno({ afterHoursAvailable: false }, "2027-03-01")).toHaveLength(96);
+  });
+  it("stagione dal gestionale, anche a cavallo d'anno", () => {
+    const olb = { seasonStart: "06-01", seasonEnd: "08-30" };
+    expect(inStagione(olb, "2027-06-01")).toBe(true);
+    expect(inStagione(olb, "2027-08-31")).toBe(false);
+    expect(inStagione({ seasonStart: "11-01", seasonEnd: "02-28" }, "2027-01-10")).toBe(true);
+    expect(inStagione({ seasonStart: null, seasonEnd: null }, "2027-01-10")).toBe(true);
+  });
+});
+
+describe("controlli della ricerca con le regole di /config", () => {
+  const adesso = Date.parse("2027-03-01T08:00:00Z");
+  it("preavviso letto dal gestionale, non scritto nel sito", () => {
+    const c = config([sede({})], 5);
+    const p = controllaRicerca({ da: "CAG", dal: "2027-03-01", oraDal: "12:00", al: "2027-03-03" }, c, adesso, romeToIso);
+    expect(p).toEqual({ codice: "preavviso", ore: 5 });
+    expect(
+      controllaRicerca({ da: "CAG", dal: "2027-03-01", oraDal: "12:00", al: "2027-03-03" }, config([sede({})], 1), adesso, romeToIso),
+    ).toBeNull();
+  });
+  it("riconsegna prima del ritiro, sede sconosciuta, stagione", () => {
+    const c = config([sede({}), sede({ code: "OLB", seasonStart: "06-01", seasonEnd: "08-30" })]);
+    expect(controllaRicerca({ da: "CAG", dal: "2027-03-05", al: "2027-03-04" }, c, adesso, romeToIso)).toEqual({ codice: "ordine" });
+    expect(controllaRicerca({ da: "ZZZ", dal: "2027-03-05", al: "2027-03-06" }, c, adesso, romeToIso)).toEqual({ codice: "sede" });
+    expect(controllaRicerca({ da: "OLB", dal: "2027-03-05", al: "2027-03-06" }, c, adesso, romeToIso)?.codice).toBe("stagione");
+  });
+});
+
+describe("categorie, errori, sedi", () => {
+  it("foto per codice di categoria, con ripiego", () => {
+    expect(fotoCategoria({ code: "ECONOMY", isCommercial: false })).toBe("mese-panda");
+    expect(fotoCategoria({ code: "NUOVA", isCommercial: true })).toBe("mese-ducato");
+    expect(fotoCategoria({ code: "NUOVA", isCommercial: false })).toBe("mese-c3");
+    expect(perTipo([{ isCommercial: true }, { isCommercial: false }], "furgone")).toHaveLength(1);
+  });
+  it("codici d'errore con testo proprio e generico", () => {
+    expect(chiaveErrore("too_soon")).toBe("sito.errori.too_soon");
+    expect(chiaveErrore("sandbox_live_payments")).toBe("sito.errori.sandbox_live_payments");
+    expect(chiaveErrore("boh")).toBe("sito.errori.generico");
+    expect(eCodiceProva("PROVA-AB12CD34EF")).toBe(true);
+    expect(eCodiceProva("WR-123")).toBe(false);
+  });
+  it("indirizzo della sede e numero WhatsApp", () => {
+    expect(slugSede("Cagliari Elmas Aeroporto")).toBe("cagliari-elmas-aeroporto");
+    expect(slugSede("Olbia «Costa» Smeralda!")).toBe("olbia-costa-smeralda");
+    expect(numeroWhatsapp("+39 389 000 0000")).toBe("393890000000");
+    expect(numeroWhatsapp("389 000 0000")).toBe("393890000000");
+    expect(numeroWhatsapp("12")).toBeNull();
+  });
+});

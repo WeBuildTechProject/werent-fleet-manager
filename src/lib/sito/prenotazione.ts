@@ -1,0 +1,302 @@
+/**
+ * Funzioni pure del percorso di prenotazione del sito nuovo (pacchetto P5, 14/12/2026): stato della ricerca negli
+ * indirizzi, orari delle sedi, stagione, foto delle categorie, codici d'errore del gestionale → testi del sito.
+ * Nessun numero commerciale qui dentro: prezzi, preavviso, stagioni e regole arrivano sempre dal gestionale
+ * (`/config`, `/search`, `/quote` — decisione del responsabile del 14/12/2026, «vale il gestionale»).
+ */
+import { z } from "zod";
+
+import type { WBranch, WCategory, WConfig, WOrario } from "@/lib/werent-booking.functions";
+
+/* ------------------------------------------------------------------ stato della ricerca nell'indirizzo */
+
+export const PASSI = ["auto", "protezione", "extra", "dati"] as const;
+
+/** Lingua del percorso in sessionStorage, per l'esito: l'indirizzo di ritorno del gestionale non ha la lingua. */
+export const CHIAVE_LINGUA_ESITO = "werent.lingua";
+export type Passo = (typeof PASSI)[number];
+
+const data = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+const ora = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
+const codiceSede = z.string().regex(/^[A-Za-z0-9_-]{1,12}$/);
+const uuid = z.string().uuid();
+
+/**
+ * Parametri del percorso (`/prenota/<passo>?da=CAG&dal=2027-03-01&oraDal=10:00&al=…`): leggibili, si possono
+ * condividere e reggono il tasto Indietro. Solo dati del viaggio e scelte, mai dati personali.
+ */
+export const schemaRicerca = z.object({
+  da: codiceSede.optional().catch(undefined),
+  a: codiceSede.optional().catch(undefined),
+  dal: data.optional().catch(undefined),
+  oraDal: ora.optional().catch(undefined),
+  al: data.optional().catch(undefined),
+  oraAl: ora.optional().catch(undefined),
+  tipo: z.enum(["auto", "furgone"]).optional().catch(undefined),
+  cat: uuid.optional().catch(undefined),
+  prot: uuid.optional().catch(undefined),
+  /** Extra scelti: «<id>:<quantità>» separati da virgole. */
+  extra: z
+    .string()
+    .regex(/^[0-9a-f-]{36}:\d(,[0-9a-f-]{36}:\d)*$/i)
+    .max(800)
+    .optional()
+    .catch(undefined),
+  codice: z.string().trim().max(40).optional().catch(undefined),
+});
+export type Ricerca = z.infer<typeof schemaRicerca>;
+
+export function leggiRicerca(s: Record<string, unknown>): Ricerca {
+  const r = schemaRicerca.parse(s);
+  // Si tengono solo i campi presenti: indirizzi corti e senza «undefined».
+  return Object.fromEntries(Object.entries(r).filter(([, v]) => v !== undefined && v !== "")) as Ricerca;
+}
+
+export function extraDaTesto(testo: string | undefined): { extraId: string; quantity: number }[] {
+  if (!testo) return [];
+  return testo
+    .split(",")
+    .map((p) => p.split(":"))
+    .map(([extraId, q]) => ({ extraId: extraId!, quantity: Math.min(5, Math.max(0, Number(q) || 0)) }))
+    .filter((e) => e.quantity > 0);
+}
+export function extraInTesto(extra: { extraId: string; quantity: number }[]): string | undefined {
+  const v = extra.filter((e) => e.quantity > 0).map((e) => `${e.extraId}:${e.quantity}`);
+  return v.length ? v.join(",") : undefined;
+}
+
+/** Viaggio completo (sedi conosciute dal gestionale e date) oppure null: senza, si torna alla ricerca. */
+export function viaggioDa(r: Ricerca, config: WConfig | null) {
+  if (!config || !r.da || !r.dal || !r.al) return null;
+  const ritiro = sedePerCodice(config, r.da);
+  const riconsegna = sedePerCodice(config, r.a ?? r.da);
+  if (!ritiro || !riconsegna) return null;
+  return {
+    ritiro,
+    riconsegna,
+    trip: {
+      pickupBranchId: ritiro.id,
+      returnBranchId: riconsegna.id,
+      dateFrom: r.dal,
+      timeFrom: r.oraDal ?? "10:00",
+      dateTo: r.al,
+      timeTo: r.oraAl ?? "10:00",
+    },
+  };
+}
+
+export function sedePerCodice(config: WConfig, codice: string): WBranch | null {
+  const c = codice.toUpperCase();
+  return config.branches.find((b) => b.code.toUpperCase() === c) ?? null;
+}
+
+/* ------------------------------------------------------------------ date e orari */
+
+/** Giorno della settimana del gestionale: 1 = lunedì … 7 = domenica. */
+export function giornoSettimana(isoData: string): number {
+  const [y, m, d] = isoData.split("-").map(Number) as [number, number, number];
+  const g = new Date(Date.UTC(y, m - 1, d)).getUTCDay();
+  return g === 0 ? 7 : g;
+}
+
+export function giorniTra(dal: string, al: string): number {
+  const a = Date.parse(`${dal}T00:00:00Z`);
+  const b = Date.parse(`${al}T00:00:00Z`);
+  return Math.round((b - a) / 86_400_000);
+}
+
+export function aggiungiGiorni(isoData: string, n: number): string {
+  const t = Date.parse(`${isoData}T00:00:00Z`) + n * 86_400_000;
+  return new Date(t).toISOString().slice(0, 10);
+}
+
+/** Data di oggi a Roma (le sedi sono in Italia). */
+export function oggiRoma(adesso = new Date()): string {
+  return new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Rome" }).format(adesso);
+}
+
+const minuti = (hhmm: string) => {
+  const [h, m] = hhmm.split(":").map(Number) as [number, number];
+  return h * 60 + m;
+};
+const hhmm = (min: number) =>
+  `${String(Math.floor(min / 60) % 24).padStart(2, "0")}:${String(min % 60).padStart(2, "0")}`;
+
+/**
+ * Orari da proporre per un giorno, ogni 15 minuti, secondo gli orari della sede letti da `/config` (ritiro o
+ * riconsegna). Le fasce che passano la mezzanotte (es. 07:00–01:30) valgono anche per le prime ore del giorno dopo.
+ * Senza orari conosciuti, o se la sede fa il servizio fuori orario, si propone tutto il giorno: il controllo vero è
+ * del gestionale (che aggiunge da solo la riga del fuori orario).
+ */
+export function orariDelGiorno(
+  sede: Pick<WBranch, "afterHoursAvailable" | "closedDays" | "specialDays"> & { orari?: WOrario[] | undefined },
+  isoData: string,
+): string[] {
+  const tutti = Array.from({ length: 96 }, (_, i) => hhmm(i * 15));
+  if (sede.closedDays?.includes(isoData)) return sede.afterHoursAvailable ? tutti : [];
+  if (sede.afterHoursAvailable) return tutti;
+  const speciale = sede.specialDays?.find((d) => d.day === isoData);
+  const fasce: { da: number; a: number }[] = [];
+  const g = giornoSettimana(isoData);
+  const ieri = g === 1 ? 7 : g - 1;
+  if (speciale) fasce.push(fascia(speciale.opensAt, speciale.closesAt));
+  else
+    for (const o of sede.orari ?? []) {
+      if (o.weekday === g) fasce.push(fascia(o.opensAt, o.closesAt));
+      // Fascia di ieri che finisce dopo la mezzanotte: vale fino alla sua chiusura.
+      if (o.weekday === ieri && minuti(o.closesAt) < minuti(o.opensAt)) fasce.push({ da: 0, a: minuti(o.closesAt) });
+    }
+  if (!sede.orari?.length && !speciale) return tutti;
+  return tutti.filter((t) => fasce.some((f) => minuti(t) >= f.da && minuti(t) <= f.a));
+}
+function fascia(apre: string, chiude: string) {
+  const a = minuti(apre);
+  const c = minuti(chiude);
+  // Chiude dopo mezzanotte: per questo giorno vale fino alle 23:45.
+  return c < a ? { da: a, a: 24 * 60 - 1 } : { da: a, a: c };
+}
+
+/** La data cade nella stagione della sede («MM-GG»)? Senza stagione la sede è aperta tutto l'anno. */
+export function inStagione(sede: Pick<WBranch, "seasonStart" | "seasonEnd">, isoData: string): boolean {
+  if (!sede.seasonStart || !sede.seasonEnd) return true;
+  const md = isoData.slice(5);
+  return sede.seasonStart <= sede.seasonEnd
+    ? md >= sede.seasonStart && md <= sede.seasonEnd
+    : md >= sede.seasonStart || md <= sede.seasonEnd;
+}
+
+/** «06-01» → «1 giugno» nella lingua della pagina. */
+export function giornoDellAnno(md: string, locale: string): string {
+  const [m, d] = md.split("-").map(Number) as [number, number];
+  return new Intl.DateTimeFormat(locale, { day: "numeric", month: "long", timeZone: "UTC" }).format(
+    new Date(Date.UTC(2027, m - 1, d)),
+  );
+}
+
+/* ------------------------------------------------------------------ controlli della ricerca (prima del gestionale) */
+
+export type ProblemaRicerca =
+  | { codice: "sede" }
+  | { codice: "date" }
+  | { codice: "ordine" }
+  | { codice: "preavviso"; ore: number }
+  | { codice: "stagione"; sede: WBranch };
+
+/**
+ * Controlli semplici nel browser, con le regole di `/config`: evitano una richiesta che il gestionale rifiuterebbe.
+ * Il controllo vero resta nel gestionale (stessi codici: too_soon, branch_closed_season, invalid_period).
+ */
+export function controllaRicerca(
+  r: Ricerca,
+  config: WConfig,
+  adesso: number = Date.now(),
+  inIso: (data: string, ora: string) => string,
+): ProblemaRicerca | null {
+  const ritiro = r.da ? sedePerCodice(config, r.da) : null;
+  const riconsegna = r.a ? sedePerCodice(config, r.a) : ritiro;
+  if (!ritiro || !riconsegna) return { codice: "sede" };
+  if (!r.dal || !r.al) return { codice: "date" };
+  const inizio = Date.parse(inIso(r.dal, r.oraDal ?? "10:00"));
+  const fine = Date.parse(inIso(r.al, r.oraAl ?? "10:00"));
+  if (!(fine > inizio)) return { codice: "ordine" };
+  const ore = Math.max(0, Math.floor(config.rules.minLeadHours));
+  if (inizio < adesso + ore * 3_600_000) return { codice: "preavviso", ore };
+  if (!inStagione(ritiro, r.dal)) return { codice: "stagione", sede: ritiro };
+  if (!inStagione(riconsegna, r.al)) return { codice: "stagione", sede: riconsegna };
+  return null;
+}
+
+/* ------------------------------------------------------------------ categorie e foto */
+
+/**
+ * Foto in studio (create con IA nella demo, finché non ci sono quelle vere) per codice di categoria del gestionale.
+ * Viste di fianco: nessun marchio riconoscibile alla misura delle schede. Le categorie nuove prendono la foto di
+ * ripiego (auto o furgone) finché qualcuno non sceglie la loro.
+ */
+const FOTO_CATEGORIA: Record<string, string> = {
+  ECONOMY: "mese-panda",
+  ECONOMY_ELITE: "mese-aygo",
+  COMPATTE: "mese-c3",
+  FAM_MAN: "mese-junior",
+  FAM_AUT: "mese-avenger",
+  SUV_SPORT: "mese-x4",
+  MINIBUS_9: "mese-spacetourer",
+  FURGONE_L2: "mese-ducato",
+  FURGONE_COMPATTO: "mese-ducato",
+  CASSONE: "mese-cassone",
+};
+export function fotoCategoria(c: Pick<WCategory, "code" | "isCommercial">): string {
+  return FOTO_CATEGORIA[c.code.toUpperCase()] ?? (c.isCommercial ? "mese-ducato" : "mese-c3");
+}
+
+/** Categorie da mostrare per il tipo scelto: furgoni = categorie commerciali (minibus compreso tra le auto). */
+export function perTipo<T extends Pick<WCategory, "isCommercial">>(cats: T[], tipo: "auto" | "furgone"): T[] {
+  return cats.filter((c) => (tipo === "furgone" ? c.isCommercial : !c.isCommercial));
+}
+
+/* ------------------------------------------------------------------ errori del gestionale */
+
+/**
+ * Codici d'errore che hanno un testo proprio nelle 9 lingue (`sito.errori.<codice>`). Gli altri usano il testo
+ * generico; in italiano si mostra il messaggio del gestionale, che è già scritto per il cliente.
+ */
+export const ERRORI_CON_TESTO = [
+  "too_soon",
+  "too_far",
+  "branch_closed_season",
+  "invalid_period",
+  "invalid_branch",
+  "driver_age",
+  "not_available",
+  "price_unavailable",
+  "booking_refused",
+  "too_many_holds",
+  "online_bookings_off",
+  "live_payments_off",
+  "payments_unavailable",
+  "turnstile_failed",
+  "sandbox_live_payments",
+  "invalid_coupon",
+  "coupon_customer_limit",
+  "too_many_requests",
+  "antispam",
+  "not_configured",
+  "unreachable",
+  "invalid_category",
+  "hold_expired",
+] as const;
+
+export function chiaveErrore(codice: string): string {
+  return (ERRORI_CON_TESTO as readonly string[]).includes(codice) ? `sito.errori.${codice}` : "sito.errori.generico";
+}
+
+/** Prenotazione di prova del sito (anteprima): codice PROVA-… (API-SITO §3bis). */
+export function eCodiceProva(codice: string | null | undefined): boolean {
+  return typeof codice === "string" && /^PROVA-/i.test(codice);
+}
+
+/* ------------------------------------------------------------------ indirizzi delle sedi */
+
+/** Indirizzo della pagina di una sede: dal nome che dà il gestionale («Cagliari Elmas Aeroporto» → cagliari-elmas-aeroporto). */
+export function slugSede(nome: string): string {
+  return nome
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 60);
+}
+
+/** Numero per i link wa.me: solo cifre, con il prefisso internazionale (italiano se manca). */
+export function numeroWhatsapp(telefono: string): string | null {
+  let n = telefono.replace(/[^\d+]/g, "");
+  if (n.startsWith("+")) n = n.slice(1);
+  else if (n.startsWith("00")) n = n.slice(2);
+  else if (n.length > 0) n = `39${n}`;
+  return /^\d{8,15}$/.test(n) ? n : null;
+}
+
+export function hrefTelefono(telefono: string): string {
+  return `tel:${telefono.replace(/[^\d+]/g, "")}`;
+}

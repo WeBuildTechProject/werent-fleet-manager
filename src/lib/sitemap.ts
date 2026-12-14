@@ -8,18 +8,42 @@ import { LINGUE, percorsoInLingua } from "@/i18n/lingue";
 type Voce = { percorso: string; frequenza: "weekly" | "monthly" | "yearly"; priorita: string };
 
 /** Pagine rifatte con le 9 lingue (si allunga a ogni pacchetto P4, P5...). */
-export const PAGINE_MULTILINGUA: Voce[] = [{ percorso: "/", frequenza: "weekly", priorita: "1.0" }];
+export const PAGINE_MULTILINGUA: Voce[] = [
+  { percorso: "/", frequenza: "weekly", priorita: "1.0" },
+  { percorso: "/furgoni", frequenza: "weekly", priorita: "0.9" },
+  { percorso: "/mensile", frequenza: "monthly", priorita: "0.7" },
+  { percorso: "/aziende", frequenza: "monthly", priorita: "0.7" },
+  { percorso: "/sedi", frequenza: "monthly", priorita: "0.8" },
+  // Le sedi del gestionale con il codice dell'aeroporto (src/components/sito/sedi.tsx); una sede nuova si aggiunge qui.
+  { percorso: "/sedi/cag", frequenza: "monthly", priorita: "0.8" },
+  { percorso: "/sedi/olb", frequenza: "monthly", priorita: "0.8" },
+  { percorso: "/sedi/lin", frequenza: "monthly", priorita: "0.8" },
+  { percorso: "/contatti", frequenza: "monthly", priorita: "0.6" },
+  { percorso: "/chi-siamo", frequenza: "monthly", priorita: "0.5" },
+  { percorso: "/lavora-con-noi", frequenza: "monthly", priorita: "0.4" },
+  { percorso: "/partner", frequenza: "monthly", priorita: "0.4" },
+  { percorso: "/first", frequenza: "monthly", priorita: "0.3" },
+  { percorso: "/app", frequenza: "monthly", priorita: "0.3" },
+];
+
+/**
+ * Pagine nuove con indirizzi variabili, fuori dalla sitemap (percorso di prenotazione, esito, prenotazione: noindex)
+ * ma con la grafica nuova: le riconosce il guscio (src/routes/__root.tsx).
+ */
+export const PREFISSI_MULTILINGUA = ["/prenota/", "/prenotazione/", "/sedi/"] as const;
+
+const PERCORSI_MULTILINGUA = new Set(PAGINE_MULTILINGUA.map((p) => p.percorso));
+/** Percorso senza lingua di una pagina nuova? */
+export function ePaginaMultilingua(percorso: string): boolean {
+  return PERCORSI_MULTILINGUA.has(percorso) || PREFISSI_MULTILINGUA.some((x) => percorso.startsWith(x));
+}
 
 /** Pagine di prima, solo in italiano: indirizzi invariati (atterraggi di Google Ads compresi). */
 export const PAGINE_SOLO_ITALIANO: Voce[] = [
   { percorso: "/flotta", frequenza: "weekly", priorita: "0.9" },
   { percorso: "/prenota", frequenza: "weekly", priorita: "0.9" },
-  { percorso: "/veicoli-commerciali", frequenza: "weekly", priorita: "0.8" },
   { percorso: "/noleggio-auto", frequenza: "weekly", priorita: "0.9" },
   { percorso: "/noleggio-van", frequenza: "weekly", priorita: "0.9" },
-  { percorso: "/business", frequenza: "monthly", priorita: "0.7" },
-  { percorso: "/dove-siamo", frequenza: "monthly", priorita: "0.8" },
-  { percorso: "/contatti", frequenza: "monthly", priorita: "0.6" },
   { percorso: "/condizioni-generali", frequenza: "yearly", priorita: "0.3" },
   { percorso: "/termini-e-condizioni", frequenza: "yearly", priorita: "0.3" },
 ];

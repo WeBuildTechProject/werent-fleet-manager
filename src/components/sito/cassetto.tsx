@@ -8,7 +8,7 @@ import type { RefObject } from "react";
 import { useLingua } from "@/i18n/contesto";
 
 import { Icona } from "./icona";
-import { GRUPPI_CASSETTO, LEGALI, testoVoce } from "./menu";
+import { GRUPPI_CASSETTO, LEGALI, hrefVoce, testoVoce } from "./menu";
 import { SceltaLingua } from "./scelta-lingua";
 
 export function Cassetto({
@@ -23,7 +23,7 @@ export function Cassetto({
   /** Pulsante che riceve di nuovo il fuoco alla chiusura (il pulsante Menu è fuori dal Dialog di Radix). */
   ritorno?: RefObject<HTMLElement | null>;
 }) {
-  const { t } = useLingua();
+  const { t, percorso } = useLingua();
   return (
     <Dialog.Root open={aperto} onOpenChange={(o) => (o ? undefined : onChiudi())}>
       <Dialog.Portal>
@@ -69,7 +69,7 @@ export function Cassetto({
                             {dentro}
                           </button>
                         ) : (
-                          <a className="cas2-v" href={v.href}>
+                          <a className="cas2-v" href={hrefVoce(v.href, percorso)}>
                             {dentro}
                           </a>
                         )}

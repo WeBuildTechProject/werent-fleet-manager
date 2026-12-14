@@ -1,8 +1,9 @@
 /**
  * Voci di menu e piè del sito nuovo (gruppi della demo: `gruppiMenu`, `disegnaPiede` in app.js).
- * Per ora puntano alle pagine che esistono già (in italiano); le voci della demo senza pagina (mensile, aiuto, chi
- * siamo, partner, First, check-in, accessibilità) arrivano con i pacchetti P4-P12. «Accedi» e «Gestisci prenotazione»
- * aprono il foglio «In arrivo» finché non ci sono le pagine nuove (P6, P8).
+ * (P4, 14/12/2026) Le voci puntano alle pagine nuove e si scrivono nella lingua della pagina (`hrefVoce`); le legali
+ * restano le pagine di prima, solo in italiano. Le voci della demo ancora senza pagina (centro aiuto, check-in,
+ * accessibilità) arrivano con i pacchetti P6-P12. «Accedi» e «Gestisci prenotazione» aprono il foglio «In arrivo»
+ * finché non ci sono le pagine nuove (P6, P8).
  */
 import type { NomeIcona } from "./icona";
 
@@ -20,9 +21,10 @@ export const GRUPPI_CASSETTO: Gruppo[] = [
   {
     titolo: "m_prenota",
     voci: [
-      { chiave: "m_auto", icona: "auto-l", href: "/prenota" },
-      { chiave: "m_furgoni", icona: "furgone-l", href: "/veicoli-commerciali" },
-      { chiave: "gruppiMenu.per_aziende", icona: "palazzo", href: "/business" },
+      { chiave: "m_auto", icona: "auto-l", href: "/" },
+      { chiave: "m_furgoni", icona: "furgone-l", href: "/furgoni" },
+      { chiave: "m_mensile", icona: "mese", href: "/mensile" },
+      { chiave: "gruppiMenu.per_aziende", icona: "palazzo", href: "/aziende" },
     ],
   },
   { titolo: "m_tuo", voci: [{ chiave: "gestisci", icona: "doc", inArrivo: true }] },
@@ -30,7 +32,17 @@ export const GRUPPI_CASSETTO: Gruppo[] = [
     titolo: "m_assistenza",
     voci: [
       { chiave: "m_contatti", icona: "chat", href: "/contatti" },
-      { chiave: "m_sedi", icona: "pin", href: "/dove-siamo" },
+      { chiave: "m_sedi", icona: "pin", href: "/sedi" },
+    ],
+  },
+  {
+    titolo: "m_info",
+    voci: [
+      { chiave: "m_chi", icona: "info", href: "/chi-siamo" },
+      { chiave: "m_partner", icona: "stretta", href: "/partner" },
+      { chiave: "m_first", icona: "stella", href: "/first" },
+      { chiave: "m_app", icona: "smartphone", href: "/app" },
+      { chiave: "m_lavora", icona: "utente", href: "/lavora-con-noi" },
     ],
   },
 ];
@@ -45,28 +57,45 @@ export const COLONNE_PIEDE: { titolo: string; voci: { chiave: string; href: stri
   {
     titolo: "p_prodotti",
     voci: [
-      { chiave: "m_auto", href: "/prenota" },
-      { chiave: "m_furgoni", href: "/veicoli-commerciali" },
+      { chiave: "m_auto", href: "/" },
+      { chiave: "m_furgoni", href: "/furgoni" },
+      { chiave: "m_mensile", href: "/mensile" },
+      { chiave: "m_app", href: "/app" },
     ],
   },
   // «WeRent Business» è un nome: si scrive uguale in tutte le lingue (come nella demo).
-  { titolo: "p_aziende", voci: [{ chiave: "=WeRent Business", href: "/business" }] },
+  {
+    titolo: "p_aziende",
+    voci: [
+      { chiave: "=WeRent Business", href: "/aziende" },
+      { chiave: "m_partner", href: "/partner" },
+    ],
+  },
   {
     titolo: "p_assistenza",
     voci: [
       { chiave: "m_contatti", href: "/contatti" },
-      { chiave: "m_sedi", href: "/dove-siamo" },
+      { chiave: "m_sedi", href: "/sedi" },
+      { chiave: "m_chi", href: "/chi-siamo" },
+      { chiave: "m_lavora", href: "/lavora-con-noi" },
     ],
   },
   {
     titolo: "p_sedi",
     voci: [
-      { chiave: "dati.sedi.CAG.breve", href: "/dove-siamo" },
-      { chiave: "dati.sedi.OLB.breve", href: "/dove-siamo" },
-      { chiave: "dati.sedi.LIN.breve", href: "/dove-siamo" },
+      { chiave: "dati.sedi.CAG.breve", href: "/sedi/cag" },
+      { chiave: "dati.sedi.OLB.breve", href: "/sedi/olb" },
+      { chiave: "dati.sedi.LIN.breve", href: "/sedi/lin" },
     ],
   },
 ];
+
+/** Pagine di prima (solo italiano): l'indirizzo resta quello, senza prefisso di lingua. */
+const SOLO_ITALIANO = ["/privacy-policy", "/cookie-policy", "/termini-e-condizioni"];
+/** Indirizzo di una voce nella lingua della pagina (le pagine nuove hanno il prefisso, le legali no). */
+export function hrefVoce(href: string, percorso: (p: string) => string): string {
+  return SOLO_ITALIANO.includes(href) ? href : percorso(href);
+}
 
 /** Testo di una voce: le chiavi che iniziano con «=» sono nomi da scrivere così come sono. */
 export function testoVoce(chiave: string, t: (k: string) => string): string {

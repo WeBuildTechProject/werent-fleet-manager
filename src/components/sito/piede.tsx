@@ -6,11 +6,11 @@
 import { useLingua } from "@/i18n/contesto";
 import { company } from "@/lib/company";
 
-import { COLONNE_PIEDE, LEGALI, testoVoce } from "./menu";
+import { COLONNE_PIEDE, LEGALI, hrefVoce, testoVoce } from "./menu";
 import { SceltaLingua } from "./scelta-lingua";
 
 export function Piede() {
-  const { t } = useLingua();
+  const { t, percorso } = useLingua();
   return (
     <footer className="piede">
       <div className="contenitore piede__griglia">
@@ -20,7 +20,7 @@ export function Piede() {
             <ul>
               {c.voci.map((v) => (
                 <li key={v.chiave}>
-                  <a href={v.href}>{testoVoce(v.chiave, t)}</a>
+                  <a href={hrefVoce(v.href, percorso)}>{testoVoce(v.chiave, t)}</a>
                 </li>
               ))}
             </ul>

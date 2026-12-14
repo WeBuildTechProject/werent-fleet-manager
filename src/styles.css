@@ -4,6 +4,7 @@
 /* (P3, 14/12/2026) Caratteri locali (Inter testo, Archivo titoli) e componenti del sito nuovo dalla demo. */
 @import "./styles/caratteri.css";
 @import "./styles/sito.css";
+@import "./styles/sito-pagine.css";
 
 @custom-variant dark (&:is(.dark *));
 

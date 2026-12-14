@@ -43,11 +43,14 @@ export function Hero({
   foto,
   alt,
   titolo,
+  titoloNascosto,
   children,
 }: {
   foto: string;
   alt: string;
   titolo: string;
+  /** Come nella demo: nella home il riquadro di ricerca è la parte visibile, il titolo resta per i lettori di schermo. */
+  titoloNascosto?: boolean;
   children?: ReactNode;
 }) {
   return (
@@ -70,7 +73,7 @@ export function Hero({
         </picture>
       </div>
       <div className="contenitore hero4__dentro">
-        <h1 className="hero4__titolo" id="t-hero">
+        <h1 className={titoloNascosto ? "sr" : "hero4__titolo"} id="t-hero">
           {titolo}
         </h1>
         {children}

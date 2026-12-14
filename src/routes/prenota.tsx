@@ -1042,9 +1042,9 @@ function PrenotaPage() {
                 <Download className="size-4" /> {t("Scarica riepilogo", "Download summary")}
               </Button>
               <Button asChild variant="outline" className="rounded-full">
-                <Link to="/contatti">
+                <a href="/contatti">
                   <MessageCircle className="size-4" /> {t("Contattaci", "Contact us")}
-                </Link>
+                </a>
               </Button>
             </div>
           </Card>

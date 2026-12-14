@@ -1,0 +1,362 @@
+/**
+ * Riquadro di ricerca (`ricercaHTML` della demo) collegato al gestionale: sedi, orari, stagioni e preavviso da
+ * `GET /config`; niente regole scritte nel sito. Con le sedi in un elenco a scelta e date e ore nei campi del
+ * browser: accessibili da tastiera e lettori di schermo, e il modulo funziona anche senza JavaScript (GET verso
+ * /prenota/auto). Controlli semplici prima di partire; quello vero lo fa il gestionale.
+ */
+import { useRouter } from "@tanstack/react-router";
+import { useEffect, useId, useMemo, useState, type FormEvent } from "react";
+
+import { useLingua } from "@/i18n/contesto";
+import { romeToIso } from "@/lib/sito/fuso";
+import {
+  aggiungiGiorni,
+  controllaRicerca,
+  giornoDellAnno,
+  oggiRoma,
+  orariDelGiorno,
+  sedePerCodice,
+  type ProblemaRicerca,
+  type Ricerca as StatoRicerca,
+} from "@/lib/sito/prenotazione";
+import type { WBranch, WConfig } from "@/lib/werent-booking.functions";
+
+import { Icona } from "./icona";
+
+type Scheda = "auto" | "furgone" | "mensile" | "aziende";
+
+export function Ricerca({
+  config,
+  tipo = "auto",
+  iniziale,
+  schede = true,
+  attiva,
+}: {
+  config: WConfig | null;
+  tipo?: "auto" | "furgone";
+  iniziale?: StatoRicerca | undefined;
+  /** Le linguette Auto / Furgoni / Mensile / Aziende in cima (nella home e nelle vetrine). */
+  schede?: boolean;
+  attiva?: Scheda;
+}) {
+  const { t, info, percorso } = useLingua();
+  const router = useRouter();
+  const id = useId();
+  const oggi = oggiRoma();
+  const [da, setDa] = useState(iniziale?.da ?? "");
+  const [altra, setAltra] = useState(Boolean(iniziale?.a && iniziale.a !== iniziale.da));
+  const [a, setA] = useState(iniziale?.a ?? "");
+  const [dal, setDal] = useState(iniziale?.dal ?? aggiungiGiorni(oggi, 2));
+  const [oraDal, setOraDal] = useState(iniziale?.oraDal ?? "10:00");
+  const [al, setAl] = useState(iniziale?.al ?? aggiungiGiorni(oggi, 5));
+  const [oraAl, setOraAl] = useState(iniziale?.oraAl ?? "10:00");
+  const [codice, setCodice] = useState(iniziale?.codice ?? "");
+  const [conCodice, setConCodice] = useState(Boolean(iniziale?.codice));
+  const [problema, setProblema] = useState<ProblemaRicerca | null>(null);
+
+  const sedi = config?.branches ?? [];
+  const ritiro = config && da ? sedePerCodice(config, da) : null;
+  const riconsegna = config ? (altra && a ? sedePerCodice(config, a) : ritiro) : null;
+  const orariRitiro = useMemo(
+    () => (ritiro ? orariDelGiorno({ ...ritiro, orari: ritiro.pickupHours }, dal) : tuttoIlGiorno),
+    [ritiro, dal],
+  );
+  const orariRiconsegna = useMemo(
+    () => (riconsegna ? orariDelGiorno({ ...riconsegna, orari: riconsegna.returnHours }, al) : tuttoIlGiorno),
+    [riconsegna, al],
+  );
+  // Ora non più proposta (cambio di sede o di giorno): si passa alla prima ora utile dalle 10 in poi.
+  useEffect(() => {
+    if (orariRitiro.length && !orariRitiro.includes(oraDal)) setOraDal(primaUtile(orariRitiro));
+  }, [orariRitiro, oraDal]);
+  useEffect(() => {
+    if (orariRiconsegna.length && !orariRiconsegna.includes(oraAl)) setOraAl(primaUtile(orariRiconsegna));
+  }, [orariRiconsegna, oraAl]);
+  useEffect(() => {
+    if (al <= dal) setAl(aggiungiGiorni(dal, 3));
+  }, [dal, al]);
+
+  const invia = (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    if (!config) return;
+    const r: StatoRicerca = {
+      da: da || undefined,
+      ...(altra && a ? { a } : {}),
+      dal,
+      oraDal,
+      al,
+      oraAl,
+      ...(tipo === "furgone" ? { tipo } : {}),
+      ...(conCodice && codice.trim() ? { codice: codice.trim() } : {}),
+    };
+    const p = controllaRicerca(r, config, Date.now(), romeToIso);
+    setProblema(p);
+    if (p) return;
+    const q = new URLSearchParams(Object.entries(r).filter(([, v]) => v) as [string, string][]);
+    router.history.push(`${percorso("/prenota/auto")}?${q.toString()}`);
+  };
+
+  const messaggio = problema ? testoProblema(problema, t, info.locale) : null;
+  const errId = `${id}-errore`;
+  const linguette: { k: Scheda; href: string; testo: string; icona: "auto-l" | "furgone-l" | "mese" | "palazzo" }[] = [
+    { k: "auto", href: percorso("/"), testo: t("tab_auto"), icona: "auto-l" },
+    { k: "furgone", href: percorso("/furgoni"), testo: t("tab_furgoni"), icona: "furgone-l" },
+    { k: "mensile", href: percorso("/mensile"), testo: t("tab_mensile"), icona: "mese" },
+    { k: "aziende", href: percorso("/aziende"), testo: t("tab_aziende"), icona: "palazzo" },
+  ];
+
+  return (
+    <form
+      className="ricerca"
+      method="get"
+      action={percorso("/prenota/auto")}
+      onSubmit={invia}
+      noValidate
+      aria-label={t("sito.ricerca.etichetta")}
+    >
+      {schede ? (
+        <nav className="ricerca__schede" aria-label={t("ricercaHTML.tipo_di_noleggio")}>
+          {linguette.map((l) => (
+            <a
+              key={l.k}
+              className="ricerca__scheda"
+              href={l.href}
+              aria-current={(attiva ?? tipo) === l.k ? "page" : undefined}
+            >
+              <Icona nome={l.icona} />
+              {l.testo}
+            </a>
+          ))}
+        </nav>
+      ) : null}
+      {tipo === "furgone" ? <input type="hidden" name="tipo" value="furgone" /> : null}
+      <div className="ricerca__riga">
+        <div className={`ricerca__campi${altra ? " ricerca__campi--due-sedi" : ""}`}>
+          <CampoSede
+            nome="da"
+            etichetta={altra ? t("ritiro") : t("campoSedeHTML.e_riconsegna", { t: t("ritiro") })}
+            valore={da}
+            sedi={sedi}
+            onCambia={setDa}
+            errore={problema?.codice === "sede" || (problema?.codice === "stagione" && problema.sede.code === da)}
+            descritto={messaggio ? errId : undefined}
+          />
+          {altra ? (
+            <CampoSede
+              nome="a"
+              etichetta={t("riconsegna")}
+              valore={a}
+              sedi={sedi}
+              onCambia={setA}
+              errore={problema?.codice === "stagione" && problema.sede.code === a}
+              descritto={messaggio ? errId : undefined}
+            />
+          ) : null}
+          <CampoData
+            etichetta={t("ritiro")}
+            nomeData="dal"
+            nomeOra="oraDal"
+            data={dal}
+            ora={oraDal}
+            min={oggi}
+            orari={orariRitiro}
+            onData={setDal}
+            onOra={setOraDal}
+            etichettaOra={t("ora_ritiro")}
+            errore={problema?.codice === "preavviso" || problema?.codice === "date"}
+            descritto={messaggio ? errId : undefined}
+          />
+          <CampoData
+            etichetta={t("riconsegna")}
+            nomeData="al"
+            nomeOra="oraAl"
+            data={al}
+            ora={oraAl}
+            min={dal}
+            orari={orariRiconsegna}
+            onData={setAl}
+            onOra={setOraAl}
+            etichettaOra={t("ora_riconsegna")}
+            errore={problema?.codice === "ordine"}
+            descritto={messaggio ? errId : undefined}
+          />
+        </div>
+        <button className="btn btn--primario btn--grande ricerca__invia" type="submit" disabled={!config}>
+          {tipo === "furgone" ? t("mostra_furgoni") : t("mostra_auto")}
+        </button>
+      </div>
+      <div className="ricerca__sotto">
+        <label className="casella">
+          <input type="checkbox" checked={altra} onChange={(e) => setAltra(e.target.checked)} />
+          {t("altra_sede")}
+        </label>
+        {conCodice ? (
+          <span className="ricerca__codice">
+            <label htmlFor={`${id}-codice`}>{t("sito.ricerca.codice_promo")}</label>
+            <input
+              id={`${id}-codice`}
+              name="codice"
+              value={codice}
+              maxLength={40}
+              autoComplete="off"
+              onChange={(e) => setCodice(e.target.value)}
+            />
+          </span>
+        ) : (
+          <button type="button" className="collegamento" onClick={() => setConCodice(true)}>
+            {t("ricercaHTML.ho_un_codice")}
+          </button>
+        )}
+      </div>
+      {!config ? (
+        <p className="ricerca__errore" role="status">
+          {t("sito.ricerca.non_disponibile")}
+        </p>
+      ) : messaggio ? (
+        <p className="ricerca__errore" id={errId} role="alert">
+          {messaggio}
+        </p>
+      ) : null}
+    </form>
+  );
+}
+
+const tuttoIlGiorno = Array.from(
+  { length: 96 },
+  (_, i) => `${String(Math.floor(i / 4)).padStart(2, "0")}:${String((i % 4) * 15).padStart(2, "0")}`,
+);
+function primaUtile(orari: string[]): string {
+  return orari.find((o) => o >= "10:00") ?? orari[0]!;
+}
+
+export function testoProblema(
+  p: ProblemaRicerca,
+  t: (k: string, v?: Record<string, string | number>) => string,
+  locale: string,
+): string {
+  switch (p.codice) {
+    case "sede":
+      return t("err_sede");
+    case "date":
+      return t("sito.ricerca.date");
+    case "ordine":
+      return t("err_date");
+    case "preavviso":
+      return t("sito.ricerca.preavviso", { ore: p.ore });
+    case "stagione":
+      return t("sito.ricerca.stagione", {
+        sede: p.sede.name,
+        dal: giornoDellAnno(p.sede.seasonStart ?? "01-01", locale),
+        al: giornoDellAnno(p.sede.seasonEnd ?? "12-31", locale),
+      });
+  }
+}
+
+function CampoSede({
+  nome,
+  etichetta,
+  valore,
+  sedi,
+  onCambia,
+  errore,
+  descritto,
+}: {
+  nome: string;
+  etichetta: string;
+  valore: string;
+  sedi: WBranch[];
+  onCambia: (v: string) => void;
+  errore?: boolean;
+  descritto?: string | undefined;
+}) {
+  const { t } = useLingua();
+  const id = useId();
+  return (
+    <div className={`campo-r${errore ? " errore" : ""}`}>
+      <Icona nome="pin" />
+      <span className="campo-r__testo">
+        <label className="campo-r__etichetta" htmlFor={id}>
+          {etichetta}
+        </label>
+        <select
+          id={id}
+          name={nome}
+          value={valore}
+          onChange={(e) => onCambia(e.target.value)}
+          aria-invalid={errore || undefined}
+          aria-describedby={errore ? descritto : undefined}
+          required
+        >
+          <option value="" disabled>
+            {t("sede_ph")}
+          </option>
+          {sedi.map((s) => (
+            <option key={s.id} value={s.code}>
+              {s.name}
+            </option>
+          ))}
+        </select>
+      </span>
+    </div>
+  );
+}
+
+function CampoData({
+  etichetta,
+  etichettaOra,
+  nomeData,
+  nomeOra,
+  data,
+  ora,
+  min,
+  orari,
+  onData,
+  onOra,
+  errore,
+  descritto,
+}: {
+  etichetta: string;
+  etichettaOra: string;
+  nomeData: string;
+  nomeOra: string;
+  data: string;
+  ora: string;
+  min: string;
+  orari: string[];
+  onData: (v: string) => void;
+  onOra: (v: string) => void;
+  errore?: boolean;
+  descritto?: string | undefined;
+}) {
+  const id = useId();
+  return (
+    <div className={`campo-r${errore ? " errore" : ""}`}>
+      <Icona nome="cal" />
+      <span className="campo-r__testo">
+        <label className="campo-r__etichetta" htmlFor={`${id}-d`}>
+          {etichetta}
+        </label>
+        <span className="campo-r__coppia">
+          <input
+            id={`${id}-d`}
+            type="date"
+            name={nomeData}
+            value={data}
+            min={min}
+            onChange={(e) => e.target.value && onData(e.target.value)}
+            aria-invalid={errore || undefined}
+            aria-describedby={errore ? descritto : undefined}
+            required
+          />
+          <select name={nomeOra} value={ora} onChange={(e) => onOra(e.target.value)} aria-label={etichettaOra}>
+            {(orari.length ? orari : [ora]).map((o) => (
+              <option key={o} value={o}>
+                {o}
+              </option>
+            ))}
+          </select>
+        </span>
+      </span>
+    </div>
+  );
+}

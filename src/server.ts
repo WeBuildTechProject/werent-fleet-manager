@@ -48,9 +48,10 @@ const GOOGLE_TAG_CONNECT = [
   "https://pagead2.googlesyndication.com",
 ].join(" ");
 
-// Turnstile (verifica antispam di Cloudflare) è spento finché manca la chiave della pagina: solo allora il suo dominio
-// entra tra quelli ammessi per i riquadri. Gli script da https sono già ammessi.
-const TURNSTILE_FRAME = import.meta.env["VITE_TURNSTILE_SITE_KEY"] ? " https://challenges.cloudflare.com" : "";
+// (P5, 14/12/2026) Turnstile (verifica antispam di Cloudflare): la chiave pubblica la dà il gestionale in `/config`
+// (1.0.256) e può accendersi senza ripubblicare il sito, quindi il suo dominio è sempre ammesso per i riquadri. Gli
+// script da https sono già ammessi.
+const TURNSTILE_FRAME = " https://challenges.cloudflare.com";
 
 function contentSecurityPolicy(): string {
   return [

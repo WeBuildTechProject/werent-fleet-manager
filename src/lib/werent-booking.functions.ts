@@ -1,7 +1,8 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
-import { allow, clientIp, verifyTurnstile } from "@/lib/antispam.server";
+import { CODICI_LINGUA } from "@/i18n/lingue";
+import { allow, clientIp } from "@/lib/antispam.server";
 import { romeToIso, WerentApiError, werentApi } from "@/lib/werent-api.server";
 
 /**
@@ -30,6 +31,8 @@ async function wrap<T>(fn: () => Promise<T>): Promise<Result<T>> {
 
 /* ------------------------------------------------------------------ tipi (come li restituisce il gestionale) */
 
+/** Orario di una sede: giorno 1 = lunedì … 7 = domenica; «closesAt» prima di «opensAt» = chiude dopo mezzanotte. */
+export type WOrario = { weekday: number; opensAt: string; closesAt: string };
 export type WBranch = {
   id: string;
   code: string;
@@ -40,8 +43,25 @@ export type WBranch = {
   isAirport: boolean;
   afterHoursAvailable: boolean;
   afterHoursFeeCents: number | null;
+  /** Stagione «MM-GG» (es. Olbia): fuori stagione il gestionale risponde branch_closed_season. */
   seasonStart: string | null;
   seasonEnd: string | null;
+  // (P4, 14/12/2026) Campi per le pagine delle sedi (gestionale 15.2): facoltativi, il sito regge anche senza.
+  email?: string | null;
+  mobile?: string | null;
+  postalCode?: string | null;
+  province?: string | null;
+  description?: string | null;
+  afterHoursNotes?: string | null;
+  shuttleAvailable?: boolean;
+  showFlightDetails?: boolean;
+  /** WhatsApp della sede: OGGI il gestionale non lo manda (campo da aggiungere all'API); il sito lo mostra se c'è. */
+  whatsapp?: string | null;
+  openingHours?: WOrario[];
+  pickupHours?: WOrario[];
+  returnHours?: WOrario[];
+  closedDays?: string[];
+  specialDays?: { day: string; opensAt: string; closesAt: string }[];
 };
 export type WCategory = {
   id: string;
@@ -78,6 +98,17 @@ export type WProtection = {
   dailyPriceTier2Cents: number | null;
   deductibleNote: string | null;
   depositByCategory: Record<string, number>;
+  recommended?: boolean;
+  coveredDamages?: string[];
+  excludedDamages?: string[];
+  /** Per categoria: prezzo al giorno, franchigie e cauzione che il cliente vede prima di scegliere (gestionale 17.2). */
+  byCategory?: {
+    categoryId: string;
+    dailyPriceCents: number;
+    damageDeductibleCents: number | null;
+    theftDeductibleCents: number | null;
+    depositCents: number | null;
+  }[];
 };
 export type WRules = {
   driverAgeMin: number;
@@ -98,6 +129,10 @@ export type WConfig = {
   protections: WProtection[];
   oneWay: { fromBranchId: string; toBranchId: string; feeCents: number; allowed: boolean }[];
   rules: WRules;
+  /** (1.0.256) Chiave pubblica di Turnstile: null = verifica spenta (il gestionale non la controlla). */
+  turnstileSiteKey?: string | null;
+  /** (1.0.256) Chiave di prova (anteprima): le prenotazioni sono «prova sito», codice PROVA-…, nessuna auto bloccata. */
+  siteTest?: boolean;
 };
 export type WLine = {
   kind: string;
@@ -145,6 +180,7 @@ export type WBookingCreated = {
   payAtPickupCents: number;
   totalCents: number;
   depositCents: number | null;
+  siteTest?: boolean;
 };
 export type WHoldView = {
   holdId: string;
@@ -154,6 +190,7 @@ export type WHoldView = {
   payNowCents: number;
   payment: { url: string; amountCents: number; expiresAt: string } | null;
   booking: { code: string; manageToken: string; manageUrl: string } | null;
+  siteTest?: boolean;
 };
 export type WBookingView = {
   code: string;
@@ -196,11 +233,13 @@ export type WBookingView = {
     noticeHours: number | null;
   };
   cancelReason: string | null;
+  siteTest?: boolean;
 };
 
 /* ------------------------------------------------------------------ input */
 
-const lang = z.enum(["it", "en"]).default("it");
+/** (P5) Le 9 lingue del sito: il gestionale le accetta tutte (1.0.256) e ripiega sull'inglese per i suoi nomi. */
+const lang = z.enum(CODICI_LINGUA).default("it");
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Data non valida");
 const hhmm = z.string().regex(/^\d{2}:\d{2}$/, "Ora non valida");
 
@@ -239,9 +278,30 @@ function trip(t: z.infer<typeof tripInput>) {
 
 /* ------------------------------------------------------------------ funzioni */
 
+/**
+ * (P4, 14/12/2026) Il catalogo (sedi, categorie, regole) lo chiedono quasi tutte le pagine: si tiene in memoria un
+ * minuto per lingua, così le pagine non fanno una richiesta al gestionale a ogni visita (il gestionale conta le
+ * richieste di tutto il sito insieme). Gli errori non si tengono: la volta dopo si riprova.
+ */
+const configInMemoria = new Map<string, { scade: number; dati: Promise<WConfig> }>();
+// In locale (vite dev) un secondo: le prove nel browser cambiano gli interruttori del gestionale finto tra un passo e l'altro.
+const CONFIG_MS = import.meta.env.DEV ? 1_000 : 60_000;
+export function configDalGestionale(lingua: string, adesso = Date.now()): Promise<WConfig> {
+  const v = configInMemoria.get(lingua);
+  if (v && v.scade > adesso) return v.dati;
+  const dati = werentApi<WConfig>("GET", `/config?lang=${lingua}`);
+  configInMemoria.set(lingua, { scade: adesso + CONFIG_MS, dati });
+  dati.catch(() => configInMemoria.delete(lingua));
+  return dati;
+}
+/** Solo per le prove. */
+export function svuotaConfigInMemoria() {
+  configInMemoria.clear();
+}
+
 export const werentConfig = createServerFn({ method: "GET" })
   .inputValidator((input: unknown) => z.object({ lang }).parse(input ?? {}))
-  .handler(async ({ data }) => wrap(() => werentApi<WConfig>("GET", `/config?lang=${data.lang}`)));
+  .handler(async ({ data }) => wrap(() => configDalGestionale(data.lang)));
 
 /** Troppe richieste dallo stesso indirizzo: stesso errore del gestionale (429), messaggio per il cliente. */
 function guard(scope: string, max: number, windowMs: number) {
@@ -296,8 +356,17 @@ const bookingInput = choiceInput.extend({
   acceptPrivacy: z.literal(true),
   /** Consenso marketing: facoltativo, mai preselezionato; il gestionale lo registra con data e canale «sito». */
   marketingConsent: z.boolean().default(false),
-  /** Gettone Turnstile: serve solo quando la verifica è accesa (chiavi presenti). */
+  /**
+   * Gettone Turnstile: lo verifica il GESTIONALE (1.0.256, decisione del responsabile del 14/12/2026), con la chiave
+   * pubblica che dà /config. Il sito lo passa e basta: un gettone vale una volta sola, una seconda verifica qui lo
+   * brucerebbe.
+   */
   turnstileToken: z.string().max(4096).nullish(),
+  /** (P5) Provenienza della pubblicità letta all'arrivo (sessionStorage): mai dati personali, al massimo 200 caratteri. */
+  gclid: z.string().trim().max(200).nullish(),
+  utmSource: z.string().trim().max(200).nullish(),
+  utmMedium: z.string().trim().max(200).nullish(),
+  utmCampaign: z.string().trim().max(200).nullish(),
   /** Campo trappola, invisibile alle persone: se arriva pieno è un programma. */
   website: z.string().max(200).nullish(), // nome del campo nella funzione; nel modulo il campo ha un nome che i gestori di password non compilano
   /** Generata dal browser una volta per tentativo: un doppio clic non crea due prenotazioni. */
@@ -327,12 +396,17 @@ export const werentBook = createServerFn({ method: "POST" })
         "Non siamo riusciti a verificare la richiesta: ricarica la pagina e riprova, oppure contattaci",
       );
       if (website) throw refused;
-      if (!(await verifyTurnstile(turnstileToken, ip))) throw refused;
       return werentApi<WBookingCreated>(
         "POST",
         "/bookings",
-        { ...rest, ...trip(data), driverBirthDate: data.driverBirthDate },
-        { "idempotency-key": idempotencyKey },
+        {
+          ...rest,
+          ...trip(data),
+          driverBirthDate: data.driverBirthDate,
+          ...(turnstileToken ? { turnstileToken } : {}),
+        },
+        // Indirizzo del visitatore per la verifica di Turnstile nel gestionale (API-SITO §3bis).
+        { "idempotency-key": idempotencyKey, ...(ip && ip !== "locale" ? { "cf-connecting-ip": ip } : {}) },
       );
     });
   });

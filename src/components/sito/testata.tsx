@@ -76,7 +76,7 @@ export function Testata() {
         etichettaChiudi={t("sito.chiudi")}
         azioni={
           <>
-            <a className="btn btn--primario" href="/contatti">
+            <a className="btn btn--primario" href={percorso("/contatti")}>
               {t("m_contatti")}
               <Icona nome="freccia" />
             </a>

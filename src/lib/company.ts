@@ -6,6 +6,7 @@ export const company = {
   rea: "CA 365591",
   ateco: "77.11",
   shareCapital: "20.000 €",
+  // Sede legale «da verificare» con l'Amministrazione (visura) prima della messa online del sito nuovo (P4, 14/12/2026).
   legalAddress: "Via Stamira 10, 09134 Cagliari (CA)",
   phone: "+39 389 286 5597",
   phoneHref: "tel:+393892865597",

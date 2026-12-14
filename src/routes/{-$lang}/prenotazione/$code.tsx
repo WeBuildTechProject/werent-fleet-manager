@@ -1,0 +1,299 @@
+/**
+ * «La mia prenotazione» (pacchetto P5: la pagina di prima rifatta con la grafica nuova e le 9 lingue). Si apre dal
+ * link nell'email e dall'esito del pagamento: accesso con il codice di gestione nel link (?t=…), niente account.
+ * Tutto dal gestionale (`GET /bookings/:code`): righe, pagato, da pagare al ritiro, cauzione, annullamento con
+ * penale e rimborso calcolati dal gestionale. Prenotazioni di prova (PROVA-…, `siteTest`): nastro.
+ */
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { createFileRoute } from "@tanstack/react-router";
+import { useServerFn } from "@tanstack/react-start";
+import { useEffect, useState } from "react";
+
+import { FotoAuto } from "@/components/sito/foto";
+import { Icona } from "@/components/sito/icona";
+import { Errore, NastroProva, Riquadro, useIstante, useTestoErrore } from "@/components/sito/percorso";
+import { LinguaProvider, useLingua } from "@/i18n/contesto";
+import { CHIAVI_ESITO } from "@/i18n/gruppi";
+import { creaTraduttore } from "@/i18n/risolvi";
+import { headPagina } from "@/i18n/seo-lingue";
+import { company } from "@/lib/company";
+import { euro } from "@/lib/sito/formati";
+import { useLinguaDelPercorso } from "@/lib/sito/lingua-esito";
+import { datiPagina } from "@/lib/sito/pagina";
+import { eCodiceProva, fotoCategoria } from "@/lib/sito/prenotazione";
+import { safeCheckoutUrl } from "@/lib/werent-ui";
+import { werentBooking, werentCancel, type WBookingView } from "@/lib/werent-booking.functions";
+
+export const Route = createFileRoute("/{-$lang}/prenotazione/$code")({
+  validateSearch: (s: Record<string, unknown>) => ({
+    t: typeof s["t"] === "string" ? s["t"].slice(0, 64) : "",
+    ...(s["esito"] === "ok" || s["esito"] === "annullato" ? { esito: s["esito"] as "ok" | "annullato" } : {}),
+  }),
+  loader: ({ params }) => datiPagina(params.lang, CHIAVI_ESITO, false),
+  head: ({ loaderData, params }) => {
+    if (!loaderData) return {};
+    const { t } = creaTraduttore(loaderData.lingua, loaderData.testi);
+    return headPagina({
+      percorsoBase: `/prenotazione/${params.code}`,
+      lingua: loaderData.lingua,
+      titolo: t("sito.gestisci.titolo"),
+      descrizione: t("sito.gestisci.titolo"),
+      privata: true,
+    });
+  },
+  component: Pagina,
+});
+
+function Pagina() {
+  const { lingua, testi } = Route.useLoaderData();
+  const { lang } = Route.useParams();
+  useLinguaDelPercorso(lingua, lang !== undefined);
+  return (
+    <LinguaProvider lingua={lingua} testi={testi}>
+      <Prenotazione />
+    </LinguaProvider>
+  );
+}
+
+const STATI = ["in_attesa_pagamento", "confermata", "richiesta", "in_preparazione", "in_corso", "restituita", "chiusa", "annullata", "no_show"];
+
+function Prenotazione() {
+  const { code } = Route.useParams();
+  const { t: gettone, esito } = Route.useSearch();
+  const { t, lingua, info, percorso } = useLingua();
+  const quando = useIstante();
+  const testoErrore = useTestoErrore();
+  const qc = useQueryClient();
+  const leggi = useServerFn(werentBooking);
+  const annullaFn = useServerFn(werentCancel);
+  const [conferma, setConferma] = useState(false);
+  const [occupato, setOccupato] = useState(false);
+  const [errore, setErrore] = useState<string | null>(null);
+  const [fatto, setFatto] = useState<string | null>(null);
+  const chiave = ["sito-booking", code, gettone, lingua];
+
+  const q = useQuery({
+    queryKey: chiave,
+    queryFn: async () => {
+      const r = await leggi({ data: { code, t: gettone, lang: lingua } });
+      if (!r.ok) throw r;
+      return r.data;
+    },
+    enabled: gettone.length >= 10,
+    refetchInterval: (query) => (query.state.data?.state === "in_attesa_pagamento" && esito === "ok" ? 4000 : false),
+  });
+  const b = q.data;
+  useEffect(() => {
+    const indietro = (ev: PageTransitionEvent) => {
+      if (ev.persisted) setOccupato(false);
+    };
+    window.addEventListener("pageshow", indietro);
+    return () => window.removeEventListener("pageshow", indietro);
+  }, []);
+
+  const guscio = (dentro: React.ReactNode, prova = false) => (
+    <main id="contenuto" tabIndex={-1}>
+      {prova ? <NastroProva /> : null}
+      <div className="contenitore pagina" style={{ maxWidth: 1000 }}>
+        {dentro}
+      </div>
+    </main>
+  );
+  if (gettone.length < 10) return guscio(<Riquadro segno="errore" titolo={t("sito.gestisci.link_non_valido")} />);
+  if (q.isLoading) return guscio(<div className="sagoma" style={{ minHeight: 320 }} />);
+  if (q.error || !b) {
+    const x = q.error as { code?: string; message?: string } | null;
+    return guscio(<Errore>{x?.code === "not_found" ? t("sito.gestisci.non_trovata") : testoErrore(x?.code ?? "error", x?.message)}</Errore>);
+  }
+
+  const prova = Boolean(b.siteTest) || eCodiceProva(b.code);
+  const attesa = b.state === "in_attesa_pagamento";
+  const annullata = b.state === "annullata";
+  const stato = STATI.includes(b.state) ? t(`sito.gestisci.stato.${b.state}`) : b.state;
+
+  const annulla = async () => {
+    setOccupato(true);
+    setErrore(null);
+    const r = await annullaFn({ data: { code, t: gettone, lang: lingua } });
+    setOccupato(false);
+    setConferma(false);
+    if (!r.ok) return setErrore(testoErrore(r.code, r.message));
+    setFatto(r.data.refundedCents > 0 ? t("sito.gestisci.rimborso_in_arrivo", { importo: euro(r.data.refundedCents, info.locale) }) : null);
+    qc.setQueryData<WBookingView>(chiave, r.data.booking);
+  };
+
+  return guscio(
+    <div style={{ display: "grid", gap: 20 }}>
+      <div className="pagina__titolo" style={{ marginBottom: 0 }}>
+        <h1>{t("sito.gestisci.titolo")}</h1>
+      </div>
+      {attesa && esito === "ok" ? (
+        <Riquadro livello="h2" segno="attesa" titolo={t("sito.esito.verifica")} testo={t("sito.esito.verifica_p")} gira />
+      ) : attesa ? (
+        <div className="avviso-riga avviso-riga--prova" role="status">
+          <Icona nome="info" />
+          <p>
+            {t("sito.gestisci.da_pagare", { ora: b.paymentDueBy ? quando(b.paymentDueBy) : "" })}
+          </p>
+        </div>
+      ) : annullata ? (
+        <div className="avviso-riga" role="status">
+          <Icona nome="info" />
+          <p>
+            <strong>{t("sito.gestisci.stato.annullata")}</strong> {fatto ?? b.cancelReason ?? ""}
+          </p>
+        </div>
+      ) : null}
+
+      <article className="riepilogo">
+        <div className="riepilogo__auto">
+          <div>
+            <span>
+              {b.code} · {stato}
+            </span>
+            <strong>{b.category.exampleModels ?? b.category.name}</strong>
+            <span>{b.category.name}</span>
+          </div>
+          <FotoAuto nome={fotoCategoria({ code: b.category.code, isCommercial: false })} alt="" pigra={false} />
+        </div>
+        <div className="riepilogo__corpo">
+          {b.customer.firstName ? (
+            <p style={{ margin: 0 }}>
+              {b.customer.firstName} {b.customer.lastName}
+            </p>
+          ) : null}
+          <div className="viaggio">
+            <div>
+              <strong>{t("ritiro")}</strong>
+              <span>
+                {quando(b.pickup.at)} · {b.pickup.branch.name}, {b.pickup.branch.address}
+              </span>
+            </div>
+            <div>
+              <strong>{t("riconsegna")}</strong>
+              <span>
+                {quando(b.return.at)} · {b.return.branch.name}, {b.return.branch.address}
+              </span>
+            </div>
+          </div>
+          <dl className="righe">
+            {b.lines.map((l, i) => (
+              <div key={i} className={l.totalCents < 0 ? "righe--sconto" : undefined}>
+                <dt>{l.label}</dt>
+                <dd>{euro(l.totalCents, info.locale)}</dd>
+              </div>
+            ))}
+          </dl>
+          <div className="totale">
+            <span>{t("riepilogoHTML.totale")}</span>
+            <strong>{euro(b.totalCents, info.locale)}</strong>
+          </div>
+          <div className="pagamenti">
+            <div>
+              <span>{t("sito.esito.pagato")}</span>
+              <strong>{euro(b.paidCents, info.locale)}</strong>
+            </div>
+            {!annullata && b.payAtPickupCents > 0 ? (
+              <div>
+                <span>{t("sito.prenota.al_ritiro")}</span>
+                <strong>{euro(b.payAtPickupCents, info.locale)}</strong>
+              </div>
+            ) : null}
+            {!annullata && b.depositCents != null ? (
+              <div>
+                <span>{t("sito.prenota.cauzione")}</span>
+                <strong>{euro(b.depositCents, info.locale)}</strong>
+              </div>
+            ) : null}
+          </div>
+          {attesa && b.payment ? (
+            <button
+              type="button"
+              className="btn btn--primario btn--grande"
+              disabled={occupato}
+              onClick={() => {
+                const url = b.payment?.url;
+                if (!safeCheckoutUrl(url)) return setErrore(t("sito.errori.payments_unavailable"));
+                setOccupato(true);
+                window.location.href = url!;
+              }}
+            >
+              <Icona nome="lucchetto" />
+              {t("sito.prenota.prenota_e_paga", { importo: euro(b.payment.amountCents, info.locale) })}
+            </button>
+          ) : null}
+        </div>
+      </article>
+
+      <section className="blocco" aria-labelledby="t-ritiro">
+        <h2 id="t-ritiro" style={{ margin: 0, fontSize: 21 }}>
+          {t("paginaConferma.cosa_portare")}
+        </h2>
+        <ul className="elenco-spunte">
+          <li>
+            <Icona nome="patente" />
+            <span>{t("paginaConferma.patente_valida")}</span>
+          </li>
+          <li>
+            <Icona nome="doc" />
+            <span>{t("paginaConferma.carta_d_identita_o_passaporto")}</span>
+          </li>
+          <li>
+            <Icona nome="carta" />
+            <span>{t("sito.gestisci.carta")}</span>
+          </li>
+        </ul>
+        <div className="testa-pagina__azioni" style={{ marginTop: 0 }}>
+          <a
+            className="btn btn--contorno"
+            href={`${company.whatsapp}?text=${encodeURIComponent(t("sito.gestisci.wa", { codice: b.code }))}`}
+            target="_blank"
+            rel="noreferrer"
+          >
+            <Icona nome="wa" />
+            WhatsApp
+          </a>
+          <a className="btn btn--contorno" href={company.phoneHref}>
+            <Icona nome="tel" />
+            {t("paginaContatti.chiama")}
+          </a>
+        </div>
+        {b.cancellation.possible ? (
+          <div style={{ borderTop: "1px solid var(--linea)", paddingTop: 16 }}>
+            {!conferma ? (
+              <button type="button" className="btn btn--contorno" onClick={() => setConferma(true)}>
+                {t("sito.gestisci.annulla")}
+              </button>
+            ) : (
+              <div className="avviso-riga" role="group" aria-label={t("sito.gestisci.annulla")}>
+                <div style={{ display: "grid", gap: 12 }}>
+                  <p>
+                    {b.cancellation.free
+                      ? t("sito.gestisci.annulla_gratis", { importo: euro(b.cancellation.refundCents, info.locale) })
+                      : t("sito.gestisci.annulla_penale", {
+                          penale: euro(b.cancellation.penaltyCents, info.locale),
+                          importo: euro(b.cancellation.refundCents, info.locale),
+                        })}
+                  </p>
+                  <div className="testa-pagina__azioni" style={{ marginTop: 0 }}>
+                    <button type="button" className="btn btn--contorno btn--piccolo" disabled={occupato} onClick={() => setConferma(false)}>
+                      {t("sito.gestisci.indietro")}
+                    </button>
+                    <button type="button" className="btn btn--scuro btn--piccolo" disabled={occupato} onClick={() => void annulla()}>
+                      {t("sito.gestisci.conferma_annulla")}
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+        ) : null}
+      </section>
+      {errore ? <Errore>{errore}</Errore> : null}
+      <p className="nota-piccola" style={{ textAlign: "center" }}>
+        <a href={percorso("/")}>{t("paginaConferma.torna_alla_home")}</a>
+      </p>
+    </div>,
+    prova,
+  );
+}

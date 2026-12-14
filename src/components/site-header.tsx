@@ -53,8 +53,9 @@ export function SiteHeader() {
   const nav = [
     { to: "/", label: t("Home", "Home") },
     { to: "/flotta", label: t("Flotta", "Fleet") },
-    { to: "/business", label: t("Business", "Business") },
-    { to: "/dove-siamo", label: t("Dove siamo", "Locations") },
+    // (P4, 14/12/2026) Pagine nuove: /aziende e /sedi (le vecchie /business e /dove-siamo rimandano lì con un 301).
+    { to: "/aziende", label: t("Business", "Business") },
+    { to: "/sedi", label: t("Dove siamo", "Locations") },
     { to: "/contatti", label: t("Contatti", "Contact") },
   ] as const;
 
@@ -68,16 +69,14 @@ export function SiteHeader() {
           aria-label={t("Navigazione principale", "Main navigation")}
         >
           {nav.map((item) => (
-            <Link
+            // Collegamenti semplici: le pagine nuove stanno sotto il segmento di lingua e hanno la loro grafica.
+            <a
               key={item.to}
-              to={item.to}
-              activeOptions={{ exact: item.to === "/" }}
-              activeProps={{ className: "text-primary" }}
-              inactiveProps={{ className: "text-foreground/80 hover:text-foreground" }}
-              className="text-sm font-semibold transition-colors"
+              href={item.to}
+              className="text-sm font-semibold text-foreground/80 transition-colors hover:text-foreground"
             >
               {item.label}
-            </Link>
+            </a>
           ))}
         </nav>
 
@@ -127,14 +126,14 @@ export function SiteHeader() {
               <SheetTitle className="text-left">{t("Menu", "Menu")}</SheetTitle>
               <nav className="mt-6 flex flex-col gap-1">
                 {nav.map((item) => (
-                  <Link
+                  <a
                     key={item.to}
-                    to={item.to}
+                    href={item.to}
                     onClick={() => setOpen(false)}
                     className="rounded-lg px-3 py-3 text-base font-semibold hover:bg-secondary"
                   >
                     {item.label}
-                  </Link>
+                  </a>
                 ))}
               </nav>
               <div className="mt-6 space-y-3 border-t border-border pt-6">

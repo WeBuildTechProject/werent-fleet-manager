@@ -88,7 +88,7 @@ export function SceltaLingua({ dove }: { dove: "testata" | "piede" | "cassetto" 
         aria-haspopup="true"
         aria-expanded={aperto}
         aria-controls={id}
-        aria-label={`${info.codice.toUpperCase()} · ${t("lingue.scegli")}`}
+        aria-label={`${info.codice.toUpperCase()}${dove === "testata" ? "" : ` · ${info.nome}`} · ${t("lingue.scegli")}`}
         onClick={() => (aperto ? setAperto(false) : apri())}
         onKeyDown={(e) => {
           if (e.key === "ArrowDown") {
