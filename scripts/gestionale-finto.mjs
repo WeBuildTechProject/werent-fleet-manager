@@ -1,7 +1,9 @@
 // Gestionale FINTO per le prove locali del sito (nessun dato vero, nessun pagamento vero, dati inventati).
 // Risponde come l'API /api/public/v1 descritta in werent-management-system/docs/werent/API-SITO.md (1.0.256: catalogo
 // ricco delle sedi, protezioni per categoria, siteTest e codici PROVA-, Turnstile verificato qui, accesso all'anteprima
-// §3ter) e ha una pagina «Stripe finto» con due bottoni (paga / torna indietro). Tiene in memoria quello che riceve.
+// §3ter; 1.0.257 §3quater: testi legali, richieste, recensioni, WhatsApp/punto d'incontro/navetta delle sedi,
+// maxQuantity degli extra, ricerca della prenotazione) più l'area riservata WeRent First (/member/*), e ha una pagina
+// «Stripe finto» con due bottoni (paga / torna indietro). Tiene in memoria quello che riceve.
 //
 //   node scripts/gestionale-finto.mjs            (porta 8099)
 //   GET  /__prova/stato                          cosa ha ricevuto
@@ -15,8 +17,15 @@
 //        {"errori": {"/bookings": ["sandbox_live_payments", 503]}}  errore fisso su una chiamata
 //        {"anteprimaAttivo": false}              /anteprima/verifica risponde {"attivo": false}
 //        {"legali": false}                       /testi-legali/:tipo risponde 404 (il sito usa i testi di riserva)
-//   GET  /api/public/v1/testi-legali/:tipo       (P7) testo legale di prova in Markdown
-//   POST /api/public/v1/prenotazioni/cerca       (P6) numero + email: risposta sempre {"sent": true}
+//        {"recensioni": {"summaries": [...], "reviews": [...]}}  recensioni pubblicate (di partenza nessuna)
+//        {"richiesteGiu": true}                  /richieste risponde 503 (il sito mostra l'errore con booking@)
+//        {"linkScaduto": true}                   GET /bookings/:code risponde 410 link_expired
+//   GET  /api/public/v1/testi-legali/:tipo       (P7, 1.0.257) testo legale di prova: { …, version, body, status }
+//   POST /api/public/v1/prenotazioni/cerca       (P6, 1.0.257) numero + email: sempre 202 {"ok": true}
+//   POST /api/public/v1/richieste                (P12, 1.0.257) 201 {"ok": true, "code": "RS-…", "siteTest"}
+//   GET  /api/public/v1/recensioni               (P13, 1.0.257) quelle di {"recensioni"}; di partenza liste vuote
+//   /api/public/v1/member/*                      (P8) area riservata: access, activate, me, rentals, invoices, logout
+//   GET  /__prova/link-accesso?email=…           ultimo link di accesso «mandato» a quell'email (al posto dell'email)
 //   GET  /anteprima-accesso?ritorno=/percorso    pagina di passaggio finta del gestionale (bottone «Entra»)
 import { createServer } from "node:http";
 import { generateKeyPairSync, randomBytes, randomUUID, sign } from "node:crypto";
@@ -28,11 +37,14 @@ const ORIGINE = `http://localhost:${PORT}`;
 const GETTONE_PROVA_TURNSTILE = "XXXX.DUMMY.TOKEN.XXXX";
 
 const tutti = (opensAt, closesAt) => [1, 2, 3, 4, 5, 6, 7].map((weekday) => ({ weekday, opensAt, closesAt }));
-const branches = [
+// (1.0.257) Campi della sede: WhatsApp, punto d'incontro e navetta (null se lo staff non li ha scritti).
+const extraSede = { CAG: { whatsapp: "+39 000 000 0009", meetingPoint: "Punto d'incontro di prova: banco nell'area arrivi.", shuttleInfo: null }, OLB: { whatsapp: null, meetingPoint: null, shuttleInfo: null }, LIN: { whatsapp: null, meetingPoint: null, shuttleInfo: "Navetta di prova dal terminal: ogni 20 minuti." } };
+const branchesBase = [
   { id: "11111111-1111-4111-8111-111111111111", code: "CAG", name: "Cagliari Elmas Aeroporto (prova)", city: "Elmas", address: "Via di prova 1", postalCode: "09030", province: "CA", phone: "+39 000 000 0001", mobile: null, email: "sede-prova@example.test", description: "Sede di prova.", isAirport: true, afterHoursAvailable: false, afterHoursFeeCents: null, afterHoursNotes: null, shuttleAvailable: false, showFlightDetails: true, seasonStart: null, seasonEnd: null, openingHours: tutti("07:00", "23:00"), pickupHours: tutti("07:00", "23:00"), returnHours: tutti("07:00", "23:00"), closedDays: [], specialDays: [] },
   { id: "22222222-2222-4222-8222-222222222222", code: "OLB", name: "Olbia Aeroporto (prova)", city: "Olbia", address: "Via di prova 2", postalCode: "07026", province: "SS", phone: "+39 000 000 0002", mobile: null, email: null, description: null, isAirport: true, afterHoursAvailable: false, afterHoursFeeCents: null, afterHoursNotes: null, shuttleAvailable: false, showFlightDetails: true, seasonStart: "05-01", seasonEnd: "09-30", openingHours: tutti("08:00", "20:00"), pickupHours: tutti("08:00", "20:00"), returnHours: tutti("08:00", "20:00"), closedDays: [], specialDays: [] },
   { id: "33333333-3333-4333-8333-333333333333", code: "LIN", name: "Milano Linate Aeroporto (prova)", city: "Segrate", address: "Via di prova 3", postalCode: "20054", province: "MI", phone: "+39 000 000 0003", mobile: null, email: null, description: null, isAirport: true, afterHoursAvailable: false, afterHoursFeeCents: null, afterHoursNotes: null, shuttleAvailable: true, showFlightDetails: true, seasonStart: null, seasonEnd: null, openingHours: tutti("06:00", "01:00"), pickupHours: tutti("06:00", "01:00"), returnHours: tutti("06:00", "01:00"), closedDays: [], specialDays: [] },
 ];
+const branches = branchesBase.map((b) => ({ ...b, ...extraSede[b.code] }));
 const cat = (id, code, name, models, seats, transmission, isCommercial, daily, deposit) => ({ id, code, name, description: "Categoria di prova", exampleModels: models, seats, doors: isCommercial ? 3 : 5, largeBags: isCommercial ? null : 2, smallBags: isCommercial ? null : 1, transmission, fuelType: "benzina", isCommercial, minDriverAge: 21, protectionTier: 1, depositCents: deposit, _daily: daily });
 const categoriesFull = [
   cat("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", "ECONOMY", "Economy", "Modello piccolo di prova o simile", 4, "manuale", false, 4000, 80000),
@@ -43,8 +55,8 @@ const categoriesFull = [
 const categories = categoriesFull.map(({ _daily, ...c }) => c);
 const NON_DISPONIBILE = "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee";
 const extras = [
-  { id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc", code: "SEGGIOLINO", name: "Seggiolino (prova)", pricing: "giorno", priceCents: 800, priceTier2Cents: null, maxPerRentalCents: 5600 },
-  { id: "c2c2c2c2-c2c2-4c2c-8c2c-c2c2c2c2c2c2", code: "GUIDATORE", name: "Guidatore aggiuntivo (prova)", pricing: "noleggio", priceCents: 2500, priceTier2Cents: null, maxPerRentalCents: null },
+  { id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc", code: "SEGGIOLINO", name: "Seggiolino (prova)", pricing: "giorno", priceCents: 800, priceTier2Cents: null, maxPerRentalCents: 5600, maxQuantity: 3 },
+  { id: "c2c2c2c2-c2c2-4c2c-8c2c-c2c2c2c2c2c2", code: "GUIDATORE", name: "Guidatore aggiuntivo (prova)", pricing: "noleggio", priceCents: 2500, priceTier2Cents: null, maxPerRentalCents: null, maxQuantity: 1 },
 ];
 const perCategoria = (prezzo, danni, furto) => categoriesFull.map((c) => ({ categoryId: c.id, dailyPriceCents: prezzo, damageDeductibleCents: danni, theftDeductibleCents: furto, depositCents: c.depositCents }));
 const protections = [
@@ -65,16 +77,24 @@ function firmaGettone(utente) {
 }
 const UTENTE_PROVA = { id: "99999999-9999-4999-8999-999999999999", nome: "Persona di prova" };
 
-const iniziale = () => ({ online: true, esito: "confermata", siteTest: false, turnstile: null, errori: {}, anteprimaAttivo: true, legali: true, bookings: [], calls: [], ricerche: [], counter: 0 });
+const iniziale = () => ({ online: true, esito: "confermata", siteTest: false, turnstile: null, errori: {}, anteprimaAttivo: true, legali: true, recensioni: { summaries: [], reviews: [] }, richiesteGiu: false, linkScaduto: false, bookings: [], calls: [], ricerche: [], richieste: [], accessi: [], counter: 0, contaRichieste: 0 });
+
+// (P8) Area riservata di prova: un solo cliente inventato, con due noleggi e una fattura inventati.
+const CLIENTE_AREA = { email: "cliente.prova@example.test", name: "Cliente Di Prova" };
+const NOLEGGI_AREA = [
+  { code: "WR-PROVA-900001", status: "confermata", pickupAt: "2027-03-01T09:00:00.000Z", returnAt: "2027-03-05T09:00:00.000Z", totalCents: 24000, days: 4 },
+  { code: "WR-PROVA-900000", status: "chiusa", pickupAt: "2026-08-10T08:00:00.000Z", returnAt: "2026-08-12T08:00:00.000Z", totalCents: 12000, days: 2 },
+];
+const FATTURE_AREA = [{ id: "f0f0f0f0-f0f0-4f0f-8f0f-f0f0f0f0f0f0", number: "PROVA/2026/1", issueDate: "2026-08-12", totalCents: 12000, status: "emessa" }];
 
 // (P7) Testi legali di PROVA (inventati, nessun valore legale), per vedere la resa del Markdown semplice.
 const TESTI_LEGALI = Object.fromEntries(
-  ["privacy", "cookie", "termini", "condizioni", "accessibilita"].map((tipo) => [
+  ["privacy", "cookie", "termini", "condizioni"].map((tipo) => [
     tipo,
     `# Testo di prova (${tipo})\n\nQuesto è un testo **inventato** per le prove del sito: non ha valore legale.\n\n## A. Prima sezione\n\n### A.1 Prima clausola\n\nUn paragrafo con un [collegamento](https://www.example.com) e un *corsivo*.\n\n- prima voce\n- seconda voce\n\n1. primo passo\n2. secondo passo\n\n### A.10 Clausola con l'ancora\n\nTesto della clausola. Un collegamento non ammesso resta testo: [prova](javascript:alert(1)).`,
   ]),
 );
-const state = { ...iniziale(), idempotency: new Map(), holds: new Map(), codiciAnteprima: new Map() };
+const state = { ...iniziale(), idempotency: new Map(), holds: new Map(), codiciAnteprima: new Map(), linkArea: new Map(), sessioniArea: new Set() };
 
 const days = (b) => Math.max(1, Math.ceil((new Date(b.returnAt) - new Date(b.pickupAt)) / 86_400_000));
 const giornoMese = (iso) => new Date(iso).toISOString().slice(5, 10);
@@ -144,12 +164,18 @@ createServer(async (req, res) => {
   }
   const p = url.pathname;
 
-  if (p === "/__prova/stato") return send(res, 200, { online: state.online, siteTest: state.siteTest, bookings: state.bookings, calls: state.calls, ricerche: state.ricerche, holds: [...state.holds.values()] });
+  if (p === "/__prova/stato") return send(res, 200, { online: state.online, siteTest: state.siteTest, bookings: state.bookings, calls: state.calls, ricerche: state.ricerche, richieste: state.richieste, accessi: state.accessi, holds: [...state.holds.values()] });
+  if (p === "/__prova/link-accesso") {
+    const v = [...state.linkArea.entries()].reverse().find(([, e]) => e === url.searchParams.get("email"));
+    return v ? send(res, 200, { url: `${SITE}/area-riservata?accesso=${encodeURIComponent(v[0])}` }) : fail(res, 404, "not_found", "Nessun link");
+  }
   if (p === "/__prova/azzera" && req.method === "POST") {
     Object.assign(state, iniziale());
     state.idempotency.clear();
     state.holds.clear();
     state.codiciAnteprima.clear();
+    state.linkArea.clear();
+    state.sessioniArea.clear();
     return send(res, 200, { ok: true });
   }
   if (p === "/__prova/config" && req.method === "POST") {
@@ -201,14 +227,62 @@ createServer(async (req, res) => {
   const legale = /^\/testi-legali\/([a-z]+)$/.exec(path);
   if (legale && req.method === "GET") {
     if (state.legali === false || !TESTI_LEGALI[legale[1]]) return fail(res, 404, "not_found", "Testo non trovato");
-    return send(res, 200, { tipo: legale[1], versione: "0.9-prova", data: "2026-12-14", lingua: "it", testo: TESTI_LEGALI[legale[1]] });
+    const code = legale[1] === "termini" || legale[1] === "condizioni" ? "condizioni_breve" : legale[1];
+    return send(res, 200, { tipo: legale[1], code, version: "0.9-prova", title: `Testo di prova (${legale[1]})`, status: "in_revisione", effectiveFrom: "2026-12-14", publishedAt: "2026-12-14T09:00:00.000Z", format: "markdown", body: TESTI_LEGALI[legale[1]], lang: "it", requestedLang: url.searchParams.get("lang") ?? "it", translated: false });
   }
   // (P6) Ricerca della prenotazione con numero ed email: risposta sempre uguale; Turnstile come per /bookings.
   if (path === "/prenotazioni/cerca" && req.method === "POST") {
     if (typeof body?.code !== "string" || typeof body?.email !== "string") return fail(res, 422, "invalid", "Dati non validi");
     if (state.turnstile && body.turnstileToken !== GETTONE_PROVA_TURNSTILE) return fail(res, 400, "turnstile_failed", "Verifica anti-robot non riuscita");
-    state.ricerche.push({ code: body.code, email: body.email, lang: body.lang ?? null });
+    state.ricerche.push({ code: body.code, email: body.email, lang: body.lang ?? null, ip: req.headers["cf-connecting-ip"] ?? null });
+    return send(res, 202, { ok: true });
+  }
+  // (P12, 1.0.257) Richieste dal sito: stessi controlli del gestionale (forma semplificata).
+  if (path === "/richieste" && req.method === "POST") {
+    if (state.richiesteGiu) return fail(res, 503, "unavailable", "Servizio non disponibile");
+    const b = body ?? {};
+    const tipi = { aziende: ["companyName", "vatNumber", "branchId", "contactName", "phone", "rentalsPerMonth"], partner: ["contactName", "activity", "phone", "message"], mensile: ["branchId", "startDate", "categoryId", "contactName", "phone"], lavoro: ["contactName", "phone", "message"], contatti: ["contactName", "message"] };
+    const obbl = tipi[b.kind];
+    if (!obbl || b.acceptPrivacy !== true || typeof b.email !== "string" || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(b.email) || obbl.some((k) => b[k] === undefined || b[k] === null || b[k] === "")) return fail(res, 422, "invalid_data", "Dati non validi");
+    if (b.kind === "aziende" && !b.sdiCode && !b.pec) return fail(res, 422, "invalid_data", "Indica il codice SDI o la PEC");
+    if (b.kind === "mensile" && !(Number.isInteger(b.durationMonths) && b.durationMonths >= 1 && b.durationMonths <= 36)) return fail(res, 422, "invalid_data", "Durata non valida");
+    if (b.branchId && !branches.some((x) => x.id === b.branchId)) return fail(res, 422, "invalid_branch", "Sede non valida");
+    if (b.categoryId && !categories.some((x) => x.id === b.categoryId)) return fail(res, 422, "invalid_category", "Categoria non valida");
+    if (state.turnstile && b.turnstileToken !== GETTONE_PROVA_TURNSTILE) return fail(res, 400, "turnstile_failed", "Verifica anti-robot non riuscita");
+    const code = `RS-2026-${String(++state.contaRichieste).padStart(6, "0")}`;
+    state.richieste.push({ code, body: b, ip: req.headers["cf-connecting-ip"] ?? null });
+    return send(res, 201, { ok: true, code, siteTest: state.siteTest });
+  }
+  // (P13, 1.0.257) Recensioni pubblicate dallo staff: di partenza nessuna (liste vuote).
+  if (path === "/recensioni" && req.method === "GET") {
+    const sede = url.searchParams.get("branchId");
+    const r = state.recensioni ?? { summaries: [], reviews: [] };
+    return send(res, 200, sede ? { summaries: r.summaries.filter((x) => x.branchId === sede), reviews: r.reviews.filter((x) => x.branchId === sede) } : r);
+  }
+  // (P8) Area riservata WeRent First (prompt 22.7): link per email, sessione nell'intestazione x-member-token.
+  if (path === "/member/access" && req.method === "POST") {
+    state.accessi.push({ email: body?.email ?? null });
+    if (body?.email === CLIENTE_AREA.email) state.linkArea.set(`link-finto-${randomBytes(16).toString("hex")}`, body.email);
     return send(res, 200, { sent: true });
+  }
+  if (path === "/member/activate" && req.method === "POST") {
+    const e = state.linkArea.get(body?.token);
+    state.linkArea.delete(body?.token);
+    if (!e) return fail(res, 404, "invalid_link", "Collegamento non valido o scaduto: chiedine uno nuovo");
+    const sessione = `s.sessione-finta-${randomBytes(16).toString("hex")}`;
+    state.sessioniArea.add(sessione);
+    return send(res, 200, { session: sessione });
+  }
+  if (path.startsWith("/member/")) {
+    const tok = req.headers["x-member-token"];
+    if (!tok || !state.sessioniArea.has(tok)) return fail(res, 401, "member_auth", "Accesso all'area riservata scaduto: entra di nuovo dal collegamento");
+    if (path === "/member/me") return send(res, 200, { name: CLIENTE_AREA.name, email: CLIENTE_AREA.email, level: null, label: null, daysThisYear: 2, daysLastYear: 0, next: null, benefits: [] });
+    if (path === "/member/rentals") return send(res, 200, { rentals: NOLEGGI_AREA });
+    if (path === "/member/invoices") return send(res, 200, { invoices: FATTURE_AREA });
+    if (path === "/member/logout" && req.method === "POST") {
+      state.sessioniArea.clear();
+      return send(res, 200, { ok: true });
+    }
   }
 
   if (path === "/config")
@@ -254,6 +328,7 @@ createServer(async (req, res) => {
   }
   // «La mia prenotazione» dal link di gestione (forma di GET /bookings/:code del gestionale).
   const manage = /^\/bookings\/([A-Za-z0-9-]+)(\/cancel)?$/.exec(path);
+  if (manage && state.linkScaduto) return fail(res, 410, "link_expired", "Il link è scaduto: chiedine uno nuovo dalla pagina «Gestisci prenotazione»");
   if (manage) {
     const h = [...state.holds.values()].find((x) => x.code === manage[1]);
     const t = req.method === "GET" ? url.searchParams.get("t") : body?.t;
