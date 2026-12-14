@@ -90,18 +90,9 @@ export function caricaRecensioni(branchId?: string | null): Promise<WRecensioni 
   return werentRecensioni({ data: { branchId: branchId ?? null } }).catch(() => null);
 }
 
-/**
- * Dati strutturati schema.org solo con dati veri del gestionale: AggregateRating della sede (voto e numero letti dallo
- * staff). Senza riepilogo della sede, niente.
+/*
+ * Niente dati strutturati schema.org delle recensioni (né `AggregateRating` né `Review`): le linee guida di Google
+ * escludono il markup delle recensioni che l'azienda pubblica su sé stessa, e queste le copia lo staff da Google o da
+ * altri siti. Le recensioni restano visibili come testo (decisione del responsabile del 14/12/2026; vedi
+ * docs/differenze-demo-gestionale.md, «Recensioni senza dati strutturati»).
  */
-export function aggregateRating(r: WRecensioni | null, branchId: string): Record<string, unknown> | null {
-  const s = r?.summaries.find((x) => x.branchId === branchId);
-  if (!s) return null;
-  return {
-    "@type": "AggregateRating",
-    ratingValue: Math.round(s.rating * 10) / 10,
-    reviewCount: s.reviewCount,
-    bestRating: 5,
-    worstRating: 1,
-  };
-}

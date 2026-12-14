@@ -1,3 +1,6 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
+
 import { describe, expect, it, vi } from "vitest";
 
 // Le funzioni del server chiamano il gestionale: qui si prova solo la logica pura, senza rete.
@@ -8,7 +11,8 @@ vi.mock("@/lib/werent-api.server", () => ({
 
 import { gruppoNoleggio } from "@/lib/sito/area";
 import { massimoExtra } from "@/lib/sito/prenotazione";
-import { aggregateRating, pulisciRecensioni, vuote } from "@/lib/sito/recensioni";
+import * as recensioni from "@/lib/sito/recensioni";
+import { pulisciRecensioni, vuote } from "@/lib/sito/recensioni";
 import { schemaRichiesta } from "@/lib/sito/richieste";
 import { campiSbagliati } from "@/components/sito/modulo-richiesta";
 import { PAGINE_CON_CODICI } from "@/lib/tracking";
@@ -73,11 +77,19 @@ describe("recensioni (P13): solo dati veri e ben formati", () => {
     expect(r.summaries).toHaveLength(1);
     expect(r.reviews.map((x) => x.id)).toEqual(["1"]);
   });
-  it("AggregateRating solo con il riepilogo della sede", () => {
-    const r = pulisciRecensioni({ summaries: [{ branchId: SEDE, branchCode: "CAG", branchName: "S", rating: 4.66, reviewCount: 12, source: "Google", readOn: "2026-12-01" }], reviews: [] });
-    expect(aggregateRating(r, SEDE)).toEqual({ "@type": "AggregateRating", ratingValue: 4.7, reviewCount: 12, bestRating: 5, worstRating: 1 });
-    expect(aggregateRating(r, "altra")).toBeNull();
-    expect(aggregateRating(null, SEDE)).toBeNull();
+  it("nessun dato strutturato delle recensioni (AggregateRating, Review): Google lo esclude se lo pubblica l'azienda", () => {
+    expect("aggregateRating" in recensioni).toBe(false);
+    const radice = path.resolve(import.meta.dirname, "../..");
+    const file = [
+      "lib/sito/recensioni.ts",
+      "routes/{-$lang}/sedi/$sede.tsx",
+      "routes/{-$lang}/index.tsx",
+      "components/sito/recensioni.tsx",
+    ];
+    for (const f of file) {
+      const testo = readFileSync(path.join(radice, f), "utf8");
+      expect(testo, f).not.toMatch(/"@type":\s*"(AggregateRating|Review)"|aggregateRating:|itemType=|schema\.org\/(Review|AggregateRating)/);
+    }
   });
 });
 

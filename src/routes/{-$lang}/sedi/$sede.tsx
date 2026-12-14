@@ -10,14 +10,13 @@ import { precaricaFotoLarga } from "@/components/sito/foto";
 import { Icona } from "@/components/sito/icona";
 import { Recensioni } from "@/components/sito/recensioni";
 import { Ricerca } from "@/components/sito/ricerca";
-import { JsonLd } from "@/components/json-ld";
 import { ContattiSede, Orari, Stagione, fotoSede, indirizzoSede, slugDellaSede, telefonoSede } from "@/components/sito/sedi";
 import { LinguaProvider, useLingua } from "@/i18n/contesto";
 import { CHIAVI_SEDI } from "@/i18n/gruppi";
 import { creaTraduttore } from "@/i18n/risolvi";
 import { headPagina } from "@/i18n/seo-lingue";
 import { datiPagina } from "@/lib/sito/pagina";
-import { aggregateRating, caricaRecensioni, type WRecensioni } from "@/lib/sito/recensioni";
+import { caricaRecensioni, type WRecensioni } from "@/lib/sito/recensioni";
 import type { WBranch, WConfig } from "@/lib/werent-booking.functions";
 
 export const Route = createFileRoute("/{-$lang}/sedi/$sede")({
@@ -67,8 +66,6 @@ function Contenuto({ config, sede, recensioni }: { config: WConfig | null; sede:
         <AiutoBox />
       </main>
     );
-  // Dati strutturati del voto solo con il riepilogo vero della sede (gestionale); senza, nessun AggregateRating.
-  const voto = aggregateRating(recensioni, sede.id);
   const mappa = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${sede.name} ${indirizzoSede(sede)}`)}`;
   return (
     <main id="contenuto" tabIndex={-1}>
@@ -144,18 +141,6 @@ function Contenuto({ config, sede, recensioni }: { config: WConfig | null; sede:
         </div>
       </Sezione>
       <Recensioni dati={recensioni} branchId={sede.id} />
-      {voto ? (
-        <JsonLd
-          data={{
-            "@context": "https://schema.org",
-            "@type": "AutoRental",
-            name: `WeRent ${sede.name}`,
-            address: { "@type": "PostalAddress", streetAddress: sede.address, addressLocality: sede.city, postalCode: sede.postalCode ?? undefined, addressCountry: "IT" },
-            ...(sede.phone ? { telephone: sede.phone } : {}),
-            aggregateRating: voto,
-          }}
-        />
-      ) : null}
       <AiutoBox />
     </main>
   );

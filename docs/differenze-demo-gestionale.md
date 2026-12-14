@@ -190,7 +190,8 @@ Restano come nella demo: categoria garantita, conducente aggiuntivo, viaggi all'
   stesse regole del gestionale). Tutta la chiamata in `src/lib/sito/richieste.ts`. Gestionale che non risponde: errore
   con booking@ e i dati restano scritti. Esito con il numero `RS-…` (e la nota «di prova» con `siteTest`).
 - **Recensioni** (P13) in home e nelle sedi da `GET /recensioni`: liste vuote o errore → la sezione non c'è. Voti fuori
-  1–5, conteggi mancanti e testi vuoti scartati. `AggregateRating` nel JSON-LD della sede solo dal riepilogo vero.
+  1–5, conteggi mancanti e testi vuoti scartati. Nessun dato strutturato delle recensioni (vedi «Recensioni senza dati
+  strutturati» più sotto).
 - **Noindex**: accedi, registrati, area, area-riservata, checkin, gestisci, prenotazione e il percorso di prenotazione
   hanno `X-Robots-Tag: noindex, nofollow` e `Cache-Control: private, no-store` dal Worker (`src/lib/percorsi-privati.ts`).
   La misurazione toglie i parametri dagli indirizzi di prenotazione, area riservata e check-in in tutte le lingue.
@@ -214,8 +215,7 @@ Restano come nella demo: categoria garantita, conducente aggiuntivo, viaggi all'
 
 ### Da verificare (P8–P13)
 1. **Testi su Consent Mode, gclid e UTM** nelle informative: da validare col consulente privacy.
-2. **`AggregateRating` con recensioni prese da Google**: le linee guida di Google escludono le recensioni
-   «autoreferenziali» (raccolte da terzi e ripubblicate dall'azienda). Da decidere se tenerlo.
+2. ~~**`AggregateRating` con recensioni prese da Google**~~: deciso, tolto (vedi «Recensioni senza dati strutturati»).
 3. **Fasce dei noleggi al mese** nel modulo aziende (1-5, 6-10, 11-20, 21-50, 50+): scelte dal sito.
 4. **Lingua del link di accesso**: oggi il link dell'email porta a `/area-riservata` senza lingua (si apre in italiano).
 5. **rpId delle passkey**: anteprima e sito vero hanno host diversi.
@@ -267,3 +267,14 @@ Restano come nella demo: categoria garantita, conducente aggiuntivo, viaggi all'
   scaduto (410), `CF-Connecting-IP` su tutte le chiamate. Con `ANTEPRIMA=1`: `X-Robots-Tag` su ogni pagina e riquadro
   «Bozza» con l'avviso del consulente solo su privacy e cookie. Nessun problema. Esito completo in
   `docs/audit-anteprima.md`.
+
+## Correzioni del secondo giro di revisione (14/12/2026)
+
+### Recensioni senza dati strutturati
+Le linee guida di Google escludono il markup delle recensioni che l'azienda pubblica su sé stessa («self-serving
+reviews»): le recensioni del sito le copia lo staff da Google o da altri siti nel gestionale, quindi sono di questo tipo.
+Per questo il sito **non** mette più dati strutturati schema.org delle recensioni: niente `AggregateRating` nella pagina
+della sede (`src/routes/{-$lang}/sedi/$sede.tsx`, tolto il blocco JSON-LD che serviva solo a portare il voto) e niente
+`Review` (`src/lib/sito/recensioni.ts`, tolta `aggregateRating`). Le recensioni restano visibili come testo in home e
+nelle sedi, come prima. Prova: `src/lib/sito/p8-p13.test.ts` e `scripts/prova-area.mjs` (sede con recensioni, nessun
+`AggregateRating`).

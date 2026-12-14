@@ -205,14 +205,15 @@ for (const larghezza of process.env.SOLO_ANTEPRIMA ? [] : LARGHEZZE) {
     await controlla(page, n("mensile"));
     await foto(page, n("p12-mensile"));
 
-    // --- Recensioni (P13): con dati in home e sede (con AggregateRating), senza dati nessuna sezione
+    // --- Recensioni (P13): con dati in home e sede (testo, senza AggregateRating né Review: linee guida di Google), senza dati nessuna sezione
     await vai("/");
     atteso(await page.locator("#t-recensioni").count(), `${n("home")}: recensioni non mostrate`);
     await page.locator("#t-recensioni").scrollIntoViewIfNeeded();
     await page.locator(".recensioni").screenshot({ path: path.join(out, `${n("p13-home-recensioni")}.png`) });
     await vai("/sedi/cag");
     const ld = await page.evaluate(() => [...document.querySelectorAll('script[type="application/ld+json"]')].map((s) => s.textContent).join(" "));
-    atteso(ld.includes('"AggregateRating"') && ld.includes('"reviewCount":12'), `${n("sede")}: AggregateRating assente`);
+    atteso(await page.locator("#t-recensioni").count(), `${n("sede")}: recensioni non mostrate`);
+    atteso(!/AggregateRating|"Review"|reviewCount/.test(ld), `${n("sede")}: dati strutturati delle recensioni presenti`);
     await controlla(page, n("sede"));
     await finto({ recensioni: { summaries: [], reviews: [] } });
     await vai("/");
