@@ -44,3 +44,10 @@ export function nomeGiorno(g: number, locale: string): string {
     new Date(Date.UTC(2027, 2, g)),
   );
 }
+
+/** «2026-12-01» → «1 dicembre 2026» (date senza ora, lette come giorno di calendario). Testo non valido: tale e quale. */
+export function dataLunga(data: string, locale: string): string {
+  const d = /^\d{4}-\d{2}-\d{2}/.test(data) ? new Date(`${data.slice(0, 10)}T00:00:00Z`) : null;
+  if (!d || Number.isNaN(d.getTime())) return data;
+  return new Intl.DateTimeFormat(locale, { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(d);
+}

@@ -1,13 +1,14 @@
 /**
  * Home nelle 9 lingue (pacchetto P4, dalla home v4 della demo): foto con la ricerca vera (sedi, orari e regole da
  * `GET /config`), fascia motto, riquadri in evidenza, altri prodotti, servizi, aiuto.
- * Recensioni: la sezione c'è solo quando il gestionale le darà (oggi nessuna API): niente recensioni scritte a mano.
+ * Recensioni (P13): solo quelle pubblicate dallo staff nel gestionale (`GET /recensioni`); senza, la sezione non c'è.
  * WeRent Business senza percentuali, First e App «in preparazione» / «in arrivo» (decisioni del 14/12/2026).
  */
 import { createFileRoute } from "@tanstack/react-router";
 
 import { AiutoBox, Motto, Prodotto, Servizi, Sezione, Tessera } from "@/components/sito/blocchi";
 import { Hero, precaricaFotoHero } from "@/components/sito/hero";
+import { Recensioni } from "@/components/sito/recensioni";
 import { Ricerca } from "@/components/sito/ricerca";
 import { LinguaProvider, useLingua } from "@/i18n/contesto";
 import { CHIAVI_HOME } from "@/i18n/gruppi";
@@ -15,12 +16,16 @@ import { creaTraduttore } from "@/i18n/risolvi";
 import { headPagina } from "@/i18n/seo-lingue";
 import { datiPagina } from "@/lib/sito/pagina";
 import { leggiRicerca } from "@/lib/sito/prenotazione";
+import { caricaRecensioni, type WRecensioni } from "@/lib/sito/recensioni";
 import type { WConfig } from "@/lib/werent-booking.functions";
 
 const FOTO_HERO = "studio-suv";
 
 export const Route = createFileRoute("/{-$lang}/")({
-  loader: ({ params }) => datiPagina(params.lang, CHIAVI_HOME),
+  loader: async ({ params }) => {
+    const [dati, recensioni] = await Promise.all([datiPagina(params.lang, CHIAVI_HOME), caricaRecensioni()]);
+    return { ...dati, recensioni };
+  },
   head: ({ loaderData }) => {
     if (!loaderData) return {};
     const { t } = creaTraduttore(loaderData.lingua, loaderData.testi);
@@ -36,15 +41,15 @@ export const Route = createFileRoute("/{-$lang}/")({
 });
 
 function Home() {
-  const { lingua, testi, config } = Route.useLoaderData();
+  const { lingua, testi, config, recensioni } = Route.useLoaderData();
   return (
     <LinguaProvider lingua={lingua} testi={testi}>
-      <ContenutoHome config={config} />
+      <ContenutoHome config={config} recensioni={recensioni} />
     </LinguaProvider>
   );
 }
 
-function ContenutoHome({ config }: { config: WConfig | null }) {
+function ContenutoHome({ config, recensioni }: { config: WConfig | null; recensioni: WRecensioni | null }) {
   const { t, percorso } = useLingua();
   // Ricerca già fatta (ritorno con «Modifica»): i campi ripartono da lì.
   const iniziale = typeof window === "undefined" ? undefined : leggiRicerca(Object.fromEntries(new URLSearchParams(window.location.search)));
@@ -138,6 +143,7 @@ function ContenutoHome({ config }: { config: WConfig | null }) {
           ]}
         />
       </Sezione>
+      <Recensioni dati={recensioni} />
       <AiutoBox />
     </main>
   );

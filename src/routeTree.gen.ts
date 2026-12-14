@@ -24,8 +24,10 @@ import { Route as Char123LangChar125RouteRouteImport } from './routes/{-$lang}/r
 import { Route as AuthenticatedGestionaleRouteImport } from './routes/_authenticated/gestionale'
 import { Route as AreaClientiAccediRouteImport } from './routes/area-clienti.accedi'
 import { Route as Char123LangChar125IndexRouteImport } from './routes/{-$lang}/index'
+import { Route as Char123LangChar125AccediRouteImport } from './routes/{-$lang}/accedi'
 import { Route as Char123LangChar125AccessibilitaRouteImport } from './routes/{-$lang}/accessibilita'
 import { Route as Char123LangChar125AppRouteImport } from './routes/{-$lang}/app'
+import { Route as Char123LangChar125AreaRiservataRouteImport } from './routes/{-$lang}/area-riservata'
 import { Route as Char123LangChar125AziendeRouteImport } from './routes/{-$lang}/aziende'
 import { Route as Char123LangChar125ChiSiamoRouteImport } from './routes/{-$lang}/chi-siamo'
 import { Route as Char123LangChar125CondizioniGeneraliRouteImport } from './routes/{-$lang}/condizioni-generali'
@@ -38,6 +40,7 @@ import { Route as Char123LangChar125LavoraConNoiRouteImport } from './routes/{-$
 import { Route as Char123LangChar125MensileRouteImport } from './routes/{-$lang}/mensile'
 import { Route as Char123LangChar125PartnerRouteImport } from './routes/{-$lang}/partner'
 import { Route as Char123LangChar125PrivacyPolicyRouteImport } from './routes/{-$lang}/privacy-policy'
+import { Route as Char123LangChar125RegistratiRouteImport } from './routes/{-$lang}/registrati'
 import { Route as Char123LangChar125TerminiECondizioniRouteImport } from './routes/{-$lang}/termini-e-condizioni'
 import { Route as AuthenticatedGestionaleIndexRouteImport } from './routes/_authenticated/gestionale.index'
 import { Route as AuthenticatedGestionaleAnalyticsRouteImport } from './routes/_authenticated/gestionale.analytics'
@@ -54,6 +57,11 @@ import { Route as AuthenticatedGestionaleVerbaliRouteImport } from './routes/_au
 import { Route as ClienteAreaClientiIndexRouteImport } from './routes/_cliente.area-clienti.index'
 import { Route as Char123LangChar125AiutoIndexRouteImport } from './routes/{-$lang}/aiuto/index'
 import { Route as Char123LangChar125AiutoArticoloRouteImport } from './routes/{-$lang}/aiuto/$articolo'
+import { Route as Char123LangChar125AreaIndexRouteImport } from './routes/{-$lang}/area/index'
+import { Route as Char123LangChar125AreaDocumentiRouteImport } from './routes/{-$lang}/area/documenti'
+import { Route as Char123LangChar125AreaPrenotazioniRouteImport } from './routes/{-$lang}/area/prenotazioni'
+import { Route as Char123LangChar125AreaProfiloRouteImport } from './routes/{-$lang}/area/profilo'
+import { Route as Char123LangChar125CheckinCodeRouteImport } from './routes/{-$lang}/checkin/$code'
 import { Route as Char123LangChar125PrenotaPassoRouteImport } from './routes/{-$lang}/prenota.$passo'
 import { Route as Char123LangChar125PrenotazioneCodeRouteImport } from './routes/{-$lang}/prenotazione/$code'
 import { Route as Char123LangChar125PrenotazioneEsitoRouteImport } from './routes/{-$lang}/prenotazione/esito'
@@ -143,6 +151,12 @@ const Char123LangChar125IndexRoute = Char123LangChar125IndexRouteImport.update({
   path: '/',
   getParentRoute: () => Char123LangChar125RouteRoute,
 } as any)
+const Char123LangChar125AccediRoute =
+  Char123LangChar125AccediRouteImport.update({
+    id: '/accedi',
+    path: '/accedi',
+    getParentRoute: () => Char123LangChar125RouteRoute,
+  } as any)
 const Char123LangChar125AccessibilitaRoute =
   Char123LangChar125AccessibilitaRouteImport.update({
     id: '/accessibilita',
@@ -154,6 +168,12 @@ const Char123LangChar125AppRoute = Char123LangChar125AppRouteImport.update({
   path: '/app',
   getParentRoute: () => Char123LangChar125RouteRoute,
 } as any)
+const Char123LangChar125AreaRiservataRoute =
+  Char123LangChar125AreaRiservataRouteImport.update({
+    id: '/area-riservata',
+    path: '/area-riservata',
+    getParentRoute: () => Char123LangChar125RouteRoute,
+  } as any)
 const Char123LangChar125AziendeRoute =
   Char123LangChar125AziendeRouteImport.update({
     id: '/aziende',
@@ -223,6 +243,12 @@ const Char123LangChar125PrivacyPolicyRoute =
   Char123LangChar125PrivacyPolicyRouteImport.update({
     id: '/privacy-policy',
     path: '/privacy-policy',
+    getParentRoute: () => Char123LangChar125RouteRoute,
+  } as any)
+const Char123LangChar125RegistratiRoute =
+  Char123LangChar125RegistratiRouteImport.update({
+    id: '/registrati',
+    path: '/registrati',
     getParentRoute: () => Char123LangChar125RouteRoute,
   } as any)
 const Char123LangChar125TerminiECondizioniRoute =
@@ -320,6 +346,36 @@ const Char123LangChar125AiutoArticoloRoute =
     path: '/aiuto/$articolo',
     getParentRoute: () => Char123LangChar125RouteRoute,
   } as any)
+const Char123LangChar125AreaIndexRoute =
+  Char123LangChar125AreaIndexRouteImport.update({
+    id: '/area/',
+    path: '/area/',
+    getParentRoute: () => Char123LangChar125RouteRoute,
+  } as any)
+const Char123LangChar125AreaDocumentiRoute =
+  Char123LangChar125AreaDocumentiRouteImport.update({
+    id: '/area/documenti',
+    path: '/area/documenti',
+    getParentRoute: () => Char123LangChar125RouteRoute,
+  } as any)
+const Char123LangChar125AreaPrenotazioniRoute =
+  Char123LangChar125AreaPrenotazioniRouteImport.update({
+    id: '/area/prenotazioni',
+    path: '/area/prenotazioni',
+    getParentRoute: () => Char123LangChar125RouteRoute,
+  } as any)
+const Char123LangChar125AreaProfiloRoute =
+  Char123LangChar125AreaProfiloRouteImport.update({
+    id: '/area/profilo',
+    path: '/area/profilo',
+    getParentRoute: () => Char123LangChar125RouteRoute,
+  } as any)
+const Char123LangChar125CheckinCodeRoute =
+  Char123LangChar125CheckinCodeRouteImport.update({
+    id: '/checkin/$code',
+    path: '/checkin/$code',
+    getParentRoute: () => Char123LangChar125RouteRoute,
+  } as any)
 const Char123LangChar125PrenotaPassoRoute =
   Char123LangChar125PrenotaPassoRouteImport.update({
     id: '/prenota/$passo',
@@ -415,8 +471,10 @@ export interface FileRoutesByFullPath {
   '/veicoli-commerciali': typeof VeicoliCommercialiRoute
   '/gestionale': typeof AuthenticatedGestionaleRouteWithChildren
   '/area-clienti/accedi': typeof AreaClientiAccediRoute
+  '/{-$lang}/accedi': typeof Char123LangChar125AccediRoute
   '/{-$lang}/accessibilita': typeof Char123LangChar125AccessibilitaRoute
   '/{-$lang}/app': typeof Char123LangChar125AppRoute
+  '/{-$lang}/area-riservata': typeof Char123LangChar125AreaRiservataRoute
   '/{-$lang}/aziende': typeof Char123LangChar125AziendeRoute
   '/{-$lang}/chi-siamo': typeof Char123LangChar125ChiSiamoRoute
   '/{-$lang}/condizioni-generali': typeof Char123LangChar125CondizioniGeneraliRoute
@@ -429,6 +487,7 @@ export interface FileRoutesByFullPath {
   '/{-$lang}/mensile': typeof Char123LangChar125MensileRoute
   '/{-$lang}/partner': typeof Char123LangChar125PartnerRoute
   '/{-$lang}/privacy-policy': typeof Char123LangChar125PrivacyPolicyRoute
+  '/{-$lang}/registrati': typeof Char123LangChar125RegistratiRoute
   '/{-$lang}/termini-e-condizioni': typeof Char123LangChar125TerminiECondizioniRoute
   '/{-$lang}/': typeof Char123LangChar125IndexRoute
   '/gestionale/analytics': typeof AuthenticatedGestionaleAnalyticsRoute
@@ -443,6 +502,10 @@ export interface FileRoutesByFullPath {
   '/gestionale/utenti': typeof AuthenticatedGestionaleUtentiRoute
   '/gestionale/verbali': typeof AuthenticatedGestionaleVerbaliRoute
   '/{-$lang}/aiuto/$articolo': typeof Char123LangChar125AiutoArticoloRoute
+  '/{-$lang}/area/documenti': typeof Char123LangChar125AreaDocumentiRoute
+  '/{-$lang}/area/prenotazioni': typeof Char123LangChar125AreaPrenotazioniRoute
+  '/{-$lang}/area/profilo': typeof Char123LangChar125AreaProfiloRoute
+  '/{-$lang}/checkin/$code': typeof Char123LangChar125CheckinCodeRoute
   '/{-$lang}/prenota/$passo': typeof Char123LangChar125PrenotaPassoRoute
   '/{-$lang}/prenotazione/$code': typeof Char123LangChar125PrenotazioneCodeRoute
   '/{-$lang}/prenotazione/esito': typeof Char123LangChar125PrenotazioneEsitoRoute
@@ -450,6 +513,7 @@ export interface FileRoutesByFullPath {
   '/gestionale/': typeof AuthenticatedGestionaleIndexRoute
   '/area-clienti/': typeof ClienteAreaClientiIndexRoute
   '/{-$lang}/aiuto/': typeof Char123LangChar125AiutoIndexRoute
+  '/{-$lang}/area/': typeof Char123LangChar125AreaIndexRoute
   '/{-$lang}/sedi/': typeof Char123LangChar125SediIndexRoute
   '/gestionale/veicoli/$vehicleId': typeof AuthenticatedGestionaleVeicoliVehicleIdRoute
   '/api/public/cron/cargos': typeof ApiPublicCronCargosRoute
@@ -473,8 +537,10 @@ export interface FileRoutesByTo {
   '/prenota': typeof PrenotaRoute
   '/veicoli-commerciali': typeof VeicoliCommercialiRoute
   '/area-clienti/accedi': typeof AreaClientiAccediRoute
+  '/{-$lang}/accedi': typeof Char123LangChar125AccediRoute
   '/{-$lang}/accessibilita': typeof Char123LangChar125AccessibilitaRoute
   '/{-$lang}/app': typeof Char123LangChar125AppRoute
+  '/{-$lang}/area-riservata': typeof Char123LangChar125AreaRiservataRoute
   '/{-$lang}/aziende': typeof Char123LangChar125AziendeRoute
   '/{-$lang}/chi-siamo': typeof Char123LangChar125ChiSiamoRoute
   '/{-$lang}/condizioni-generali': typeof Char123LangChar125CondizioniGeneraliRoute
@@ -487,6 +553,7 @@ export interface FileRoutesByTo {
   '/{-$lang}/mensile': typeof Char123LangChar125MensileRoute
   '/{-$lang}/partner': typeof Char123LangChar125PartnerRoute
   '/{-$lang}/privacy-policy': typeof Char123LangChar125PrivacyPolicyRoute
+  '/{-$lang}/registrati': typeof Char123LangChar125RegistratiRoute
   '/{-$lang}/termini-e-condizioni': typeof Char123LangChar125TerminiECondizioniRoute
   '/{-$lang}': typeof Char123LangChar125IndexRoute
   '/gestionale/analytics': typeof AuthenticatedGestionaleAnalyticsRoute
@@ -501,6 +568,10 @@ export interface FileRoutesByTo {
   '/gestionale/utenti': typeof AuthenticatedGestionaleUtentiRoute
   '/gestionale/verbali': typeof AuthenticatedGestionaleVerbaliRoute
   '/{-$lang}/aiuto/$articolo': typeof Char123LangChar125AiutoArticoloRoute
+  '/{-$lang}/area/documenti': typeof Char123LangChar125AreaDocumentiRoute
+  '/{-$lang}/area/prenotazioni': typeof Char123LangChar125AreaPrenotazioniRoute
+  '/{-$lang}/area/profilo': typeof Char123LangChar125AreaProfiloRoute
+  '/{-$lang}/checkin/$code': typeof Char123LangChar125CheckinCodeRoute
   '/{-$lang}/prenota/$passo': typeof Char123LangChar125PrenotaPassoRoute
   '/{-$lang}/prenotazione/$code': typeof Char123LangChar125PrenotazioneCodeRoute
   '/{-$lang}/prenotazione/esito': typeof Char123LangChar125PrenotazioneEsitoRoute
@@ -508,6 +579,7 @@ export interface FileRoutesByTo {
   '/gestionale': typeof AuthenticatedGestionaleIndexRoute
   '/area-clienti': typeof ClienteAreaClientiIndexRoute
   '/{-$lang}/aiuto': typeof Char123LangChar125AiutoIndexRoute
+  '/{-$lang}/area': typeof Char123LangChar125AreaIndexRoute
   '/{-$lang}/sedi': typeof Char123LangChar125SediIndexRoute
   '/gestionale/veicoli/$vehicleId': typeof AuthenticatedGestionaleVeicoliVehicleIdRoute
   '/api/public/cron/cargos': typeof ApiPublicCronCargosRoute
@@ -535,8 +607,10 @@ export interface FileRoutesById {
   '/veicoli-commerciali': typeof VeicoliCommercialiRoute
   '/_authenticated/gestionale': typeof AuthenticatedGestionaleRouteWithChildren
   '/area-clienti/accedi': typeof AreaClientiAccediRoute
+  '/{-$lang}/accedi': typeof Char123LangChar125AccediRoute
   '/{-$lang}/accessibilita': typeof Char123LangChar125AccessibilitaRoute
   '/{-$lang}/app': typeof Char123LangChar125AppRoute
+  '/{-$lang}/area-riservata': typeof Char123LangChar125AreaRiservataRoute
   '/{-$lang}/aziende': typeof Char123LangChar125AziendeRoute
   '/{-$lang}/chi-siamo': typeof Char123LangChar125ChiSiamoRoute
   '/{-$lang}/condizioni-generali': typeof Char123LangChar125CondizioniGeneraliRoute
@@ -549,6 +623,7 @@ export interface FileRoutesById {
   '/{-$lang}/mensile': typeof Char123LangChar125MensileRoute
   '/{-$lang}/partner': typeof Char123LangChar125PartnerRoute
   '/{-$lang}/privacy-policy': typeof Char123LangChar125PrivacyPolicyRoute
+  '/{-$lang}/registrati': typeof Char123LangChar125RegistratiRoute
   '/{-$lang}/termini-e-condizioni': typeof Char123LangChar125TerminiECondizioniRoute
   '/{-$lang}/': typeof Char123LangChar125IndexRoute
   '/_authenticated/gestionale/analytics': typeof AuthenticatedGestionaleAnalyticsRoute
@@ -563,6 +638,10 @@ export interface FileRoutesById {
   '/_authenticated/gestionale/utenti': typeof AuthenticatedGestionaleUtentiRoute
   '/_authenticated/gestionale/verbali': typeof AuthenticatedGestionaleVerbaliRoute
   '/{-$lang}/aiuto/$articolo': typeof Char123LangChar125AiutoArticoloRoute
+  '/{-$lang}/area/documenti': typeof Char123LangChar125AreaDocumentiRoute
+  '/{-$lang}/area/prenotazioni': typeof Char123LangChar125AreaPrenotazioniRoute
+  '/{-$lang}/area/profilo': typeof Char123LangChar125AreaProfiloRoute
+  '/{-$lang}/checkin/$code': typeof Char123LangChar125CheckinCodeRoute
   '/{-$lang}/prenota/$passo': typeof Char123LangChar125PrenotaPassoRoute
   '/{-$lang}/prenotazione/$code': typeof Char123LangChar125PrenotazioneCodeRoute
   '/{-$lang}/prenotazione/esito': typeof Char123LangChar125PrenotazioneEsitoRoute
@@ -570,6 +649,7 @@ export interface FileRoutesById {
   '/_authenticated/gestionale/': typeof AuthenticatedGestionaleIndexRoute
   '/_cliente/area-clienti/': typeof ClienteAreaClientiIndexRoute
   '/{-$lang}/aiuto/': typeof Char123LangChar125AiutoIndexRoute
+  '/{-$lang}/area/': typeof Char123LangChar125AreaIndexRoute
   '/{-$lang}/sedi/': typeof Char123LangChar125SediIndexRoute
   '/_authenticated/gestionale/veicoli/$vehicleId': typeof AuthenticatedGestionaleVeicoliVehicleIdRoute
   '/api/public/cron/cargos': typeof ApiPublicCronCargosRoute
@@ -597,8 +677,10 @@ export interface FileRouteTypes {
     | '/veicoli-commerciali'
     | '/gestionale'
     | '/area-clienti/accedi'
+    | '/{-$lang}/accedi'
     | '/{-$lang}/accessibilita'
     | '/{-$lang}/app'
+    | '/{-$lang}/area-riservata'
     | '/{-$lang}/aziende'
     | '/{-$lang}/chi-siamo'
     | '/{-$lang}/condizioni-generali'
@@ -611,6 +693,7 @@ export interface FileRouteTypes {
     | '/{-$lang}/mensile'
     | '/{-$lang}/partner'
     | '/{-$lang}/privacy-policy'
+    | '/{-$lang}/registrati'
     | '/{-$lang}/termini-e-condizioni'
     | '/{-$lang}/'
     | '/gestionale/analytics'
@@ -625,6 +708,10 @@ export interface FileRouteTypes {
     | '/gestionale/utenti'
     | '/gestionale/verbali'
     | '/{-$lang}/aiuto/$articolo'
+    | '/{-$lang}/area/documenti'
+    | '/{-$lang}/area/prenotazioni'
+    | '/{-$lang}/area/profilo'
+    | '/{-$lang}/checkin/$code'
     | '/{-$lang}/prenota/$passo'
     | '/{-$lang}/prenotazione/$code'
     | '/{-$lang}/prenotazione/esito'
@@ -632,6 +719,7 @@ export interface FileRouteTypes {
     | '/gestionale/'
     | '/area-clienti/'
     | '/{-$lang}/aiuto/'
+    | '/{-$lang}/area/'
     | '/{-$lang}/sedi/'
     | '/gestionale/veicoli/$vehicleId'
     | '/api/public/cron/cargos'
@@ -655,8 +743,10 @@ export interface FileRouteTypes {
     | '/prenota'
     | '/veicoli-commerciali'
     | '/area-clienti/accedi'
+    | '/{-$lang}/accedi'
     | '/{-$lang}/accessibilita'
     | '/{-$lang}/app'
+    | '/{-$lang}/area-riservata'
     | '/{-$lang}/aziende'
     | '/{-$lang}/chi-siamo'
     | '/{-$lang}/condizioni-generali'
@@ -669,6 +759,7 @@ export interface FileRouteTypes {
     | '/{-$lang}/mensile'
     | '/{-$lang}/partner'
     | '/{-$lang}/privacy-policy'
+    | '/{-$lang}/registrati'
     | '/{-$lang}/termini-e-condizioni'
     | '/{-$lang}'
     | '/gestionale/analytics'
@@ -683,6 +774,10 @@ export interface FileRouteTypes {
     | '/gestionale/utenti'
     | '/gestionale/verbali'
     | '/{-$lang}/aiuto/$articolo'
+    | '/{-$lang}/area/documenti'
+    | '/{-$lang}/area/prenotazioni'
+    | '/{-$lang}/area/profilo'
+    | '/{-$lang}/checkin/$code'
     | '/{-$lang}/prenota/$passo'
     | '/{-$lang}/prenotazione/$code'
     | '/{-$lang}/prenotazione/esito'
@@ -690,6 +785,7 @@ export interface FileRouteTypes {
     | '/gestionale'
     | '/area-clienti'
     | '/{-$lang}/aiuto'
+    | '/{-$lang}/area'
     | '/{-$lang}/sedi'
     | '/gestionale/veicoli/$vehicleId'
     | '/api/public/cron/cargos'
@@ -716,8 +812,10 @@ export interface FileRouteTypes {
     | '/veicoli-commerciali'
     | '/_authenticated/gestionale'
     | '/area-clienti/accedi'
+    | '/{-$lang}/accedi'
     | '/{-$lang}/accessibilita'
     | '/{-$lang}/app'
+    | '/{-$lang}/area-riservata'
     | '/{-$lang}/aziende'
     | '/{-$lang}/chi-siamo'
     | '/{-$lang}/condizioni-generali'
@@ -730,6 +828,7 @@ export interface FileRouteTypes {
     | '/{-$lang}/mensile'
     | '/{-$lang}/partner'
     | '/{-$lang}/privacy-policy'
+    | '/{-$lang}/registrati'
     | '/{-$lang}/termini-e-condizioni'
     | '/{-$lang}/'
     | '/_authenticated/gestionale/analytics'
@@ -744,6 +843,10 @@ export interface FileRouteTypes {
     | '/_authenticated/gestionale/utenti'
     | '/_authenticated/gestionale/verbali'
     | '/{-$lang}/aiuto/$articolo'
+    | '/{-$lang}/area/documenti'
+    | '/{-$lang}/area/prenotazioni'
+    | '/{-$lang}/area/profilo'
+    | '/{-$lang}/checkin/$code'
     | '/{-$lang}/prenota/$passo'
     | '/{-$lang}/prenotazione/$code'
     | '/{-$lang}/prenotazione/esito'
@@ -751,6 +854,7 @@ export interface FileRouteTypes {
     | '/_authenticated/gestionale/'
     | '/_cliente/area-clienti/'
     | '/{-$lang}/aiuto/'
+    | '/{-$lang}/area/'
     | '/{-$lang}/sedi/'
     | '/_authenticated/gestionale/veicoli/$vehicleId'
     | '/api/public/cron/cargos'
@@ -892,6 +996,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof Char123LangChar125IndexRouteImport
       parentRoute: typeof Char123LangChar125RouteRoute
     }
+    '/{-$lang}/accedi': {
+      id: '/{-$lang}/accedi'
+      path: '/accedi'
+      fullPath: '/{-$lang}/accedi'
+      preLoaderRoute: typeof Char123LangChar125AccediRouteImport
+      parentRoute: typeof Char123LangChar125RouteRoute
+    }
     '/{-$lang}/accessibilita': {
       id: '/{-$lang}/accessibilita'
       path: '/accessibilita'
@@ -904,6 +1015,13 @@ declare module '@tanstack/react-router' {
       path: '/app'
       fullPath: '/{-$lang}/app'
       preLoaderRoute: typeof Char123LangChar125AppRouteImport
+      parentRoute: typeof Char123LangChar125RouteRoute
+    }
+    '/{-$lang}/area-riservata': {
+      id: '/{-$lang}/area-riservata'
+      path: '/area-riservata'
+      fullPath: '/{-$lang}/area-riservata'
+      preLoaderRoute: typeof Char123LangChar125AreaRiservataRouteImport
       parentRoute: typeof Char123LangChar125RouteRoute
     }
     '/{-$lang}/aziende': {
@@ -988,6 +1106,13 @@ declare module '@tanstack/react-router' {
       path: '/privacy-policy'
       fullPath: '/{-$lang}/privacy-policy'
       preLoaderRoute: typeof Char123LangChar125PrivacyPolicyRouteImport
+      parentRoute: typeof Char123LangChar125RouteRoute
+    }
+    '/{-$lang}/registrati': {
+      id: '/{-$lang}/registrati'
+      path: '/registrati'
+      fullPath: '/{-$lang}/registrati'
+      preLoaderRoute: typeof Char123LangChar125RegistratiRouteImport
       parentRoute: typeof Char123LangChar125RouteRoute
     }
     '/{-$lang}/termini-e-condizioni': {
@@ -1100,6 +1225,41 @@ declare module '@tanstack/react-router' {
       path: '/aiuto/$articolo'
       fullPath: '/{-$lang}/aiuto/$articolo'
       preLoaderRoute: typeof Char123LangChar125AiutoArticoloRouteImport
+      parentRoute: typeof Char123LangChar125RouteRoute
+    }
+    '/{-$lang}/area/': {
+      id: '/{-$lang}/area/'
+      path: '/area'
+      fullPath: '/{-$lang}/area/'
+      preLoaderRoute: typeof Char123LangChar125AreaIndexRouteImport
+      parentRoute: typeof Char123LangChar125RouteRoute
+    }
+    '/{-$lang}/area/documenti': {
+      id: '/{-$lang}/area/documenti'
+      path: '/area/documenti'
+      fullPath: '/{-$lang}/area/documenti'
+      preLoaderRoute: typeof Char123LangChar125AreaDocumentiRouteImport
+      parentRoute: typeof Char123LangChar125RouteRoute
+    }
+    '/{-$lang}/area/prenotazioni': {
+      id: '/{-$lang}/area/prenotazioni'
+      path: '/area/prenotazioni'
+      fullPath: '/{-$lang}/area/prenotazioni'
+      preLoaderRoute: typeof Char123LangChar125AreaPrenotazioniRouteImport
+      parentRoute: typeof Char123LangChar125RouteRoute
+    }
+    '/{-$lang}/area/profilo': {
+      id: '/{-$lang}/area/profilo'
+      path: '/area/profilo'
+      fullPath: '/{-$lang}/area/profilo'
+      preLoaderRoute: typeof Char123LangChar125AreaProfiloRouteImport
+      parentRoute: typeof Char123LangChar125RouteRoute
+    }
+    '/{-$lang}/checkin/$code': {
+      id: '/{-$lang}/checkin/$code'
+      path: '/checkin/$code'
+      fullPath: '/{-$lang}/checkin/$code'
+      preLoaderRoute: typeof Char123LangChar125CheckinCodeRouteImport
       parentRoute: typeof Char123LangChar125RouteRoute
     }
     '/{-$lang}/prenota/$passo': {
@@ -1261,8 +1421,10 @@ const AuthenticatedRouteRouteWithChildren =
   AuthenticatedRouteRoute._addFileChildren(AuthenticatedRouteRouteChildren)
 
 interface Char123LangChar125RouteRouteChildren {
+  Char123LangChar125AccediRoute: typeof Char123LangChar125AccediRoute
   Char123LangChar125AccessibilitaRoute: typeof Char123LangChar125AccessibilitaRoute
   Char123LangChar125AppRoute: typeof Char123LangChar125AppRoute
+  Char123LangChar125AreaRiservataRoute: typeof Char123LangChar125AreaRiservataRoute
   Char123LangChar125AziendeRoute: typeof Char123LangChar125AziendeRoute
   Char123LangChar125ChiSiamoRoute: typeof Char123LangChar125ChiSiamoRoute
   Char123LangChar125CondizioniGeneraliRoute: typeof Char123LangChar125CondizioniGeneraliRoute
@@ -1275,22 +1437,30 @@ interface Char123LangChar125RouteRouteChildren {
   Char123LangChar125MensileRoute: typeof Char123LangChar125MensileRoute
   Char123LangChar125PartnerRoute: typeof Char123LangChar125PartnerRoute
   Char123LangChar125PrivacyPolicyRoute: typeof Char123LangChar125PrivacyPolicyRoute
+  Char123LangChar125RegistratiRoute: typeof Char123LangChar125RegistratiRoute
   Char123LangChar125TerminiECondizioniRoute: typeof Char123LangChar125TerminiECondizioniRoute
   Char123LangChar125IndexRoute: typeof Char123LangChar125IndexRoute
   Char123LangChar125AiutoArticoloRoute: typeof Char123LangChar125AiutoArticoloRoute
+  Char123LangChar125AreaDocumentiRoute: typeof Char123LangChar125AreaDocumentiRoute
+  Char123LangChar125AreaPrenotazioniRoute: typeof Char123LangChar125AreaPrenotazioniRoute
+  Char123LangChar125AreaProfiloRoute: typeof Char123LangChar125AreaProfiloRoute
+  Char123LangChar125CheckinCodeRoute: typeof Char123LangChar125CheckinCodeRoute
   Char123LangChar125PrenotaPassoRoute: typeof Char123LangChar125PrenotaPassoRoute
   Char123LangChar125PrenotazioneCodeRoute: typeof Char123LangChar125PrenotazioneCodeRoute
   Char123LangChar125PrenotazioneEsitoRoute: typeof Char123LangChar125PrenotazioneEsitoRoute
   Char123LangChar125SediSedeRoute: typeof Char123LangChar125SediSedeRoute
   Char123LangChar125AiutoIndexRoute: typeof Char123LangChar125AiutoIndexRoute
+  Char123LangChar125AreaIndexRoute: typeof Char123LangChar125AreaIndexRoute
   Char123LangChar125SediIndexRoute: typeof Char123LangChar125SediIndexRoute
   Char123LangChar125AiutoCatCategoriaRoute: typeof Char123LangChar125AiutoCatCategoriaRoute
 }
 
 const Char123LangChar125RouteRouteChildren: Char123LangChar125RouteRouteChildren =
   {
+    Char123LangChar125AccediRoute: Char123LangChar125AccediRoute,
     Char123LangChar125AccessibilitaRoute: Char123LangChar125AccessibilitaRoute,
     Char123LangChar125AppRoute: Char123LangChar125AppRoute,
+    Char123LangChar125AreaRiservataRoute: Char123LangChar125AreaRiservataRoute,
     Char123LangChar125AziendeRoute: Char123LangChar125AziendeRoute,
     Char123LangChar125ChiSiamoRoute: Char123LangChar125ChiSiamoRoute,
     Char123LangChar125CondizioniGeneraliRoute:
@@ -1304,10 +1474,16 @@ const Char123LangChar125RouteRouteChildren: Char123LangChar125RouteRouteChildren
     Char123LangChar125MensileRoute: Char123LangChar125MensileRoute,
     Char123LangChar125PartnerRoute: Char123LangChar125PartnerRoute,
     Char123LangChar125PrivacyPolicyRoute: Char123LangChar125PrivacyPolicyRoute,
+    Char123LangChar125RegistratiRoute: Char123LangChar125RegistratiRoute,
     Char123LangChar125TerminiECondizioniRoute:
       Char123LangChar125TerminiECondizioniRoute,
     Char123LangChar125IndexRoute: Char123LangChar125IndexRoute,
     Char123LangChar125AiutoArticoloRoute: Char123LangChar125AiutoArticoloRoute,
+    Char123LangChar125AreaDocumentiRoute: Char123LangChar125AreaDocumentiRoute,
+    Char123LangChar125AreaPrenotazioniRoute:
+      Char123LangChar125AreaPrenotazioniRoute,
+    Char123LangChar125AreaProfiloRoute: Char123LangChar125AreaProfiloRoute,
+    Char123LangChar125CheckinCodeRoute: Char123LangChar125CheckinCodeRoute,
     Char123LangChar125PrenotaPassoRoute: Char123LangChar125PrenotaPassoRoute,
     Char123LangChar125PrenotazioneCodeRoute:
       Char123LangChar125PrenotazioneCodeRoute,
@@ -1315,6 +1491,7 @@ const Char123LangChar125RouteRouteChildren: Char123LangChar125RouteRouteChildren
       Char123LangChar125PrenotazioneEsitoRoute,
     Char123LangChar125SediSedeRoute: Char123LangChar125SediSedeRoute,
     Char123LangChar125AiutoIndexRoute: Char123LangChar125AiutoIndexRoute,
+    Char123LangChar125AreaIndexRoute: Char123LangChar125AreaIndexRoute,
     Char123LangChar125SediIndexRoute: Char123LangChar125SediIndexRoute,
     Char123LangChar125AiutoCatCategoriaRoute:
       Char123LangChar125AiutoCatCategoriaRoute,

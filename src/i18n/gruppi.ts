@@ -65,6 +65,9 @@ export const CHIAVI_BLOCCHI = [
   "in_arrivo",
 ] as const;
 
+/** (P12) Modulo di richiesta (aziende, partner, mensile, lavoro, contatti): campi, esito, errori. */
+export const CHIAVI_RICHIESTA = ["sito.richiesta.", "sito.errori.turnstile_failed"] as const;
+
 /** Home completa (P4). */
 export const CHIAVI_HOME = [
   ...CHIAVI_RICERCA,
@@ -86,6 +89,7 @@ export const CHIAVI_HOME = [
   "serviziHTML.",
   "sito.home.",
   "sito.servizi.",
+  "sito.recensioni.",
 ] as const;
 
 /** Furgoni (P4). */
@@ -105,13 +109,13 @@ export const CHIAVI_FURGONI = [
   "sito.furgoni.",
 ] as const;
 
-export const CHIAVI_MENSILE = [...CHIAVI_BLOCCHI, "h1_mensile", "mottoTesti.noleggio_mensile_di_qualita_a", "sito.mensile."] as const;
-export const CHIAVI_SEDI = [...CHIAVI_RICERCA, ...CHIAVI_BLOCCHI, "sedeContattoHTML.", "sito.sedi."] as const;
-export const CHIAVI_CONTATTI = [...CHIAVI_BLOCCHI, "paginaContatti.", "sito.contatti.", "sito.sedi."] as const;
+export const CHIAVI_MENSILE = [...CHIAVI_BLOCCHI, ...CHIAVI_RICHIESTA, "h1_mensile", "mottoTesti.noleggio_mensile_di_qualita_a", "sito.mensile."] as const;
+export const CHIAVI_SEDI = [...CHIAVI_RICERCA, ...CHIAVI_BLOCCHI, "sedeContattoHTML.", "sito.sedi.", "sito.recensioni."] as const;
+export const CHIAVI_CONTATTI = [...CHIAVI_BLOCCHI, ...CHIAVI_RICHIESTA, "paginaContatti.", "sito.contatti.", "sito.sedi."] as const;
 export const CHIAVI_CHI_SIAMO = [...CHIAVI_BLOCCHI, "paginaChiSiamo.", "sito.chi_siamo."] as const;
-export const CHIAVI_LAVORA = [...CHIAVI_BLOCCHI, "paginaLavora.", "sito.lavora."] as const;
-export const CHIAVI_AZIENDE = [...CHIAVI_BLOCCHI, "paginaAziende.", "h1_aziende", "sito.aziende."] as const;
-export const CHIAVI_PARTNER = [...CHIAVI_BLOCCHI, "paginaPartner.", "sito.partner."] as const;
+export const CHIAVI_LAVORA = [...CHIAVI_BLOCCHI, ...CHIAVI_RICHIESTA, "paginaLavora.", "sito.lavora."] as const;
+export const CHIAVI_AZIENDE = [...CHIAVI_BLOCCHI, ...CHIAVI_RICHIESTA, "paginaAziende.", "h1_aziende", "sito.aziende."] as const;
+export const CHIAVI_PARTNER = [...CHIAVI_BLOCCHI, ...CHIAVI_RICHIESTA, "paginaPartner.", "sito.partner."] as const;
 export const CHIAVI_FIRST = [...CHIAVI_BLOCCHI, "sito.first."] as const;
 export const CHIAVI_APP = [...CHIAVI_BLOCCHI, "paginaApp.", "sito.app."] as const;
 
@@ -209,4 +213,20 @@ export const CHIAVI_GESTISCI = [
   "sito.errori.",
   "sito.prenota.serve_aiuto",
   "m_centro",
+] as const;
+
+/** Area cliente, accesso, registrazione e check-in online (P8, P11): pagine private, testi solo del sito. */
+export const CHIAVI_AREA = [
+  ...CHIAVI_BLOCCHI,
+  "sito.area.",
+  "sito.accedi.",
+  "sito.registrati.",
+  "sito.checkin.",
+  "sito.errori.too_many_requests",
+  "sito.prenota.email",
+  "sito.home.first_btn",
+  "gestisci",
+  "ritiro",
+  "riconsegna",
+  "riepilogoHTML.totale",
 ] as const;

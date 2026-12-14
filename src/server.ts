@@ -8,6 +8,7 @@ import {
   rispostaRobots,
 } from "./lib/anteprima";
 import { consumeLastCapturedError } from "./lib/error-capture";
+import { percorsoPrivato } from "./lib/percorsi-privati";
 import { creaSitemap } from "./lib/sitemap";
 import { renderErrorPage } from "./lib/error-page";
 
@@ -94,6 +95,11 @@ function withSecurityHeaders(response: Response, request: Request, env: unknown)
   headers.set("cross-origin-resource-policy", "same-origin");
   headers.set("x-dns-prefetch-control", "off");
   headers.set("x-permitted-cross-domain-policies", "none");
+
+  if (percorsoPrivato(new URL(request.url).pathname)) {
+    headers.set("x-robots-tag", ROBOTS_NOINDEX);
+    headers.set("cache-control", "private, no-store");
+  }
 
   // Anteprima: nessuna pagina va indicizzata né tenuta in cache condivise, qualunque sia la risposta.
   if (anteprimaAttiva(env)) {

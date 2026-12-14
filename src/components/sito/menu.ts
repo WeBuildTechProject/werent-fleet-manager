@@ -16,7 +16,8 @@ export type Gruppo = { titolo: string; voci: Voce[] };
 export const GRUPPI_CASSETTO: Gruppo[] = [
   {
     titolo: "disegnaCassetto.il_tuo_account",
-    voci: [{ chiave: "m_accedi", icona: "utente", inArrivo: true }],
+    // (P8) Accesso all'area cliente.
+    voci: [{ chiave: "m_accedi", icona: "utente", href: "/accedi" }],
   },
   {
     titolo: "m_prenota",

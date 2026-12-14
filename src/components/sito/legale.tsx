@@ -20,6 +20,7 @@ import { company } from "@/lib/company";
 import { legalDocumentsQuery } from "@/lib/legal.tsx";
 import { privacySections } from "@/lib/privacy";
 import { valoriAiuto, type Valori } from "@/lib/sito/aiuto";
+import { dataLunga } from "@/lib/sito/formati";
 import { leggiMarkdown, type Blocco, type Pezzo } from "@/lib/sito/markdown";
 import { useConsent } from "@/lib/tracking";
 import type { TipoLegale, WConfig, WTestoLegale } from "@/lib/werent-booking.functions";
@@ -101,14 +102,49 @@ export function TestoMarkdown({ md }: { md: string }) {
 
 /* ------------------------------------------------------------------ riquadri comuni */
 
-export function RiquadroBozza() {
+export function RiquadroBozza({ tipo }: { tipo: TipoLegale }) {
   const { t } = useLingua();
   if (!ambienteSito().anteprima) return null;
+  // (14/12/2026) Informative su Consent Mode e provenienza dagli annunci: decisione del responsabile del 14/12/2026
+  // (conferma di quella del 06/11), testo ancora da validare col consulente privacy.
+  const consulente = tipo === "privacy" || tipo === "cookie";
   return (
     <p className="legale-avviso legale-avviso--bozza" role="note">
       <Icona nome="info" />
-      <span>{t("sito.legale.bozza")}</span>
+      <span>
+        {t("sito.legale.bozza")}
+        {consulente ? (
+          <>
+            {" "}
+            <strong>{t("sito.legale.bozza_consulente")}</strong>
+          </>
+        ) : null}
+      </span>
     </p>
+  );
+}
+
+/**
+ * Misurazione e provenienza dagli annunci, in parole semplici (decisione del responsabile del 14/12/2026, conferma
+ * di quella del 06/11): tag di Google con Consent Mode v2 «avanzato» e consenso negato di partenza, nessun cookie
+ * senza consenso; gclid e parametri UTM nella memoria della scheda, mandati con la prenotazione. Sta nella cookie
+ * policy e nella privacy (anche sotto il testo integrale italiano, perché descrive il funzionamento del sito).
+ */
+export function SezioneMisurazione({ livello = "h2" }: { livello?: "h2" | "h3" }) {
+  const { t } = useLingua();
+  const H = livello;
+  return (
+    <section className="legale-testo legale-misurazione" aria-labelledby="t-misurazione">
+      <H id="t-misurazione">{t("sito.legale.misura.titolo")}</H>
+      <h3>{t("sito.legale.misura.google_t")}</h3>
+      <p>{t("sito.legale.misura.google_1")}</p>
+      <p>{t("sito.legale.misura.google_2")}</p>
+      <p>{t("sito.legale.misura.google_3")}</p>
+      <h3>{t("sito.legale.misura.annunci_t")}</h3>
+      <p>{t("sito.legale.misura.annunci_1")}</p>
+      <p>{t("sito.legale.misura.annunci_2")}</p>
+      <p>{t("sito.legale.misura.annunci_3")}</p>
+    </section>
   );
 }
 
@@ -240,6 +276,7 @@ function TestoCookie({ conIntro }: { conIntro: boolean }) {
       <p>{t("sito.cookie.tecnici")}</p>
       <h2>{t("sito.cookie.consenso_t")}</h2>
       <p>{t("sito.cookie.consenso")}</p>
+      <SezioneMisurazione livello="h2" />
       <h2>{t("sito.cookie.turnstile_t")}</h2>
       <p>{t("sito.cookie.turnstile")}</p>
       <h2>{t("sito.cookie.elenco_t")}</h2>
@@ -331,11 +368,8 @@ function NonDisponibile() {
   );
 }
 
-export function dataLegale(data: string, locale: string): string {
-  const d = /^\d{4}-\d{2}-\d{2}/.test(data) ? new Date(`${data.slice(0, 10)}T00:00:00Z`) : null;
-  if (!d || Number.isNaN(d.getTime())) return data;
-  return new Intl.DateTimeFormat(locale, { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(d);
-}
+/** Data in parole nella lingua della pagina (stessa funzione delle recensioni). */
+export const dataLegale = dataLunga;
 
 /* ------------------------------------------------------------------ pagina */
 
@@ -355,8 +389,8 @@ export function PaginaLegale({
   if (italiano && testo) {
     corpo = (
       <>
-        <p className="legale-versione">{t("sito.legale.versione", { versione: testo.versione, data: dataLegale(testo.data, info.locale) })}</p>
-        <TestoMarkdown md={testo.testo} />
+        <p className="legale-versione">{t("sito.legale.versione", { versione: testo.version, data: dataLegale(testo.effectiveFrom, info.locale) })}</p>
+        <TestoMarkdown md={testo.body} />
       </>
     );
   } else if (tipo === "cookie") corpo = <TestoCookie conIntro />;
@@ -378,11 +412,13 @@ export function PaginaLegale({
         </div>
       </section>
       <div className="contenitore legale">
-        <RiquadroBozza />
+        <RiquadroBozza tipo={tipo} />
         {italiano ? null : <RiquadroDubbio tipo={tipo} />}
         {corpo}
         {/* Testo integrale dal gestionale per i cookie: l'elenco dei cookie del sito resta sotto, perché segue il codice. */}
         {italiano && testo && tipo === "cookie" ? <TestoCookie conIntro={false} /> : null}
+        {/* Privacy: in tutte le lingue, sotto il testo (integrale o sintesi), come funzionano misurazione e annunci. */}
+        {tipo === "privacy" ? <SezioneMisurazione /> : null}
         <DatiSocieta />
       </div>
     </main>

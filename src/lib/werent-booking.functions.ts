@@ -55,8 +55,11 @@ export type WBranch = {
   afterHoursNotes?: string | null;
   shuttleAvailable?: boolean;
   showFlightDetails?: boolean;
-  /** WhatsApp della sede: OGGI il gestionale non lo manda (campo da aggiungere all'API); il sito lo mostra se c'è. */
+  /** (1.0.257) WhatsApp della sede, con prefisso; null se la sede non l'ha (allora il numero di company.ts). */
   whatsapp?: string | null;
+  /** (1.0.257) Punto d'incontro e navetta nella lingua chiesta (poi inglese, poi italiano); null se non scritti. */
+  meetingPoint?: string | null;
+  shuttleInfo?: string | null;
   openingHours?: WOrario[];
   pickupHours?: WOrario[];
   returnHours?: WOrario[];
@@ -88,6 +91,8 @@ export type WExtra = {
   priceCents: number;
   priceTier2Cents: number | null;
   maxPerRentalCents: number | null;
+  /** (1.0.257) Quantità massima per noleggio (1 per un servizio non quantificabile, mai oltre 5). */
+  maxQuantity?: number;
 };
 export type WProtection = {
   id: string;
@@ -387,7 +392,6 @@ export const werentBook = createServerFn({ method: "POST" })
       ...rest
     } = data;
     return wrap(async () => {
-      const ip = clientIp();
       // Al massimo 6 tentativi di prenotazione in 10 minuti dallo stesso indirizzo.
       guard("book", 6, 10 * MINUTE);
       const refused = new WerentApiError(
@@ -405,8 +409,8 @@ export const werentBook = createServerFn({ method: "POST" })
           driverBirthDate: data.driverBirthDate,
           ...(turnstileToken ? { turnstileToken } : {}),
         },
-        // Indirizzo del visitatore per la verifica di Turnstile nel gestionale (API-SITO §3bis).
-        { "idempotency-key": idempotencyKey, ...(ip && ip !== "locale" ? { "cf-connecting-ip": ip } : {}) },
+        // L'indirizzo del visitatore (Turnstile e limiti, API-SITO §3bis) lo aggiunge werentApi a ogni chiamata.
+        { "idempotency-key": idempotencyKey },
       );
     });
   });
@@ -491,11 +495,30 @@ export const werentCancel = createServerFn({ method: "POST" })
 
 /* ------------------------------------------------------------------ pagine legali (P7) */
 
-/** Tipi dei testi legali che il sito chiede al gestionale (`GET /testi-legali/:tipo`). */
+/** Pagine legali del sito. L'accessibilità non è nel gestionale: il testo è solo del sito. */
 export const TIPI_LEGALI = ["privacy", "cookie", "termini", "condizioni", "accessibilita"] as const;
 export type TipoLegale = (typeof TIPI_LEGALI)[number];
-/** Testo integrale italiano in vigore, in Markdown semplice (contratto del gestionale, 14/12/2026). */
-export type WTestoLegale = { tipo: string; versione: string; data: string; lingua: "it"; testo: string };
+/** Tipi che il gestionale conosce (`GET /testi-legali/:tipo`, 1.0.257): «termini» e «condizioni» sono lo stesso testo. */
+export const TIPI_LEGALI_GESTIONALE = ["privacy", "cookie", "termini", "condizioni"] as const;
+export type TipoLegaleGestionale = (typeof TIPI_LEGALI_GESTIONALE)[number];
+/**
+ * Testo integrale italiano in vigore (API-SITO §3quater, 1.0.257). `status`: «approvato» oppure «in_revisione» (in uso,
+ * in attesa del legale). Il testo è in `body`, Markdown semplice; `lang` è sempre «it».
+ */
+export type WTestoLegale = {
+  tipo: string;
+  code: string;
+  version: string;
+  title: string;
+  status: "approvato" | "in_revisione" | string;
+  effectiveFrom: string;
+  publishedAt: string | null;
+  format: "markdown";
+  body: string;
+  lang: "it";
+  requestedLang?: string;
+  translated?: boolean;
+};
 
 /**
  * Il testo legale cambia di rado: si tiene in memoria 10 minuti (un minuto in locale). Gli errori non si tengono e la
@@ -503,11 +526,11 @@ export type WTestoLegale = { tipo: string; versione: string; data: string; lingu
  */
 const legaliInMemoria = new Map<string, { scade: number; dati: Promise<WTestoLegale> }>();
 const LEGALI_MS = import.meta.env.DEV ? 1_000 : 10 * 60_000;
-export function testoLegaleDalGestionale(tipo: TipoLegale, adesso = Date.now()): Promise<WTestoLegale> {
+export function testoLegaleDalGestionale(tipo: TipoLegaleGestionale, adesso = Date.now()): Promise<WTestoLegale> {
   const v = legaliInMemoria.get(tipo);
   if (v && v.scade > adesso) return v.dati;
-  const dati = werentApi<WTestoLegale>("GET", `/testi-legali/${tipo}`).then((r) => {
-    if (!r || typeof r.testo !== "string" || !r.testo.trim()) throw new WerentApiError(502, "testo_vuoto", "Testo non disponibile");
+  const dati = werentApi<WTestoLegale>("GET", `/testi-legali/${tipo}?lang=it`).then((r) => {
+    if (!r || typeof r.body !== "string" || !r.body.trim()) throw new WerentApiError(502, "testo_vuoto", "Testo non disponibile");
     return r;
   });
   legaliInMemoria.set(tipo, { scade: adesso + LEGALI_MS, dati });
@@ -516,7 +539,7 @@ export function testoLegaleDalGestionale(tipo: TipoLegale, adesso = Date.now()):
 }
 
 export const werentTestoLegale = createServerFn({ method: "GET" })
-  .inputValidator((input: unknown) => z.object({ tipo: z.enum(TIPI_LEGALI) }).parse(input))
+  .inputValidator((input: unknown) => z.object({ tipo: z.enum(TIPI_LEGALI_GESTIONALE) }).parse(input))
   .handler(async ({ data }) => wrap(() => testoLegaleDalGestionale(data.tipo)));
 
 /* ------------------------------------------------------------------ gestisci prenotazione senza account (P6) */
@@ -544,13 +567,12 @@ export const werentCercaPrenotazione = createServerFn({ method: "POST" })
       const { website, turnstileToken, ...rest } = data;
       // Programma automatico: stessa risposta di sempre, nessuna richiesta al gestionale.
       if (website) return { sent: true };
-      const ip = clientIp();
-      await werentApi<unknown>(
-        "POST",
-        "/prenotazioni/cerca",
-        { ...rest, code: rest.code.toUpperCase(), ...(turnstileToken ? { turnstileToken } : {}) },
-        ip && ip !== "locale" ? { "cf-connecting-ip": ip } : {},
-      );
+      // Risposta del gestionale: sempre 202 { ok: true } (1.0.257), senza dati.
+      await werentApi<unknown>("POST", "/prenotazioni/cerca", {
+        ...rest,
+        code: rest.code.toUpperCase(),
+        ...(turnstileToken ? { turnstileToken } : {}),
+      });
       return { sent: true };
     }),
   );

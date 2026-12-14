@@ -1,6 +1,6 @@
 /**
  * Diventa partner (pacchetto P4, vetrina). Il programma partner non è nel gestionale: niente provvigioni, sconti,
- * codici o bonifici scritti qui (la demo li descriveva). Si raccoglie l'interesse per email (mailto a booking@).
+ * codici o bonifici scritti qui (la demo li descriveva). (P12) La richiesta va al gestionale (`POST /richieste`, «partner»).
  */
 import { createFileRoute } from "@tanstack/react-router";
 
@@ -12,12 +12,13 @@ import { CHIAVI_PARTNER } from "@/i18n/gruppi";
 import { creaTraduttore } from "@/i18n/risolvi";
 import { headPagina } from "@/i18n/seo-lingue";
 import { datiPagina } from "@/lib/sito/pagina";
-import { mailtoRichiesta } from "@/lib/sito/richieste";
+import { ModuloRichiesta } from "@/components/sito/modulo-richiesta";
+import type { WConfig } from "@/lib/werent-booking.functions";
 
 const FOTO = "pt-studio";
 
 export const Route = createFileRoute("/{-$lang}/partner")({
-  loader: ({ params }) => datiPagina(params.lang, CHIAVI_PARTNER, false),
+  loader: ({ params }) => datiPagina(params.lang, CHIAVI_PARTNER),
   head: ({ loaderData }) => {
     if (!loaderData) return {};
     const { t } = creaTraduttore(loaderData.lingua, loaderData.testi);
@@ -33,21 +34,20 @@ export const Route = createFileRoute("/{-$lang}/partner")({
 });
 
 function Pagina() {
-  const { lingua, testi } = Route.useLoaderData();
+  const { lingua, testi, config } = Route.useLoaderData();
   return (
     <LinguaProvider lingua={lingua} testi={testi}>
-      <Contenuto />
+      <Contenuto config={config} />
     </LinguaProvider>
   );
 }
 
-function Contenuto() {
+function Contenuto({ config }: { config: WConfig | null }) {
   const { t } = useLingua();
-  const mail = mailtoRichiesta(t("paginaPartner.vuoi_iniziare"), t("sito.partner.corpo"));
   return (
     <main id="contenuto" tabIndex={-1}>
       <TestaPagina foto={FOTO} titolo={t("paginaPartner.il_noleggio_per_gli_ospiti")} sotto={t("sito.partner.sotto")}>
-        <a className="btn btn--primario btn--grande" href={mail}>
+        <a className="btn btn--primario btn--grande" href="#t-inizia">
           <Icona nome="posta" />
           {t("sito.partner.scrivici")}
         </a>
@@ -75,15 +75,7 @@ function Contenuto() {
           </li>
         </ul>
       </Sezione>
-      <Sezione id="t-inizia" titolo={t("paginaPartner.vuoi_iniziare")} sotto={t("sito.partner.inizia")}>
-        <a className="btn btn--primario" href={mail}>
-          <Icona nome="posta" />
-          {t("sito.partner.scrivici")}
-        </a>
-        <p className="nota-piccola" style={{ marginTop: 12 }}>
-          {t("sito.comune.mailto_nota")}
-        </p>
-      </Sezione>
+      <ModuloRichiesta tipo="partner" config={config} id="t-inizia" titolo={t("paginaPartner.vuoi_iniziare")} sotto={t("sito.partner.inizia")} />
       <AiutoBox />
     </main>
   );

@@ -1,7 +1,7 @@
 /**
  * Noleggio mensile (pacchetto P4): vetrina con «richiedi un preventivo». Il gestionale non ha ancora il mensile
  * online: niente durate, pacchetti di km o prezzi scritti qui (la demo diceva «da 1 a 12 mesi», «1.500–5.000 km»).
- * La richiesta parte per email (mailto) a booking@ finché il gestionale non avrà una richiesta di preventivo.
+ * (P12) La richiesta di preventivo va al gestionale (`POST /richieste`, tipo «mensile», src/lib/sito/richieste.ts).
  */
 import { createFileRoute } from "@tanstack/react-router";
 
@@ -14,12 +14,13 @@ import { creaTraduttore } from "@/i18n/risolvi";
 import { headPagina } from "@/i18n/seo-lingue";
 import { company } from "@/lib/company";
 import { datiPagina } from "@/lib/sito/pagina";
-import { mailtoRichiesta } from "@/lib/sito/richieste";
+import { ModuloRichiesta } from "@/components/sito/modulo-richiesta";
+import type { WConfig } from "@/lib/werent-booking.functions";
 
 const FOTO = "mensile-crossover";
 
 export const Route = createFileRoute("/{-$lang}/mensile")({
-  loader: ({ params }) => datiPagina(params.lang, CHIAVI_MENSILE, false),
+  loader: ({ params }) => datiPagina(params.lang, CHIAVI_MENSILE),
   head: ({ loaderData }) => {
     if (!loaderData) return {};
     const { t } = creaTraduttore(loaderData.lingua, loaderData.testi);
@@ -35,21 +36,20 @@ export const Route = createFileRoute("/{-$lang}/mensile")({
 });
 
 function Pagina() {
-  const { lingua, testi } = Route.useLoaderData();
+  const { lingua, testi, config } = Route.useLoaderData();
   return (
     <LinguaProvider lingua={lingua} testi={testi}>
-      <Contenuto />
+      <Contenuto config={config} />
     </LinguaProvider>
   );
 }
 
-function Contenuto() {
+function Contenuto({ config }: { config: WConfig | null }) {
   const { t } = useLingua();
-  const mail = mailtoRichiesta(t("sito.mensile.oggetto"), t("sito.mensile.corpo"));
   return (
     <main id="contenuto" tabIndex={-1}>
       <TestaPagina foto={FOTO} titolo={t("h1_mensile")} sotto={t("sito.mensile.sotto")}>
-        <a className="btn btn--primario btn--grande" href={mail}>
+        <a className="btn btn--primario btn--grande" href="#t-richiesta">
           <Icona nome="posta" />
           {t("sito.comune.richiedi_preventivo")}
         </a>
@@ -73,10 +73,8 @@ function Contenuto() {
             <p>{t("sito.mensile.p3")}</p>
           </li>
         </ol>
-        <p className="nota-piccola" style={{ marginTop: 16 }}>
-          {t("sito.comune.mailto_nota")}
-        </p>
       </Sezione>
+      <ModuloRichiesta tipo="mensile" config={config} id="t-richiesta" titolo={t("sito.comune.richiedi_preventivo")} sotto={t("sito.richiesta.mensile_sotto")} />
       <AiutoBox />
     </main>
   );

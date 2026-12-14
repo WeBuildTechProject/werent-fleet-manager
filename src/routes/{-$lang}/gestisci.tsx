@@ -20,6 +20,9 @@ import { datiPagina } from "@/lib/sito/pagina";
 import { werentCercaPrenotazione, type WConfig } from "@/lib/werent-booking.functions";
 
 export const Route = createFileRoute("/{-$lang}/gestisci")({
+  // (P8) Dall'area cliente si arriva con il numero già scritto (mai l'email nell'indirizzo: finirebbe nei registri).
+  validateSearch: (s: Record<string, unknown>) =>
+    typeof s["numero"] === "string" && /^[A-Za-z0-9-]{4,40}$/.test(s["numero"]) ? { numero: s["numero"] } : {},
   loader: ({ params }) => datiPagina(params.lang, CHIAVI_GESTISCI),
   head: ({ loaderData }) => {
     if (!loaderData) return {};
@@ -52,7 +55,8 @@ function Contenuto({ config }: { config: WConfig | null }) {
   const testoErrore = useTestoErrore();
   const cerca = useServerFn(werentCercaPrenotazione);
   const id = useId();
-  const [numero, setNumero] = useState("");
+  const pronti = Route.useSearch();
+  const [numero, setNumero] = useState(pronti.numero ?? "");
   const [email, setEmail] = useState("");
   const [trappola, setTrappola] = useState("");
   const [gettone, setGettone] = useState<string | null>(null);

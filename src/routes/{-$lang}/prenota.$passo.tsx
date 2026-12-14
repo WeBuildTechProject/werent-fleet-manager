@@ -47,6 +47,7 @@ import {
   leggiRicerca,
   perTipo,
   viaggioDa,
+  massimoExtra,
   type Passo,
   type Ricerca as StatoRicerca,
 } from "@/lib/sito/prenotazione";
@@ -633,8 +634,6 @@ function PassoProtezione({
 
 /* ------------------------------------------------------------------ passo 3: extra */
 
-/** Quantità massima per extra: il gestionale non la dice (API-SITO), il sito accetta fino a 5 («da verificare»). */
-const MAX_EXTRA = 5;
 
 function PassoExtra({
   config,
@@ -649,8 +648,8 @@ function PassoExtra({
 }) {
   const { t, info } = useLingua();
   const q = (id: string) => extra.find((e) => e.extraId === id)?.quantity ?? 0;
-  const imposta = (id: string, n: number) =>
-    onCambia([...extra.filter((e) => e.extraId !== id), { extraId: id, quantity: Math.max(0, Math.min(MAX_EXTRA, n)) }]);
+  const imposta = (id: string, n: number, max: number) =>
+    onCambia([...extra.filter((e) => e.extraId !== id), { extraId: id, quantity: Math.max(0, Math.min(max, n)) }]);
   return (
     <div>
       <div className="pagina__titolo">
@@ -663,6 +662,7 @@ function PassoExtra({
         <ul className="extra-elenco">
           {config.extras.map((x) => {
             const n = q(x.id);
+            const max = massimoExtra(x);
             return (
               <li key={x.id} className={`extra-riga${n > 0 ? " extra-riga--attiva" : ""}`}>
                 <span className="extra-riga__ic" aria-hidden="true">
@@ -675,13 +675,13 @@ function PassoExtra({
                   </span>
                 </span>
                 <span className="quantita">
-                  <button type="button" onClick={() => imposta(x.id, n - 1)} disabled={n === 0} aria-label={`${t("extraRiga.togli")} ${x.name}`}>
+                  <button type="button" onClick={() => imposta(x.id, n - 1, max)} disabled={n === 0} aria-label={`${t("extraRiga.togli")} ${x.name}`}>
                     <Icona nome="meno" />
                   </button>
                   <output aria-live="polite" aria-label={x.name}>
                     {n}
                   </output>
-                  <button type="button" onClick={() => imposta(x.id, n + 1)} disabled={n >= MAX_EXTRA} aria-label={`${t("extraRiga.aggiungi")} ${x.name}`}>
+                  <button type="button" onClick={() => imposta(x.id, n + 1, max)} disabled={n >= max} aria-label={`${t("extraRiga.aggiungi")} ${x.name}`}>
                     <Icona nome="piu" />
                   </button>
                 </span>

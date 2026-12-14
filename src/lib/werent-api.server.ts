@@ -7,6 +7,13 @@
  *   WERENT_API_KEY  chiave creata nel gestionale (Impostazioni → Collegamento con il sito)
  */
 
+import { createServerOnlyFn } from "@tanstack/react-start";
+
+import { clientIp } from "@/lib/antispam.server";
+
+/** Indirizzo del visitatore: solo nel server (nel pacchetto del browser questa parte non c'è). */
+const ipVisitatore = createServerOnlyFn(() => clientIp());
+
 export class WerentApiError extends Error {
   constructor(
     readonly status: number,
@@ -36,6 +43,10 @@ export async function werentApi<T>(
   headers: Record<string, string> = {},
 ): Promise<T> {
   const { url, key } = settings();
+  // (1.0.257, API-SITO §3quater) Indirizzo del visitatore in ogni chiamata: il gestionale conta i limiti per visitatore
+  // su questo (senza, conterebbe tutto il sito come un solo visitatore). Fuori da Cloudflare (sviluppo) non c'è.
+  const ip = ipVisitatore();
+  const visitatore: Record<string, string> = ip && ip !== "locale" ? { "cf-connecting-ip": ip } : {};
   let res: Response;
   try {
     res = await fetch(`${url}/api/public/v1${path}`, {
@@ -43,6 +54,7 @@ export async function werentApi<T>(
       headers: {
         authorization: `Bearer ${key}`,
         ...(body !== undefined ? { "content-type": "application/json" } : {}),
+        ...visitatore,
         ...headers,
       },
       ...(body !== undefined ? { body: JSON.stringify(body) } : {}),

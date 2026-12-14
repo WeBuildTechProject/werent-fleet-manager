@@ -241,6 +241,7 @@ export function perTipo<T extends Pick<WCategory, "isCommercial">>(cats: T[], ti
  * generico; in italiano si mostra il messaggio del gestionale, che è già scritto per il cliente.
  */
 export const ERRORI_CON_TESTO = [
+  "link_expired",
   "too_soon",
   "too_far",
   "branch_closed_season",
@@ -265,6 +266,18 @@ export const ERRORI_CON_TESTO = [
   "invalid_category",
   "hold_expired",
 ] as const;
+
+/* ------------------------------------------------------------------ extra */
+
+/**
+ * Quantità massima per extra: dal gestionale (`maxQuantity`, 1.0.257), mai oltre 5 (il massimo che l'API accetta).
+ * Se un gestionale più vecchio non la manda, 5 come prima.
+ */
+export const MAX_EXTRA = 5;
+export function massimoExtra(x: { maxQuantity?: number }): number {
+  const m = typeof x.maxQuantity === "number" && Number.isFinite(x.maxQuantity) ? Math.floor(x.maxQuantity) : MAX_EXTRA;
+  return Math.max(1, Math.min(MAX_EXTRA, m));
+}
 
 export function chiaveErrore(codice: string): string {
   return (ERRORI_CON_TESTO as readonly string[]).includes(codice) ? `sito.errori.${codice}` : "sito.errori.generico";

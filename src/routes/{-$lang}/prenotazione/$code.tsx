@@ -103,7 +103,25 @@ function Prenotazione() {
   if (q.isLoading) return guscio(<div className="sagoma" style={{ minHeight: 320 }} />);
   if (q.error || !b) {
     const x = q.error as { code?: string; message?: string } | null;
-    return guscio(<Errore>{x?.code === "not_found" ? t("sito.gestisci.non_trovata") : testoErrore(x?.code ?? "error", x?.message)}</Errore>);
+    // (1.0.257) Link «a tempo» di Gestisci prenotazione scaduto (30 minuti): se ne chiede uno nuovo.
+    if (x?.code === "link_expired")
+      return guscio(
+        <Riquadro segno="errore" titolo={t("sito.gestisci.link_non_valido")} testo={t("sito.errori.link_expired")}>
+          <div className="esito__azioni">
+            <a className="btn btn--bianco" href={percorso("/gestisci")}>
+              {t("sito.errori.link_expired_btn")}
+            </a>
+          </div>
+        </Riquadro>,
+      );
+    return guscio(
+      <>
+        <div className="pagina__titolo">
+          <h1>{t("sito.gestisci.titolo")}</h1>
+        </div>
+        <Errore>{x?.code === "not_found" ? t("sito.gestisci.non_trovata") : testoErrore(x?.code ?? "error", x?.message)}</Errore>
+      </>,
+    );
   }
 
   const prova = Boolean(b.siteTest) || eCodiceProva(b.code);

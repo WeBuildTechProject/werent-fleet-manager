@@ -4,7 +4,8 @@
  */
 import { testiDellaPagina } from "@/i18n/carica";
 import { linguaDaParametro, type Lingua } from "@/i18n/lingue";
-import type { Testi } from "@/i18n/risolvi";
+import { creaTraduttore, type Testi } from "@/i18n/risolvi";
+import { headPagina } from "@/i18n/seo-lingue";
 import type { WConfig } from "@/lib/werent-booking.functions";
 
 import { caricaConfig } from "./config";
@@ -22,4 +23,19 @@ export async function datiPagina(
     conConfig ? caricaConfig(lingua) : Promise.resolve(null),
   ]);
   return { lingua, testi, config };
+}
+
+/**
+ * (P8) Loader e testa delle pagine private (area cliente, check-in): solo i testi, niente catalogo; sempre noindex.
+ * I dati del cliente si leggono nel browser con la sessione, mai nel rendering del server (niente cache condivise).
+ */
+export function paginaPrivata(percorsoBase: string, chiaveTitolo: string, chiavi: readonly string[], conConfig = false) {
+  return {
+    loader: ({ params }: { params: { lang?: string } }) => datiPagina(params.lang, chiavi, conConfig),
+    head: ({ loaderData }: { loaderData?: DatiPagina | undefined }) => {
+      if (!loaderData) return {};
+      const { t } = creaTraduttore(loaderData.lingua, loaderData.testi);
+      return headPagina({ percorsoBase, lingua: loaderData.lingua, titolo: t(chiaveTitolo), descrizione: t(chiaveTitolo), privata: true });
+    },
+  };
 }

@@ -15,7 +15,8 @@ export type DatiLegali = DatiPagina & { tipo: TipoLegale; testo: WTestoLegale | 
 export async function caricaLegale(lang: string | undefined, tipo: TipoLegale): Promise<DatiLegali> {
   const [dati, testo] = await Promise.all([
     datiPagina(lang, CHIAVI_LEGALI),
-    (lang === undefined || lang === "it"
+    // L'accessibilità non è nel gestionale: testo del sito in tutte le lingue.
+    (tipo !== "accessibilita" && (lang === undefined || lang === "it")
       ? werentTestoLegale({ data: { tipo } }).then((r) => (r.ok ? r.data : null))
       : Promise.resolve(null)
     ).catch(() => null),

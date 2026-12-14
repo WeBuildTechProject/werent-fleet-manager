@@ -39,10 +39,10 @@ export const PAGINE_MULTILINGUA: Voce[] = [
  * Pagine nuove con indirizzi variabili, fuori dalla sitemap (percorso di prenotazione, esito, prenotazione: noindex)
  * ma con la grafica nuova: le riconosce il guscio (src/routes/__root.tsx).
  */
-export const PREFISSI_MULTILINGUA = ["/prenota/", "/prenotazione/", "/sedi/", "/aiuto/"] as const;
+export const PREFISSI_MULTILINGUA = ["/prenota/", "/prenotazione/", "/sedi/", "/aiuto/", "/area/", "/checkin/"] as const;
 
-/** (P6, P7) Pagine nuove fuori dalla sitemap (noindex), con la grafica nuova. */
-const ALTRE_NUOVE = ["/gestisci", "/privacy-policy", "/cookie-policy"];
+/** (P6, P7, P8) Pagine nuove fuori dalla sitemap (noindex), con la grafica nuova. */
+const ALTRE_NUOVE = ["/gestisci", "/privacy-policy", "/cookie-policy", "/accedi", "/registrati", "/area", "/area-riservata"];
 
 const PERCORSI_MULTILINGUA = new Set(PAGINE_MULTILINGUA.map((p) => p.percorso));
 /** Percorso senza lingua di una pagina nuova? */

@@ -1,6 +1,7 @@
 /**
  * Testata del sito nuovo (`index.html` e `aggiornaTestata` della demo): logo, Gestisci prenotazione, Accedi, scelta
- * della lingua, Menu. Accedi apre per ora il foglio «In arrivo» (pagina nel pacchetto P8); Gestisci porta alla pagina P6.
+ * della lingua, Menu. Accedi porta all'area cliente (P8), Gestisci alla pagina P6. Il foglio «In arrivo» resta per le
+ * voci del cassetto ancora senza pagina.
  */
 import { useRef, useState } from "react";
 
@@ -16,12 +17,8 @@ export function Testata() {
   const [menu, setMenu] = useState(false);
   const [inArrivo, setInArrivo] = useState(false);
   const pulsanteMenu = useRef<HTMLButtonElement>(null);
-  // Chi ha aperto il foglio «In arrivo» (Accedi o Gestisci) riprende il fuoco alla chiusura; dal cassetto, il Menu.
+  // Chi ha aperto il foglio «In arrivo» riprende il fuoco alla chiusura (dal cassetto, il Menu).
   const apertoDa = useRef<HTMLElement | null>(null);
-  const apriInArrivo = (e: { currentTarget: HTMLElement }) => {
-    apertoDa.current = e.currentTarget;
-    setInArrivo(true);
-  };
 
   return (
     <header className="testata">
@@ -35,15 +32,10 @@ export function Testata() {
             <Icona nome="doc" />
             <span>{t("gestisci")}</span>
           </a>
-          <button
-            type="button"
-            className="testata__link testata__accedi"
-            onClick={apriInArrivo}
-            aria-label={t("accedi_registrati")}
-          >
+          <a className="testata__link testata__accedi" href={percorso("/accedi")} aria-label={t("accedi_registrati")}>
             <Icona nome="utente" />
             <span>{t("accedi_registrati")}</span>
-          </button>
+          </a>
           <SceltaLingua dove="testata" />
           <button
             ref={pulsanteMenu}

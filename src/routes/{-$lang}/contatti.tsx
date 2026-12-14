@@ -6,6 +6,7 @@ import { createFileRoute } from "@tanstack/react-router";
 
 import { Sezione, TestaPagina } from "@/components/sito/blocchi";
 import { precaricaFotoLarga } from "@/components/sito/foto";
+import { ModuloRichiesta } from "@/components/sito/modulo-richiesta";
 import { SedeCarta, SediNonDisponibili } from "@/components/sito/sedi";
 import { LinguaProvider, useLingua } from "@/i18n/contesto";
 import { CHIAVI_CONTATTI } from "@/i18n/gruppi";
@@ -70,6 +71,7 @@ function Contenuto({ config }: { config: WConfig | null }) {
           {t("paginaContatti.danni_pratiche_fatture_e_privacy")}
         </p>
       </Sezione>
+      <ModuloRichiesta tipo="contatti" config={config} id="t-modulo" titolo={t("sito.richiesta.contatti_t")} sotto={t("sito.richiesta.contatti_sotto")} />
       <Sezione id="t-sedi" titolo={t("paginaContatti.sedi_di_ritiro")} variante="grigia">
         {config?.branches.length ? (
           <div className="sedi-elenco">

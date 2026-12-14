@@ -1,0 +1,369 @@
+/*
+ * Area cliente, check-in, moduli di richiesta, recensioni e sezione «misurazione» delle informative (pacchetti P8–P13).
+ * Stessi colori e raggi delle altre pagine nuove; solo proprietà logiche (inline/block), così l'arabo si gira da solo.
+ * Contrasti almeno 4,5:1: testi secondari in --salvia su bianco, il verde scuro --bosco per link e voti.
+ */
+@layer components {
+  /* ---------- area cliente: schede sotto la testata ---------- */
+  .area-schede {
+    background: #fff;
+    border-block-end: 1px solid var(--linea);
+    position: sticky;
+    inset-block-start: 0;
+    z-index: 5;
+  }
+  .area-schede__dentro {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .area-schede a,
+  .area-esci {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 52px;
+    padding-inline: 14px;
+    border: 0;
+    border-block-end: 3px solid transparent;
+    background: none;
+    font: inherit;
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--salvia);
+    text-decoration: none;
+    cursor: pointer;
+  }
+  .area-schede a:hover,
+  .area-esci:hover {
+    color: var(--inchiostro);
+  }
+  .area-schede a.attivo {
+    color: var(--inchiostro);
+    border-block-end-color: var(--primario);
+  }
+  .area-esci {
+    margin-inline-start: auto;
+  }
+  .area-esci .ic {
+    width: 18px;
+    height: 18px;
+  }
+  .area-schede a:focus-visible,
+  .area-esci:focus-visible {
+    outline: 2px solid var(--inchiostro);
+    outline-offset: -4px;
+  }
+  .area-corpo {
+    padding-block: 32px 56px;
+    display: grid;
+    gap: 20px;
+  }
+  /* Le tabelle larghe (fatture) scorrono nel loro riquadro, non la pagina. */
+  .area-corpo > *,
+  .area-corpo section {
+    min-width: 0;
+  }
+  .area-corpo .tabella-scorre {
+    max-width: 100%;
+    overflow-x: auto;
+  }
+  .area-griglia {
+    display: grid;
+    gap: 16px;
+  }
+  @media (min-width: 900px) {
+    .area-griglia {
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 20px;
+    }
+  }
+  .area-h2 {
+    margin: 0 0 10px;
+    font-size: 19px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .area-codice {
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0.02em;
+    margin: 0 0 10px !important;
+    color: var(--inchiostro) !important;
+  }
+  .area-livello {
+    display: inline-block;
+    padding: 4px 12px;
+    border-radius: 999px;
+    background: var(--nebbia);
+    color: var(--inchiostro) !important;
+    font-weight: 700;
+  }
+  .carta .btn {
+    margin-block-start: 16px;
+  }
+  .area-link {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 4px;
+  }
+  .area-link a {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 44px;
+    padding: 6px 10px;
+    margin-inline: -10px;
+    border-radius: 10px;
+    color: var(--inchiostro);
+    font-weight: 600;
+    text-decoration: none;
+  }
+  .area-link a:hover {
+    background: var(--nebbia);
+  }
+  .area-link .ic {
+    width: 20px;
+    height: 20px;
+    color: var(--bosco);
+  }
+  .area-gruppo + .area-gruppo {
+    margin-block-start: 12px;
+  }
+  .area-conta {
+    display: inline-grid;
+    place-items: center;
+    min-width: 26px;
+    height: 26px;
+    padding-inline: 8px;
+    border-radius: 999px;
+    background: var(--nebbia-2);
+    font-size: 13px;
+    font-weight: 700;
+  }
+  .area-elenco {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 12px;
+  }
+  .area-riga {
+    display: grid;
+    gap: 12px;
+  }
+  @media (min-width: 800px) {
+    .area-riga {
+      grid-template-columns: 1fr 1.4fr auto;
+      align-items: center;
+    }
+    .area-riga .btn {
+      margin-block-start: 0;
+    }
+  }
+  .area-riga__testa {
+    display: grid;
+    gap: 6px;
+    justify-items: start;
+  }
+  .area-riga__testa strong {
+    font-variant-numeric: tabular-nums;
+  }
+  .stato {
+    display: inline-block;
+    padding: 3px 10px;
+    border-radius: 999px;
+    background: var(--nebbia);
+    color: var(--inchiostro);
+    font-size: 13px;
+    font-weight: 600;
+  }
+  .area-arrivo {
+    display: grid;
+    gap: 8px;
+    justify-items: start;
+    border-style: dashed;
+  }
+  .area-arrivo h2,
+  .area-arrivo h3 {
+    margin: 0;
+    font-size: 19px;
+    font-weight: 700;
+  }
+  .area-arrivo ul {
+    margin: 4px 0 0;
+    padding-inline-start: 20px;
+    color: var(--salvia);
+  }
+
+  /* ---------- accedi e registrati ---------- */
+  .accedi {
+    padding-block: 32px 56px;
+    display: grid;
+    gap: 24px;
+    align-items: start;
+  }
+  @media (min-width: 960px) {
+    .accedi {
+      grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+      gap: 40px;
+    }
+  }
+  .accedi__box {
+    display: grid;
+    gap: 16px;
+  }
+  .accedi__h2 {
+    margin: 0;
+    font-size: 21px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+  }
+  .accedi__lato {
+    display: grid;
+    gap: 16px;
+  }
+  .accedi__lato .area-griglia {
+    grid-template-columns: 1fr;
+  }
+  @media (min-width: 600px) {
+    .accedi__lato .area-griglia {
+      grid-template-columns: 1fr 1fr;
+    }
+  }
+  .accedi .esito {
+    margin: 0;
+  }
+  .elenco-punti {
+    margin: 4px 0 0;
+    padding-inline-start: 20px;
+    color: var(--salvia);
+    display: grid;
+    gap: 4px;
+  }
+
+  /* ---------- moduli di richiesta (P12) ---------- */
+  .richiesta__modulo {
+    max-width: 880px;
+  }
+  .campo--largo {
+    grid-column: 1 / -1;
+  }
+  .campo__facoltativo {
+    font-weight: 400;
+    color: var(--salvia);
+  }
+  .campo select[aria-invalid="true"],
+  .campo textarea[aria-invalid="true"] {
+    border-color: var(--rosso);
+  }
+  .richiesta .turnstile {
+    min-height: 65px;
+  }
+  .richiesta__esito {
+    max-width: 880px;
+    outline: none;
+  }
+  .richiesta__codice {
+    margin: 8px 0 0;
+    font-size: 17px;
+  }
+  .richiesta__codice strong {
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0.02em;
+  }
+
+  /* ---------- recensioni (P13) ---------- */
+  .recensioni__riepiloghi {
+    list-style: none;
+    margin: 0 0 24px;
+    padding: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+  .recensioni__riepilogo {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 12px;
+    background: #fff;
+    border: 1px solid var(--linea);
+    border-radius: var(--r-grande);
+    padding: 14px 18px;
+  }
+  .recensioni__voto {
+    font-size: 30px;
+    font-weight: 800;
+    line-height: 1;
+    color: var(--inchiostro);
+    font-variant-numeric: tabular-nums;
+  }
+  .recensioni__stelle {
+    display: inline-flex;
+    gap: 2px;
+    color: #a86a00;
+    font-size: 18px;
+    line-height: 1;
+  }
+  .recensioni__stelle .ic {
+    width: 18px;
+    height: 18px;
+  }
+  .recensioni__riepilogo p {
+    margin: 0;
+    color: var(--salvia);
+    font-size: 14px;
+  }
+  .recensioni__sede {
+    font-weight: 700;
+    flex-basis: 100%;
+  }
+  .recensioni__elenco {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 16px;
+  }
+  @media (min-width: 800px) {
+    .recensioni__elenco {
+      grid-template-columns: repeat(3, 1fr);
+      gap: 20px;
+    }
+  }
+  .recensioni__carta {
+    display: grid;
+    gap: 10px;
+    align-content: start;
+  }
+  .recensioni__carta blockquote {
+    margin: 0;
+    color: var(--inchiostro);
+  }
+  .recensioni__chi {
+    font-size: 14px;
+  }
+
+  /* ---------- sedi: punto d'incontro e navetta ---------- */
+  .sede-sotto {
+    margin: 16px 0 4px;
+    font-size: 15px;
+    font-weight: 700;
+  }
+
+  /* ---------- informative: misurazione e annunci ---------- */
+  .legale-misurazione {
+    margin-block-start: 32px;
+    padding-block-start: 24px;
+    border-block-start: 1px solid var(--linea);
+  }
+}

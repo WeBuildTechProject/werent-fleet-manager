@@ -12,14 +12,14 @@ import { LinguaProvider, useLingua } from "@/i18n/contesto";
 import { CHIAVI_LAVORA } from "@/i18n/gruppi";
 import { creaTraduttore } from "@/i18n/risolvi";
 import { headPagina } from "@/i18n/seo-lingue";
-import { company } from "@/lib/company";
 import { datiPagina } from "@/lib/sito/pagina";
-import { mailtoRichiesta } from "@/lib/sito/richieste";
+import { ModuloRichiesta } from "@/components/sito/modulo-richiesta";
+import type { WConfig } from "@/lib/werent-booking.functions";
 
 const FOTO = "lv-banco";
 
 export const Route = createFileRoute("/{-$lang}/lavora-con-noi")({
-  loader: ({ params }) => datiPagina(params.lang, CHIAVI_LAVORA, false),
+  loader: ({ params }) => datiPagina(params.lang, CHIAVI_LAVORA),
   head: ({ loaderData }) => {
     if (!loaderData) return {};
     const { t } = creaTraduttore(loaderData.lingua, loaderData.testi);
@@ -35,17 +35,16 @@ export const Route = createFileRoute("/{-$lang}/lavora-con-noi")({
 });
 
 function Pagina() {
-  const { lingua, testi } = Route.useLoaderData();
+  const { lingua, testi, config } = Route.useLoaderData();
   return (
     <LinguaProvider lingua={lingua} testi={testi}>
-      <Contenuto />
+      <Contenuto config={config} />
     </LinguaProvider>
   );
 }
 
-function Contenuto() {
+function Contenuto({ config }: { config: WConfig | null }) {
   const { t } = useLingua();
-  const mail = mailtoRichiesta(t("paginaLavora.candidatura_spontanea"), t("sito.lavora.corpo"));
   return (
     <main id="contenuto" tabIndex={-1}>
       <TestaPagina foto={FOTO} titolo={t("sito.lavora.titolo")} sotto={t("paginaLavora.lavora_in_werent_banco_flotta")}>
@@ -69,10 +68,8 @@ function Contenuto() {
       <Sezione id="t-candidatura" titolo={t("paginaLavora.come_ci_si_candida")}>
         <ol className="passi-numerati">
           <li>
-            <h3>
-              {t("paginaLavora.scrivi_a")} <a href={mail}>{company.email}</a>
-            </h3>
-            <p>{t("sito.lavora.cosa_mandare")}</p>
+            <h3>{t("sito.richiesta.lavoro_passo")}</h3>
+            <p>{t("sito.richiesta.lavoro_cosa")}</p>
           </li>
           <li>
             <h3>{t("paginaLavora.leggiamo_ogni_candidatura")}</h3>
@@ -83,16 +80,8 @@ function Contenuto() {
             <p>{t("sito.lavora.colloquio")}</p>
           </li>
         </ol>
-        <div className="testa-pagina__azioni" style={{ marginTop: 20 }}>
-          <a className="btn btn--primario" href={mail}>
-            <Icona nome="posta" />
-            {t("paginaLavora.candidatura_spontanea")}
-          </a>
-        </div>
-        <p className="nota-piccola" style={{ marginTop: 12 }}>
-          {t("paginaLavora.usiamo_i_dati_che_ci")} {t("sito.comune.mailto_nota")}
-        </p>
       </Sezione>
+      <ModuloRichiesta tipo="lavoro" config={config} id="t-modulo" titolo={t("paginaLavora.candidatura_spontanea")} sotto={t("paginaLavora.usiamo_i_dati_che_ci")} />
       <AiutoBox />
     </main>
   );

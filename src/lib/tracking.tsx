@@ -88,6 +88,9 @@ function registraInLocale(nome: string, params: Record<string, unknown>): boolea
   return true;
 }
 
+/** Pagine il cui indirizzo può contenere codici personali (?t=, ?h=, ?accesso=): alla misurazione va senza parametri. */
+export const PAGINE_CON_CODICI = /^(\/(en|de|es|fr|pt|ru|ar|zh))?\/(prenotazione|area-riservata|checkin)(\/|$)/;
+
 function loadGoogleTag() {
   if (tagLoaded || !TAG_ID || typeof document === "undefined") return;
   // Prove sul computer (sito in locale, gestionale finto): niente tag Google, così le prove non mandano
@@ -108,11 +111,13 @@ function loadGoogleTag() {
   // alla misurazione va l'indirizzo senza parametri. Chi ha accesso alle statistiche non deve poter aprire le prenotazioni.
   // (seconda revisione, 28/11) Lo stesso per la pagina di provenienza: arrivando da una pagina della prenotazione il
   // browser la passa intera, codici compresi.
+  // (P14, 14/12/2026) Anche con il prefisso di lingua (/en/prenotazione/…) e nelle pagine con codici nell'indirizzo:
+  // area riservata (?accesso=), check-in (?t=).
   const cfg: Record<string, string> = {};
-  if (window.location.pathname.startsWith("/prenotazione/")) cfg["page_location"] = window.location.origin + window.location.pathname;
+  if (PAGINE_CON_CODICI.test(window.location.pathname)) cfg["page_location"] = window.location.origin + window.location.pathname;
   try {
     const ref = new URL(document.referrer);
-    if (ref.origin === window.location.origin && ref.pathname.startsWith("/prenotazione/")) cfg["page_referrer"] = ref.origin + ref.pathname;
+    if (ref.origin === window.location.origin && PAGINE_CON_CODICI.test(ref.pathname)) cfg["page_referrer"] = ref.origin + ref.pathname;
   } catch {
     // nessuna provenienza
   }
