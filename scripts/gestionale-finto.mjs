@@ -14,6 +14,9 @@
 //                                                «XXXX.DUMMY.TOKEN.XXXX» passa, gli altri no
 //        {"errori": {"/bookings": ["sandbox_live_payments", 503]}}  errore fisso su una chiamata
 //        {"anteprimaAttivo": false}              /anteprima/verifica risponde {"attivo": false}
+//        {"legali": false}                       /testi-legali/:tipo risponde 404 (il sito usa i testi di riserva)
+//   GET  /api/public/v1/testi-legali/:tipo       (P7) testo legale di prova in Markdown
+//   POST /api/public/v1/prenotazioni/cerca       (P6) numero + email: risposta sempre {"sent": true}
 //   GET  /anteprima-accesso?ritorno=/percorso    pagina di passaggio finta del gestionale (bottone «Entra»)
 import { createServer } from "node:http";
 import { generateKeyPairSync, randomBytes, randomUUID, sign } from "node:crypto";
@@ -62,7 +65,15 @@ function firmaGettone(utente) {
 }
 const UTENTE_PROVA = { id: "99999999-9999-4999-8999-999999999999", nome: "Persona di prova" };
 
-const iniziale = () => ({ online: true, esito: "confermata", siteTest: false, turnstile: null, errori: {}, anteprimaAttivo: true, bookings: [], calls: [], counter: 0 });
+const iniziale = () => ({ online: true, esito: "confermata", siteTest: false, turnstile: null, errori: {}, anteprimaAttivo: true, legali: true, bookings: [], calls: [], ricerche: [], counter: 0 });
+
+// (P7) Testi legali di PROVA (inventati, nessun valore legale), per vedere la resa del Markdown semplice.
+const TESTI_LEGALI = Object.fromEntries(
+  ["privacy", "cookie", "termini", "condizioni", "accessibilita"].map((tipo) => [
+    tipo,
+    `# Testo di prova (${tipo})\n\nQuesto è un testo **inventato** per le prove del sito: non ha valore legale.\n\n## A. Prima sezione\n\n### A.1 Prima clausola\n\nUn paragrafo con un [collegamento](https://www.example.com) e un *corsivo*.\n\n- prima voce\n- seconda voce\n\n1. primo passo\n2. secondo passo\n\n### A.10 Clausola con l'ancora\n\nTesto della clausola. Un collegamento non ammesso resta testo: [prova](javascript:alert(1)).`,
+  ]),
+);
 const state = { ...iniziale(), idempotency: new Map(), holds: new Map(), codiciAnteprima: new Map() };
 
 const days = (b) => Math.max(1, Math.ceil((new Date(b.returnAt) - new Date(b.pickupAt)) / 86_400_000));
@@ -133,7 +144,7 @@ createServer(async (req, res) => {
   }
   const p = url.pathname;
 
-  if (p === "/__prova/stato") return send(res, 200, { online: state.online, siteTest: state.siteTest, bookings: state.bookings, calls: state.calls, holds: [...state.holds.values()] });
+  if (p === "/__prova/stato") return send(res, 200, { online: state.online, siteTest: state.siteTest, bookings: state.bookings, calls: state.calls, ricerche: state.ricerche, holds: [...state.holds.values()] });
   if (p === "/__prova/azzera" && req.method === "POST") {
     Object.assign(state, iniziale());
     state.idempotency.clear();
@@ -184,6 +195,21 @@ createServer(async (req, res) => {
     return send(res, 200, { gettone: firmaGettone(UTENTE_PROVA), scadenza: new Date(Date.now() + 28_800_000).toISOString(), ritorno: v.ritorno, utente: UTENTE_PROVA });
   }
   if (path === "/anteprima/verifica") return send(res, 200, { attivo: state.anteprimaAttivo && url.searchParams.get("utente") === UTENTE_PROVA.id });
+
+  // (P7) Testo legale in vigore (contratto del gestionale del 14/12/2026): Markdown semplice, solo italiano.
+  // {"legali": false} con /__prova/config = il gestionale non ha il testo (404): il sito usa quello di riserva.
+  const legale = /^\/testi-legali\/([a-z]+)$/.exec(path);
+  if (legale && req.method === "GET") {
+    if (state.legali === false || !TESTI_LEGALI[legale[1]]) return fail(res, 404, "not_found", "Testo non trovato");
+    return send(res, 200, { tipo: legale[1], versione: "0.9-prova", data: "2026-12-14", lingua: "it", testo: TESTI_LEGALI[legale[1]] });
+  }
+  // (P6) Ricerca della prenotazione con numero ed email: risposta sempre uguale; Turnstile come per /bookings.
+  if (path === "/prenotazioni/cerca" && req.method === "POST") {
+    if (typeof body?.code !== "string" || typeof body?.email !== "string") return fail(res, 422, "invalid", "Dati non validi");
+    if (state.turnstile && body.turnstileToken !== GETTONE_PROVA_TURNSTILE) return fail(res, 400, "turnstile_failed", "Verifica anti-robot non riuscita");
+    state.ricerche.push({ code: body.code, email: body.email, lang: body.lang ?? null });
+    return send(res, 200, { sent: true });
+  }
 
   if (path === "/config")
     return send(res, 200, { branches, categories, extras, protections, oneWay: [], rules: { ...rules, onlineBooking: { enabled: state.online, live: false, mode: "test" } }, turnstileSiteKey: state.turnstile, siteTest: state.siteTest, lang: url.searchParams.get("lang") ?? "it" });

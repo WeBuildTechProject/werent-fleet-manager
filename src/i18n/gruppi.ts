@@ -25,6 +25,18 @@ export const CHIAVI_COMUNI = [
   "sito.anteprima.",
   "sito.in_arrivo.",
   "sito.chiudi",
+  // (P7) banner dei cookie e voce «Accessibilità» del piè, su tutte le pagine nuove
+  "sito.cookie.banner_titolo",
+  "sito.cookie.banner_testo",
+  "sito.cookie.personalizza",
+  "sito.cookie.solo_necessari",
+  "sito.cookie.accetta",
+  "sito.cookie.salva",
+  "sito.cookie.necessari",
+  "sito.cookie.misurazione",
+  "sito.cookie.marketing",
+  "sito.cookie.preferenze",
+  "sito.legale.accessibilita.titolo",
 ] as const;
 
 /** Riquadro di ricerca (P4/P5). */
@@ -138,4 +150,63 @@ export const CHIAVI_ESITO = [
   "o_simile",
   "ritiro",
   "riconsegna",
+] as const;
+
+/** Centro aiuto (P7): categorie, articoli e riquadri della demo; testi degli articoli solo dal sito (`sito.aiuto_art.*`). */
+export const CHIAVI_AIUTO = [
+  ...CHIAVI_BLOCCHI,
+  "sito.aiuto_c.",
+  "sito.aiuto_art.",
+  "paginaAiuto.",
+  "latoAiuto.",
+  "risultatiAiutoHTML.",
+  "paginaArticolo.domande_collegate",
+  "sedeContattoHTML.chiama",
+  "aggiornaMeta.centro_aiuto",
+  "aggiornaMeta.centro_aiuto_2",
+  "aggiornaMeta.centro_aiuto_werent_risposte_su",
+  "aggiornaMeta.le_risposte_del_centro_aiuto",
+  "briciole.percorso",
+  "plurale.articoli.",
+  "plurale.risposte.",
+  "aiuto_ph",
+  "m_centro",
+  "m_sedi",
+  "m_furgoni",
+  "m_app",
+  "m_first",
+  "gruppiMenu.per_aziende",
+  "sito.comune.richiedi_preventivo",
+] as const;
+
+/** Pagine legali (P7): testi della società e sintesi nelle altre lingue (`sito.legale.*`), privacy della demo. */
+export const CHIAVI_LEGALI = [
+  ...CHIAVI_BLOCCHI,
+  "sito.legale.",
+  "sito.cookie.",
+  "cookie_colonne.",
+  "privacy.01.",
+  "privacy.02.",
+  "privacy.03.",
+  "privacy.04.",
+  "privacy.05.",
+  "privacy.06.",
+  "paginaLegale.sede_legale",
+  "paginaLegale.partita_iva",
+  "paginaLegale.societa",
+  "m_privacy",
+  "m_cookie",
+  "m_termini",
+] as const;
+
+/** Gestisci prenotazione senza account (P6). */
+export const CHIAVI_GESTISCI = [
+  ...CHIAVI_BLOCCHI,
+  "sito.gestisci_cerca.",
+  "paginaGestisci.numero_di_prenotazione",
+  "gestisciHTML.cerca_un_altra_prenotazione",
+  "sito.prenota.email",
+  "sito.errori.",
+  "sito.prenota.serve_aiuto",
+  "m_centro",
 ] as const;

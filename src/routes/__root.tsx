@@ -209,7 +209,7 @@ function RootComponent() {
             </div>
           )}
           {isAdminArea || isLandingPage || isNewDesign ? null : <WhatsappFab />}
-          {isAdminArea ? null : <CookieBanner />}
+          {isAdminArea || isNewDesign ? null : <CookieBanner />}
           <Toaster />
         </ConsentProvider>
       </I18nProvider>

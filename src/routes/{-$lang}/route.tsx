@@ -9,6 +9,7 @@ import { Outlet, createFileRoute, notFound, redirect } from "@tanstack/react-rou
 
 import { testiDellaPagina } from "@/i18n/carica";
 import { AvvisoProvider } from "@/components/sito/avviso";
+import { BannerCookie } from "@/components/sito/banner-cookie";
 import { NastroAnteprima } from "@/components/sito/nastro";
 import { Piede } from "@/components/sito/piede";
 import { Testata } from "@/components/sito/testata";
@@ -59,6 +60,8 @@ function Guscio() {
       <Testata />
       <Outlet />
       <Piede />
+      {/* (P7) Banner dei cookie nella lingua della pagina; quello di prima resta solo sulle pagine di prima. */}
+      <BannerCookie />
     </div>
   );
 }

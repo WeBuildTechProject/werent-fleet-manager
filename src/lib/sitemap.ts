@@ -4,6 +4,7 @@
  * italiano, con gli stessi indirizzi, frequenze e priorità di prima. L'indirizzo del sito viene da SITE_URL.
  */
 import { LINGUE, percorsoInLingua } from "@/i18n/lingue";
+import { ARTICOLI, CATEGORIE } from "@/lib/sito/aiuto";
 
 type Voce = { percorso: string; frequenza: "weekly" | "monthly" | "yearly"; priorita: string };
 
@@ -24,18 +25,33 @@ export const PAGINE_MULTILINGUA: Voce[] = [
   { percorso: "/partner", frequenza: "monthly", priorita: "0.4" },
   { percorso: "/first", frequenza: "monthly", priorita: "0.3" },
   { percorso: "/app", frequenza: "monthly", priorita: "0.3" },
+  // (P7) Centro aiuto: pagina principale, 9 categorie e 33 articoli (src/lib/sito/aiuto.ts).
+  { percorso: "/aiuto", frequenza: "monthly", priorita: "0.6" },
+  ...CATEGORIE.map((c) => ({ percorso: `/aiuto/cat/${c.id}`, frequenza: "monthly" as const, priorita: "0.4" })),
+  ...ARTICOLI.map((a) => ({ percorso: `/aiuto/${a.id}`, frequenza: "monthly" as const, priorita: "0.4" })),
+  // (P7) Pagine legali in 9 lingue. Privacy e cookie restano noindex come prima: fuori dalla sitemap.
+  { percorso: "/condizioni-generali", frequenza: "yearly", priorita: "0.3" },
+  { percorso: "/termini-e-condizioni", frequenza: "yearly", priorita: "0.3" },
+  { percorso: "/accessibilita", frequenza: "yearly", priorita: "0.2" },
 ];
 
 /**
  * Pagine nuove con indirizzi variabili, fuori dalla sitemap (percorso di prenotazione, esito, prenotazione: noindex)
  * ma con la grafica nuova: le riconosce il guscio (src/routes/__root.tsx).
  */
-export const PREFISSI_MULTILINGUA = ["/prenota/", "/prenotazione/", "/sedi/"] as const;
+export const PREFISSI_MULTILINGUA = ["/prenota/", "/prenotazione/", "/sedi/", "/aiuto/"] as const;
+
+/** (P6, P7) Pagine nuove fuori dalla sitemap (noindex), con la grafica nuova. */
+const ALTRE_NUOVE = ["/gestisci", "/privacy-policy", "/cookie-policy"];
 
 const PERCORSI_MULTILINGUA = new Set(PAGINE_MULTILINGUA.map((p) => p.percorso));
 /** Percorso senza lingua di una pagina nuova? */
 export function ePaginaMultilingua(percorso: string): boolean {
-  return PERCORSI_MULTILINGUA.has(percorso) || PREFISSI_MULTILINGUA.some((x) => percorso.startsWith(x));
+  return (
+    PERCORSI_MULTILINGUA.has(percorso) ||
+    ALTRE_NUOVE.includes(percorso) ||
+    PREFISSI_MULTILINGUA.some((x) => percorso.startsWith(x))
+  );
 }
 
 /** Pagine di prima, solo in italiano: indirizzi invariati (atterraggi di Google Ads compresi). */
@@ -44,8 +60,6 @@ export const PAGINE_SOLO_ITALIANO: Voce[] = [
   { percorso: "/prenota", frequenza: "weekly", priorita: "0.9" },
   { percorso: "/noleggio-auto", frequenza: "weekly", priorita: "0.9" },
   { percorso: "/noleggio-van", frequenza: "weekly", priorita: "0.9" },
-  { percorso: "/condizioni-generali", frequenza: "yearly", priorita: "0.3" },
-  { percorso: "/termini-e-condizioni", frequenza: "yearly", priorita: "0.3" },
 ];
 
 function esc(s: string): string {

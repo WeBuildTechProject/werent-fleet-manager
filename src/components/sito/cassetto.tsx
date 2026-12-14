@@ -84,7 +84,7 @@ export function Cassetto({
             <SceltaLingua dove="cassetto" />
             <nav className="cassetto__legali" aria-label={t("disegnaCassetto.note_legali")}>
               {LEGALI.map((l) => (
-                <a key={l.chiave} href={l.href}>
+                <a key={l.chiave} href={hrefVoce(l.href, percorso)}>
                   {l.chiave === "m_termini" ? t("disegnaCassetto.termini") : t(l.chiave)}
                 </a>
               ))}

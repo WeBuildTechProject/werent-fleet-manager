@@ -27,10 +27,12 @@ export const GRUPPI_CASSETTO: Gruppo[] = [
       { chiave: "gruppiMenu.per_aziende", icona: "palazzo", href: "/aziende" },
     ],
   },
-  { titolo: "m_tuo", voci: [{ chiave: "gestisci", icona: "doc", inArrivo: true }] },
+  // (P6) Gestisci prenotazione senza account: numero ed email.
+  { titolo: "m_tuo", voci: [{ chiave: "gestisci", icona: "doc", href: "/gestisci" }] },
   {
     titolo: "m_assistenza",
     voci: [
+      { chiave: "m_centro", icona: "aiuto", href: "/aiuto" },
       { chiave: "m_contatti", icona: "chat", href: "/contatti" },
       { chiave: "m_sedi", icona: "pin", href: "/sedi" },
     ],
@@ -47,10 +49,12 @@ export const GRUPPI_CASSETTO: Gruppo[] = [
   },
 ];
 
+/** (P7) Pagine legali con la grafica nuova, in 9 lingue (stessi indirizzi di prima più /accessibilita). */
 export const LEGALI = [
   { chiave: "m_privacy", href: "/privacy-policy" },
   { chiave: "m_cookie", href: "/cookie-policy" },
   { chiave: "m_termini", href: "/termini-e-condizioni" },
+  { chiave: "sito.legale.accessibilita.titolo", href: "/accessibilita" },
 ] as const;
 
 export const COLONNE_PIEDE: { titolo: string; voci: { chiave: string; href: string }[] }[] = [
@@ -74,6 +78,8 @@ export const COLONNE_PIEDE: { titolo: string; voci: { chiave: string; href: stri
   {
     titolo: "p_assistenza",
     voci: [
+      { chiave: "m_centro", href: "/aiuto" },
+      { chiave: "gestisci", href: "/gestisci" },
       { chiave: "m_contatti", href: "/contatti" },
       { chiave: "m_sedi", href: "/sedi" },
       { chiave: "m_chi", href: "/chi-siamo" },
@@ -90,11 +96,9 @@ export const COLONNE_PIEDE: { titolo: string; voci: { chiave: string; href: stri
   },
 ];
 
-/** Pagine di prima (solo italiano): l'indirizzo resta quello, senza prefisso di lingua. */
-const SOLO_ITALIANO = ["/privacy-policy", "/cookie-policy", "/termini-e-condizioni"];
-/** Indirizzo di una voce nella lingua della pagina (le pagine nuove hanno il prefisso, le legali no). */
+/** Indirizzo di una voce nella lingua della pagina (dal P7 anche le legali sono in 9 lingue). */
 export function hrefVoce(href: string, percorso: (p: string) => string): string {
-  return SOLO_ITALIANO.includes(href) ? href : percorso(href);
+  return percorso(href);
 }
 
 /** Testo di una voce: le chiavi che iniziano con «=» sono nomi da scrivere così come sono. */

@@ -1,6 +1,6 @@
 /**
  * Testata del sito nuovo (`index.html` e `aggiornaTestata` della demo): logo, Gestisci prenotazione, Accedi, scelta
- * della lingua, Menu. Accedi e Gestisci aprono per ora il foglio «In arrivo» (pagine nei pacchetti P6 e P8).
+ * della lingua, Menu. Accedi apre per ora il foglio «In arrivo» (pagina nel pacchetto P8); Gestisci porta alla pagina P6.
  */
 import { useRef, useState } from "react";
 
@@ -30,10 +30,11 @@ export function Testata() {
           <img src="/img/werent-logo-scuro.svg" alt="WeRent" width="132" height="34" />
         </a>
         <div className="testata__azioni">
-          <button type="button" className="testata__link testata__gestisci" onClick={apriInArrivo}>
+          {/* (P6) Gestisci prenotazione: pagina con numero ed email, senza account. */}
+          <a className="testata__link testata__gestisci" href={percorso("/gestisci")}>
             <Icona nome="doc" />
             <span>{t("gestisci")}</span>
-          </button>
+          </a>
           <button
             type="button"
             className="testata__link testata__accedi"

@@ -488,3 +488,69 @@ export const werentCancel = createServerFn({ method: "POST" })
 
 // (revisione del 27/11) Tolta «werentResumePayment»: chiamava «/bookings/:code/pay», che nel gestionale non esiste. La pagina
 // della prenotazione usa l'indirizzo di pagamento che arriva già con la prenotazione (`payment.url`).
+
+/* ------------------------------------------------------------------ pagine legali (P7) */
+
+/** Tipi dei testi legali che il sito chiede al gestionale (`GET /testi-legali/:tipo`). */
+export const TIPI_LEGALI = ["privacy", "cookie", "termini", "condizioni", "accessibilita"] as const;
+export type TipoLegale = (typeof TIPI_LEGALI)[number];
+/** Testo integrale italiano in vigore, in Markdown semplice (contratto del gestionale, 14/12/2026). */
+export type WTestoLegale = { tipo: string; versione: string; data: string; lingua: "it"; testo: string };
+
+/**
+ * Il testo legale cambia di rado: si tiene in memoria 10 minuti (un minuto in locale). Gli errori non si tengono e la
+ * pagina usa il testo di riserva del sito.
+ */
+const legaliInMemoria = new Map<string, { scade: number; dati: Promise<WTestoLegale> }>();
+const LEGALI_MS = import.meta.env.DEV ? 1_000 : 10 * 60_000;
+export function testoLegaleDalGestionale(tipo: TipoLegale, adesso = Date.now()): Promise<WTestoLegale> {
+  const v = legaliInMemoria.get(tipo);
+  if (v && v.scade > adesso) return v.dati;
+  const dati = werentApi<WTestoLegale>("GET", `/testi-legali/${tipo}`).then((r) => {
+    if (!r || typeof r.testo !== "string" || !r.testo.trim()) throw new WerentApiError(502, "testo_vuoto", "Testo non disponibile");
+    return r;
+  });
+  legaliInMemoria.set(tipo, { scade: adesso + LEGALI_MS, dati });
+  dati.catch(() => legaliInMemoria.delete(tipo));
+  return dati;
+}
+
+export const werentTestoLegale = createServerFn({ method: "GET" })
+  .inputValidator((input: unknown) => z.object({ tipo: z.enum(TIPI_LEGALI) }).parse(input))
+  .handler(async ({ data }) => wrap(() => testoLegaleDalGestionale(data.tipo)));
+
+/* ------------------------------------------------------------------ gestisci prenotazione senza account (P6) */
+
+const cercaInput = z.object({
+  code: z.string().trim().min(4, "Numero non valido").max(40).regex(/^[A-Za-z0-9-]+$/, "Numero non valido"),
+  email: z.string().trim().email("Email non valida").max(200),
+  lang,
+  turnstileToken: z.string().max(4096).nullish(),
+  /** Campo trappola, invisibile alle persone. */
+  website: z.string().max(200).nullish(),
+});
+
+/**
+ * Ricerca della prenotazione con numero ed email (`POST /prenotazioni/cerca`, gestionale 14/12/2026): il gestionale
+ * risponde sempre allo stesso modo, così non si capisce se la prenotazione esiste, e manda il link per email. Qui si
+ * limita la frequenza per indirizzo e si passa il gettone di Turnstile, che verifica il gestionale.
+ */
+export const werentCercaPrenotazione = createServerFn({ method: "POST" })
+  .inputValidator((input: unknown) => cercaInput.parse(input))
+  .handler(async ({ data }) =>
+    wrap(async () => {
+      // Al massimo 5 richieste in 10 minuti dallo stesso indirizzo.
+      guard("cerca", 5, 10 * MINUTE);
+      const { website, turnstileToken, ...rest } = data;
+      // Programma automatico: stessa risposta di sempre, nessuna richiesta al gestionale.
+      if (website) return { sent: true };
+      const ip = clientIp();
+      await werentApi<unknown>(
+        "POST",
+        "/prenotazioni/cerca",
+        { ...rest, code: rest.code.toUpperCase(), ...(turnstileToken ? { turnstileToken } : {}) },
+        ip && ip !== "locale" ? { "cf-connecting-ip": ip } : {},
+      );
+      return { sent: true };
+    }),
+  );

@@ -15,12 +15,12 @@ export function LandingFooter() {
           © {new Date().getFullYear()} {company.name} — {company.legalAddress} · P.IVA {company.vat}
         </p>
         <div className="flex items-center gap-4">
-          <Link to="/privacy-policy" className="transition-colors hover:text-primary-soft">
+          <a href="/privacy-policy" className="transition-colors hover:text-primary-soft">
             Privacy
-          </Link>
-          <Link to="/cookie-policy" className="transition-colors hover:text-primary-soft">
+          </a>
+          <a href="/cookie-policy" className="transition-colors hover:text-primary-soft">
             Cookie
-          </Link>
+          </a>
           <Link to="/" className="transition-colors hover:text-primary-soft">
             werentsrl.com
           </Link>

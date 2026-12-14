@@ -813,16 +813,16 @@ function BookingForm({
         <section className="space-y-3">
           <Consent id="terms" checked={terms} onChange={setTerms}>
             {t("Ho letto e accetto le ", "I have read and accept the ")}
-            <Link to="/condizioni-generali" target="_blank" className="font-semibold underline">
+            <a href="/condizioni-generali" target="_blank" className="font-semibold underline">
               {t("condizioni generali di noleggio", "general rental conditions")}
-            </Link>
+            </a>
             {t(", comprese le regole di annullamento.", ", including the cancellation rules.")}
           </Consent>
           <Consent id="privacy" checked={privacy} onChange={setPrivacy}>
             {t("Ho preso visione dell'", "I have read the ")}
-            <Link to="/privacy-policy" target="_blank" className="font-semibold underline">
+            <a href="/privacy-policy" target="_blank" className="font-semibold underline">
               {t("informativa privacy", "privacy notice")}
-            </Link>
+            </a>
             .
           </Consent>
           <Consent id="mkt" checked={marketing} onChange={setMarketing}>

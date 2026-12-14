@@ -31,9 +31,9 @@ export function CookieBanner() {
               "Usiamo cookie tecnici indispensabili e, solo con il tuo consenso, cookie di misurazione e marketing per le campagne pubblicitarie. ",
               "We use essential technical cookies and, only with your consent, analytics and marketing cookies for advertising campaigns. ",
             )}
-            <Link to="/cookie-policy" className="font-semibold text-primary hover:underline">
+            <a href="/cookie-policy" className="font-semibold text-primary hover:underline">
               {t("Cookie Policy", "Cookie Policy")}
-            </Link>
+            </a>
           </p>
 
           {custom ? (

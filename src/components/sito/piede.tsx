@@ -6,6 +6,7 @@
 import { useLingua } from "@/i18n/contesto";
 import { company } from "@/lib/company";
 
+import { PreferenzeCookie } from "./banner-cookie";
 import { COLONNE_PIEDE, LEGALI, hrefVoce, testoVoce } from "./menu";
 import { SceltaLingua } from "./scelta-lingua";
 
@@ -44,10 +45,11 @@ export function Piede() {
         <SceltaLingua dove="piede" />
         <nav className="piede__legali" aria-label={t("disegnaPiede.note_legali")}>
           {LEGALI.map((l) => (
-            <a key={l.chiave} href={l.href}>
+            <a key={l.chiave} href={percorso(l.href)}>
               {t(l.chiave)}
             </a>
           ))}
+          <PreferenzeCookie />
         </nav>
       </div>
     </footer>

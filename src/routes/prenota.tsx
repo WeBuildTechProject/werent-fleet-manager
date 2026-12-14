@@ -854,13 +854,13 @@ function PrenotaPage() {
                     "I documenti integrali sono sempre consultabili: ",
                     "The full documents are always available: ",
                   )}
-                  <Link to="/termini-e-condizioni" className="underline">
+                  <a href="/termini-e-condizioni" className="underline">
                     {t("Termini e Condizioni", "Terms and Conditions")}
-                  </Link>
+                  </a>
                   {" · "}
-                  <Link to="/condizioni-generali" className="underline">
+                  <a href="/condizioni-generali" className="underline">
                     {t("Condizioni Generali di Noleggio", "General Rental Conditions")}
-                  </Link>
+                  </a>
                 </p>
 
                 <label className="flex items-start gap-3 text-sm">

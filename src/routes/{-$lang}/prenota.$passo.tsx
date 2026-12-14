@@ -1006,7 +1006,7 @@ function PassoDati({
           <input type="checkbox" checked={termini} onChange={(e) => setTermini(e.target.checked)} aria-invalid={mostra("termini") || undefined} />
           <span>
             {t("sito.prenota.accetto_termini")}{" "}
-            <a href="/termini-e-condizioni" target="_blank" rel="noreferrer">
+            <a href={percorso("/termini-e-condizioni")} target="_blank" rel="noreferrer">
               {t("paginaDati.termini_e_condizioni")}
             </a>
           </span>
@@ -1014,7 +1014,7 @@ function PassoDati({
         <label className="consenso">
           <input type="checkbox" checked={privacy} onChange={(e) => setPrivacy(e.target.checked)} aria-invalid={mostra("privacy") || undefined} />
           <span>
-            <a href="/privacy-policy" target="_blank" rel="noreferrer">
+            <a href={percorso("/privacy-policy")} target="_blank" rel="noreferrer">
               {t("sito.prenota.letto_privacy")}
             </a>
           </span>
