@@ -249,6 +249,9 @@ if ($ric.assets.binding -ne "ASSETS_ANTEPRIMA" -or $ric.assets.run_worker_first 
 }
 Write-Host "Configurazione dell'anteprima (senza segreti):" -ForegroundColor Cyan
 Get-Content $conf | ForEach-Object { Write-Host "  $_" }
+# (revisione del 14/12/2026, secondo giro) 301 delle pagine di prima con gclid e utm, come li vedra' il sito vero.
+$r = Passo "prova dei redirect delle pagine di prima" "node scripts/prova-redirect.mjs .output"
+if ($r.rc -ne 0) { Esci 1 "la prova dei redirect delle pagine di prima non e' riuscita: niente pubblicato.`n$($r.out)" }
 # Prova dell'ingresso sulla compilazione vera: senza accesso nessun file e nessuna pagina (scripts/prova-ingresso-anteprima.mjs).
 $r = Passo "prova dell'ingresso dell'anteprima" "node scripts/prova-ingresso-anteprima.mjs .output"
 if ($r.rc -ne 0) { Esci 1 "la prova dell'ingresso dell'anteprima non e' riuscita: niente pubblicato.`n$($r.out)" }
