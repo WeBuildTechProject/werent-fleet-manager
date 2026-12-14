@@ -3,6 +3,7 @@ import "./lib/error-capture";
 import { HOST_ANTEPRIMA, anteprimaAttiva, normalizzaSiteUrl, variabileServer } from "./lib/ambiente";
 import { ROBOTS_NOINDEX, cancelloAnteprima, rispostaRobots } from "./lib/anteprima";
 import { consumeLastCapturedError } from "./lib/error-capture";
+import { creaSitemap } from "./lib/sitemap";
 import { renderErrorPage } from "./lib/error-page";
 
 /**
@@ -103,6 +104,17 @@ function withSecurityHeaders(response: Response, request: Request, env: unknown)
   });
 }
 
+/**
+ * (P2, 14/12/2026) L'italiano non ha prefisso: /it e /it/... vanno con un 301 alla stessa pagina senza prefisso.
+ * Lo fa anche il router (src/routes/{-$lang}/route.tsx); qui risponde subito, prima del rendering.
+ */
+function italianPrefixRedirect(request: Request): Response | null {
+  const url = new URL(request.url);
+  if (url.pathname !== "/it" && !url.pathname.startsWith("/it/")) return null;
+  url.pathname = url.pathname.slice(3) || "/";
+  return new Response(null, { status: 301, headers: { location: url.pathname + url.search } });
+}
+
 /** Redirect permanente dall'apice al www canonico. */
 function apexRedirect(request: Request): Response | null {
   const url = new URL(request.url);
@@ -165,6 +177,19 @@ export default {
       }
       const blocked = await cancelloAnteprima(request, env);
       if (blocked) return withSecurityHeaders(blocked, request, env);
+
+      const italian = italianPrefixRedirect(request);
+      if (italian) return withSecurityHeaders(italian, request, env);
+      if (new URL(request.url).pathname === "/sitemap.xml") {
+        const xml = creaSitemap(normalizzaSiteUrl(variabileServer("SITE_URL", env)));
+        const sitemap = new Response(xml, {
+          headers: {
+            "content-type": "application/xml; charset=utf-8",
+            "cache-control": "public, max-age=3600",
+          },
+        });
+        return withSecurityHeaders(sitemap, request, env);
+      }
 
       const handler = await getServerEntry();
       const response = await handler.fetch(request, env, ctx);

@@ -1,0 +1,67 @@
+/**
+ * sitemap.xml generata (pacchetto P2, 14/12/2026): prima era il file fisso public/sitemap.xml, solo in italiano.
+ * Le pagine nuove compaiono in tutte le 9 lingue con i collegamenti hreflang; le pagine di prima restano solo in
+ * italiano, con gli stessi indirizzi, frequenze e priorità di prima. L'indirizzo del sito viene da SITE_URL.
+ */
+import { LINGUE, percorsoInLingua } from "@/i18n/lingue";
+
+type Voce = { percorso: string; frequenza: "weekly" | "monthly" | "yearly"; priorita: string };
+
+/** Pagine rifatte con le 9 lingue (si allunga a ogni pacchetto P4, P5...). */
+export const PAGINE_MULTILINGUA: Voce[] = [{ percorso: "/", frequenza: "weekly", priorita: "1.0" }];
+
+/** Pagine di prima, solo in italiano: indirizzi invariati (atterraggi di Google Ads compresi). */
+export const PAGINE_SOLO_ITALIANO: Voce[] = [
+  { percorso: "/flotta", frequenza: "weekly", priorita: "0.9" },
+  { percorso: "/prenota", frequenza: "weekly", priorita: "0.9" },
+  { percorso: "/veicoli-commerciali", frequenza: "weekly", priorita: "0.8" },
+  { percorso: "/noleggio-auto", frequenza: "weekly", priorita: "0.9" },
+  { percorso: "/noleggio-van", frequenza: "weekly", priorita: "0.9" },
+  { percorso: "/business", frequenza: "monthly", priorita: "0.7" },
+  { percorso: "/dove-siamo", frequenza: "monthly", priorita: "0.8" },
+  { percorso: "/contatti", frequenza: "monthly", priorita: "0.6" },
+  { percorso: "/condizioni-generali", frequenza: "yearly", priorita: "0.3" },
+  { percorso: "/termini-e-condizioni", frequenza: "yearly", priorita: "0.3" },
+];
+
+function esc(s: string): string {
+  return s
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+export function creaSitemap(siteUrl: string): string {
+  const url = (p: string) => esc(`${siteUrl}${p}`);
+  const righe: string[] = [];
+  for (const v of PAGINE_MULTILINGUA) {
+    const alternativi = [
+      ...LINGUE.map(
+        (l) =>
+          `    <xhtml:link rel="alternate" hreflang="${l.tag}" href="${url(percorsoInLingua(v.percorso, l.codice))}"/>`,
+      ),
+      `    <xhtml:link rel="alternate" hreflang="x-default" href="${url(percorsoInLingua(v.percorso, "it"))}"/>`,
+    ].join("\n");
+    for (const l of LINGUE) {
+      righe.push(`  <url>
+    <loc>${url(percorsoInLingua(v.percorso, l.codice))}</loc>
+${alternativi}
+    <changefreq>${v.frequenza}</changefreq>
+    <priority>${v.priorita}</priority>
+  </url>`);
+    }
+  }
+  for (const v of PAGINE_SOLO_ITALIANO) {
+    righe.push(`  <url>
+    <loc>${url(v.percorso)}</loc>
+    <changefreq>${v.frequenza}</changefreq>
+    <priority>${v.priorita}</priority>
+  </url>`);
+  }
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
+${righe.join("\n")}
+</urlset>
+`;
+}

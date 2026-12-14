@@ -21,10 +21,15 @@ type I18nValue = {
 
 const I18nContext = createContext<I18nValue | null>(null);
 
-export function I18nProvider({ children }: { children: ReactNode }) {
+/**
+ * `lingua`: (P2, 14/12/2026) nelle pagine nuove a 9 lingue la lingua la decide l'indirizzo; qui arriva già ridotta a
+ * it/en per i componenti di prima. In quel caso non si tocca <html lang> (lo scrive __root.tsx).
+ */
+export function I18nProvider({ children, lingua }: { children: ReactNode; lingua?: Lang | undefined }) {
   // Default IT lato SSR: evita mismatch di idratazione. La lingua salvata
   // viene applicata in un effect dopo l'hydration.
-  const [lang, setLangState] = useState<Lang>("it");
+  const [stato, setLangState] = useState<Lang>("it");
+  const lang = lingua ?? stato;
 
   useEffect(() => {
     const stored = window.localStorage.getItem(STORAGE_KEY);
@@ -32,8 +37,8 @@ export function I18nProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
-    document.documentElement.lang = lang;
-  }, [lang]);
+    if (lingua === undefined) document.documentElement.lang = lang;
+  }, [lang, lingua]);
 
   const setLang = useCallback((next: Lang) => {
     setLangState(next);

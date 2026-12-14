@@ -1,0 +1,42 @@
+/**
+ * Segmento di lingua facoltativo (pacchetto P2, ANALISI-SITO §5.2): `/` e `/contatti` in italiano, `/en`, `/de/...`
+ * nelle altre lingue. Le pagine di prima (`/flotta`, `/noleggio-auto`, legali...) sono rotte fisse e vincono su questo
+ * segmento: continuano a rispondere agli stessi indirizzi.
+ * - lingua sconosciuta (`/xx`) → 404;
+ * - `/it/...` → 301 alla stessa pagina senza prefisso (l'italiano non ha prefisso).
+ */
+import { Outlet, createFileRoute, notFound, redirect } from "@tanstack/react-router";
+
+import { testiDellaPagina } from "@/i18n/carica";
+import { LinguaProvider } from "@/i18n/contesto";
+import { CHIAVI_COMUNI } from "@/i18n/gruppi";
+import { eLingua, infoLingua, linguaDaParametro, percorsoSenzaLingua } from "@/i18n/lingue";
+
+export const Route = createFileRoute("/{-$lang}")({
+  beforeLoad: ({ params, location }) => {
+    const lang = params.lang;
+    if (lang === undefined) return;
+    if (lang === "it") {
+      throw redirect({
+        href: percorsoSenzaLingua(location.pathname) + (location.searchStr ?? ""),
+        statusCode: 301,
+      });
+    }
+    if (!eLingua(lang)) throw notFound();
+  },
+  loader: ({ params }) => testiDellaPagina(linguaDaParametro(params.lang), CHIAVI_COMUNI),
+  head: ({ params }) => ({
+    meta: [{ property: "og:locale", content: infoLingua(linguaDaParametro(params.lang)).og }],
+  }),
+  component: LayoutLingua,
+});
+
+function LayoutLingua() {
+  const { lang } = Route.useParams();
+  const testi = Route.useLoaderData();
+  return (
+    <LinguaProvider lingua={linguaDaParametro(lang)} testi={testi}>
+      <Outlet />
+    </LinguaProvider>
+  );
+}

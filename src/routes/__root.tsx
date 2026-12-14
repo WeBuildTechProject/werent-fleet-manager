@@ -16,7 +16,9 @@ import { NastroAnteprima } from "@/components/sito/nastro";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 import { WhatsappFab } from "@/components/whatsapp-fab";
+import { infoLingua, linguaDaPercorso, percorsoSenzaLingua } from "@/i18n/lingue";
 import { ambienteSito } from "@/lib/ambiente";
+import { PAGINE_MULTILINGUA } from "@/lib/sitemap";
 import { I18nProvider } from "@/lib/i18n";
 import { absoluteUrl, buildAutoRentalJsonLd, buildOrganizationJsonLd } from "@/lib/seo";
 import { ConsentProvider } from "@/lib/tracking";
@@ -142,15 +144,27 @@ function ScriptAmbiente() {
   return <script dangerouslySetInnerHTML={{ __html: `window.__WERENT__=${json};` }} />;
 }
 
+/** (P2, 14/12/2026) Pagine rifatte con le 9 lingue: hanno testata e piè nuovi (src/routes/{-$lang}/route.tsx). */
+const PERCORSI_NUOVI = new Set(PAGINE_MULTILINGUA.map((p) => p.percorso));
+function eNuovaGrafica(pathname: string): boolean {
+  const primo = pathname.split("/")[1] ?? "";
+  const conPrefissoValido = linguaDaPercorso(pathname) !== "it" || primo === "" || !/^[a-z]{2}$/.test(primo);
+  return conPrefissoValido && PERCORSI_NUOVI.has(percorsoSenzaLingua(pathname));
+}
+
 function RootShell({ children }: { children: ReactNode }) {
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
+  // <html lang dir> già nell'HTML del server: arabo da destra a sinistra, cinese zh-CN.
+  const lingua = infoLingua(linguaDaPercorso(pathname));
   return (
-    <html lang="it">
+    <html lang={lingua.tag} dir={lingua.dir}>
       <head>
         <ScriptAmbiente />
         <HeadContent />
       </head>
       <body>
-        <NastroAnteprima />
+        {/* Nelle pagine nuove il nastro lo mette la testata nuova, nella lingua della pagina. */}
+        {eNuovaGrafica(pathname) ? null : <NastroAnteprima />}
         {children}
         <Scripts />
       </body>
@@ -167,13 +181,18 @@ function RootComponent() {
   // WhatsApp fab del sito principale, per restare focalizzate sulla
   // conversione (niente distrazioni di navigazione, come da best practice PPC).
   const isLandingPage = pathname.startsWith("/noleggio-");
+  const isNewDesign = eNuovaGrafica(pathname);
+  // I componenti di prima (avviso dei cookie) conoscono solo italiano e inglese: nelle pagine nuove seguono la
+  // lingua dell'indirizzo (italiano se it, altrimenti inglese).
+  const pageLang = linguaDaPercorso(pathname);
+  const legacyLang = isNewDesign ? (pageLang === "it" ? "it" : "en") : undefined;
 
   return (
     <QueryClientProvider client={queryClient}>
-      <I18nProvider>
+      <I18nProvider lingua={legacyLang}>
         <ConsentProvider>
           {isAdminArea ? null : <JsonLd data={[buildOrganizationJsonLd(), ...buildAutoRentalJsonLd()]} />}
-          {isAdminArea || isLandingPage ? (
+          {isAdminArea || isLandingPage || isNewDesign ? (
             // Area riservata, o landing page Google Ads: chrome minimo/proprio,
             // niente header/footer/nav del sito principale (vedi rispettivamente
             // AdminShell e components/landing/landing-chrome.tsx).
@@ -188,7 +207,7 @@ function RootComponent() {
               <SiteFooter />
             </div>
           )}
-          {isAdminArea || isLandingPage ? null : <WhatsappFab />}
+          {isAdminArea || isLandingPage || isNewDesign ? null : <WhatsappFab />}
           {isAdminArea ? null : <CookieBanner />}
           <Toaster />
         </ConsentProvider>

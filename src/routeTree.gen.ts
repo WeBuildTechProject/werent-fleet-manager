@@ -9,7 +9,6 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
-import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
 import { Route as ClienteRouteImport } from './routes/_cliente'
 import { Route as AuthRouteImport } from './routes/auth'
@@ -26,10 +25,12 @@ import { Route as PrenotaRouteImport } from './routes/prenota'
 import { Route as PrivacyPolicyRouteImport } from './routes/privacy-policy'
 import { Route as TerminiECondizioniRouteImport } from './routes/termini-e-condizioni'
 import { Route as VeicoliCommercialiRouteImport } from './routes/veicoli-commerciali'
+import { Route as Char123LangChar125RouteRouteImport } from './routes/{-$lang}/route'
 import { Route as AuthenticatedGestionaleRouteImport } from './routes/_authenticated/gestionale'
 import { Route as AreaClientiAccediRouteImport } from './routes/area-clienti.accedi'
 import { Route as PrenotazioneCodeRouteImport } from './routes/prenotazione.$code'
 import { Route as PrenotazioneEsitoRouteImport } from './routes/prenotazione.esito'
+import { Route as Char123LangChar125IndexRouteImport } from './routes/{-$lang}/index'
 import { Route as AuthenticatedGestionaleIndexRouteImport } from './routes/_authenticated/gestionale.index'
 import { Route as AuthenticatedGestionaleAnalyticsRouteImport } from './routes/_authenticated/gestionale.analytics'
 import { Route as AuthenticatedGestionaleCalendarioRouteImport } from './routes/_authenticated/gestionale.calendario'
@@ -52,11 +53,6 @@ import { Route as LovableEmailAuthPreviewRouteImport } from './routes/lovable/em
 import { Route as LovableEmailAuthWebhookRouteImport } from './routes/lovable/email/auth/webhook'
 import { Route as LovableEmailTransactionalPreviewRouteImport } from './routes/lovable/email/transactional/preview'
 
-const IndexRoute = IndexRouteImport.update({
-  id: '/',
-  path: '/',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const AuthenticatedRouteRoute = AuthenticatedRouteRouteImport.update({
   id: '/_authenticated',
   getParentRoute: () => rootRouteImport,
@@ -136,6 +132,11 @@ const VeicoliCommercialiRoute = VeicoliCommercialiRouteImport.update({
   path: '/veicoli-commerciali',
   getParentRoute: () => rootRouteImport,
 } as any)
+const Char123LangChar125RouteRoute = Char123LangChar125RouteRouteImport.update({
+  id: '/{-$lang}',
+  path: '/{-$lang}',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AuthenticatedGestionaleRoute = AuthenticatedGestionaleRouteImport.update({
   id: '/gestionale',
   path: '/gestionale',
@@ -155,6 +156,11 @@ const PrenotazioneEsitoRoute = PrenotazioneEsitoRouteImport.update({
   id: '/prenotazione/esito',
   path: '/prenotazione/esito',
   getParentRoute: () => rootRouteImport,
+} as any)
+const Char123LangChar125IndexRoute = Char123LangChar125IndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => Char123LangChar125RouteRoute,
 } as any)
 const AuthenticatedGestionaleIndexRoute =
   AuthenticatedGestionaleIndexRouteImport.update({
@@ -279,7 +285,8 @@ const LovableEmailTransactionalPreviewRoute =
   } as any)
 
 export interface FileRoutesByFullPath {
-  '/': typeof IndexRoute
+  '/': typeof ClienteRouteWithChildren
+  '/{-$lang}': typeof Char123LangChar125RouteRouteWithChildren
   '/auth': typeof AuthRoute
   '/business': typeof BusinessRoute
   '/condizioni-generali': typeof CondizioniGeneraliRoute
@@ -298,6 +305,7 @@ export interface FileRoutesByFullPath {
   '/area-clienti/accedi': typeof AreaClientiAccediRoute
   '/prenotazione/$code': typeof PrenotazioneCodeRoute
   '/prenotazione/esito': typeof PrenotazioneEsitoRoute
+  '/{-$lang}/': typeof Char123LangChar125IndexRoute
   '/gestionale/analytics': typeof AuthenticatedGestionaleAnalyticsRoute
   '/gestionale/calendario': typeof AuthenticatedGestionaleCalendarioRoute
   '/gestionale/cargos': typeof AuthenticatedGestionaleCargosRoute
@@ -321,7 +329,7 @@ export interface FileRoutesByFullPath {
   '/gestionale/veicoli/': typeof AuthenticatedGestionaleVeicoliIndexRoute
 }
 export interface FileRoutesByTo {
-  '/': typeof IndexRoute
+  '/': typeof ClienteRouteWithChildren
   '/auth': typeof AuthRoute
   '/business': typeof BusinessRoute
   '/condizioni-generali': typeof CondizioniGeneraliRoute
@@ -339,6 +347,7 @@ export interface FileRoutesByTo {
   '/area-clienti/accedi': typeof AreaClientiAccediRoute
   '/prenotazione/$code': typeof PrenotazioneCodeRoute
   '/prenotazione/esito': typeof PrenotazioneEsitoRoute
+  '/{-$lang}': typeof Char123LangChar125IndexRoute
   '/gestionale/analytics': typeof AuthenticatedGestionaleAnalyticsRoute
   '/gestionale/calendario': typeof AuthenticatedGestionaleCalendarioRoute
   '/gestionale/cargos': typeof AuthenticatedGestionaleCargosRoute
@@ -363,8 +372,8 @@ export interface FileRoutesByTo {
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
-  '/': typeof IndexRoute
   '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
+  '/{-$lang}': typeof Char123LangChar125RouteRouteWithChildren
   '/_cliente': typeof ClienteRouteWithChildren
   '/auth': typeof AuthRoute
   '/business': typeof BusinessRoute
@@ -384,6 +393,7 @@ export interface FileRoutesById {
   '/area-clienti/accedi': typeof AreaClientiAccediRoute
   '/prenotazione/$code': typeof PrenotazioneCodeRoute
   '/prenotazione/esito': typeof PrenotazioneEsitoRoute
+  '/{-$lang}/': typeof Char123LangChar125IndexRoute
   '/_authenticated/gestionale/analytics': typeof AuthenticatedGestionaleAnalyticsRoute
   '/_authenticated/gestionale/calendario': typeof AuthenticatedGestionaleCalendarioRoute
   '/_authenticated/gestionale/cargos': typeof AuthenticatedGestionaleCargosRoute
@@ -410,6 +420,7 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/{-$lang}'
     | '/auth'
     | '/business'
     | '/condizioni-generali'
@@ -428,6 +439,7 @@ export interface FileRouteTypes {
     | '/area-clienti/accedi'
     | '/prenotazione/$code'
     | '/prenotazione/esito'
+    | '/{-$lang}/'
     | '/gestionale/analytics'
     | '/gestionale/calendario'
     | '/gestionale/cargos'
@@ -469,6 +481,7 @@ export interface FileRouteTypes {
     | '/area-clienti/accedi'
     | '/prenotazione/$code'
     | '/prenotazione/esito'
+    | '/{-$lang}'
     | '/gestionale/analytics'
     | '/gestionale/calendario'
     | '/gestionale/cargos'
@@ -492,8 +505,8 @@ export interface FileRouteTypes {
     | '/gestionale/veicoli'
   id:
     | '__root__'
-    | '/'
     | '/_authenticated'
+    | '/{-$lang}'
     | '/_cliente'
     | '/auth'
     | '/business'
@@ -513,6 +526,7 @@ export interface FileRouteTypes {
     | '/area-clienti/accedi'
     | '/prenotazione/$code'
     | '/prenotazione/esito'
+    | '/{-$lang}/'
     | '/_authenticated/gestionale/analytics'
     | '/_authenticated/gestionale/calendario'
     | '/_authenticated/gestionale/cargos'
@@ -537,8 +551,8 @@ export interface FileRouteTypes {
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
-  IndexRoute: typeof IndexRoute
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
+  Char123LangChar125RouteRoute: typeof Char123LangChar125RouteRouteWithChildren
   ClienteRoute: typeof ClienteRouteWithChildren
   AuthRoute: typeof AuthRoute
   BusinessRoute: typeof BusinessRoute
@@ -567,13 +581,6 @@ export interface RootRouteChildren {
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
-    '/': {
-      id: '/'
-      path: '/'
-      fullPath: '/'
-      preLoaderRoute: typeof IndexRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/_authenticated': {
       id: '/_authenticated'
       path: ''
@@ -686,6 +693,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof VeicoliCommercialiRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/{-$lang}': {
+      id: '/{-$lang}'
+      path: '/{-$lang}'
+      fullPath: '/{-$lang}'
+      preLoaderRoute: typeof Char123LangChar125RouteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/_authenticated/gestionale': {
       id: '/_authenticated/gestionale'
       path: '/gestionale'
@@ -713,6 +727,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/prenotazione/esito'
       preLoaderRoute: typeof PrenotazioneEsitoRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/{-$lang}/': {
+      id: '/{-$lang}/'
+      path: '/'
+      fullPath: '/{-$lang}/'
+      preLoaderRoute: typeof Char123LangChar125IndexRouteImport
+      parentRoute: typeof Char123LangChar125RouteRoute
     }
     '/_authenticated/gestionale/': {
       id: '/_authenticated/gestionale/'
@@ -921,6 +942,20 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
 const AuthenticatedRouteRouteWithChildren =
   AuthenticatedRouteRoute._addFileChildren(AuthenticatedRouteRouteChildren)
 
+interface Char123LangChar125RouteRouteChildren {
+  Char123LangChar125IndexRoute: typeof Char123LangChar125IndexRoute
+}
+
+const Char123LangChar125RouteRouteChildren: Char123LangChar125RouteRouteChildren =
+  {
+    Char123LangChar125IndexRoute: Char123LangChar125IndexRoute,
+  }
+
+const Char123LangChar125RouteRouteWithChildren =
+  Char123LangChar125RouteRoute._addFileChildren(
+    Char123LangChar125RouteRouteChildren,
+  )
+
 interface ClienteRouteChildren {
   ClienteAreaClientiIndexRoute: typeof ClienteAreaClientiIndexRoute
 }
@@ -933,8 +968,8 @@ const ClienteRouteWithChildren =
   ClienteRoute._addFileChildren(ClienteRouteChildren)
 
 const rootRouteChildren: RootRouteChildren = {
-  IndexRoute: IndexRoute,
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
+  Char123LangChar125RouteRoute: Char123LangChar125RouteRouteWithChildren,
   ClienteRoute: ClienteRouteWithChildren,
   AuthRoute: AuthRoute,
   BusinessRoute: BusinessRoute,
