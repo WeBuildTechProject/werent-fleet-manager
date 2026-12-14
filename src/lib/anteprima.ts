@@ -6,18 +6,23 @@
  * `deploy/pubblica-anteprima-auto.ps1`):
  * - senza il cookie `__Host-anteprima` valido: nessun contenuto, 302 verso
  *   `<gestionale>/anteprima-accesso?ritorno=<percorso>`; eccezioni `/robots.txt` (Disallow: /) e `/__accesso`;
- * - `/__accesso?codice=…&ritorno=…`: il Worker scambia il codice con il gettone (`POST /api/public/anteprima/scambio`
- *   con la chiave API del sito), mette il cookie (8 ore) e torna al percorso;
- * - a ogni richiesta: firma, aud, iss ed exp del gettone con la chiave pubblica del gestionale (in memoria 10 minuti);
- *   ogni 15 minuti per sessione `GET /api/public/anteprima/verifica` (utente ancora attivo?); se no, via il cookie e
- *   di nuovo all'accesso;
- * - se manca qualcosa (chiave API, gestionale non raggiungibile, chiave pubblica non leggibile): 403 con il segno
+ * Contratti del gestionale in werent-management-system/docs/werent/API-SITO.md §3ter (1.0.256):
+ * - `/__accesso?codice=…&ritorno=…`: il Worker scambia il codice con il gettone
+ *   (`POST /api/public/v1/anteprima/scambio` `{codice}` con la chiave API di prova → `{gettone, scadenza, ritorno,
+ *   utente}`), mette il cookie (8 ore) e torna al `ritorno` della RISPOSTA (ricontrollato come percorso); se lo scambio
+ *   non riesce (`400 codice_non_valido`) pagina «Accesso non riuscito» con il collegamento per riprovare. Risposta
+ *   sempre `no-store` e `Referrer-Policy: no-referrer`; il codice non va mai nei log;
+ * - a ogni richiesta: firma, typ, aud, iss ed exp del gettone con la chiave pubblica del gestionale scelta per `kid`
+ *   (`GET /api/public/v1/anteprima/chiave`, JWK Set in memoria 10 minuti, riletto subito se arriva un `kid` nuovo);
+ *   ogni 15 minuti per utente `GET /api/public/v1/anteprima/verifica?utente=<sub>` → `{attivo}`; con `false` via il
+ *   cookie e di nuovo all'accesso; se il gestionale non risponde si chiude (di nuovo all'accesso, mai contenuti);
+ * - se manca la configurazione (chiave API, indirizzo) o la chiave pubblica non è leggibile: 403 con il segno
  *   `anteprima-riservata` (lo cerca lo script di pubblicazione), mai contenuti;
  * - `/__esci`: toglie il cookie;
  * - su tutte le risposte `X-Robots-Tag: noindex, nofollow`.
  * Senza `ANTEPRIMA` niente cambia rispetto a prima (stesso robots.txt del sito vero).
  */
-import { estraiJwk, verificaGettone } from "./anteprima-gettone";
+import { chiavePerKid, estraiChiavi, kidDelGettone, verificaGettone, type ChiavePubblica } from "./anteprima-gettone";
 import { anteprimaAttiva, normalizzaSiteUrl, variabileServer } from "./ambiente";
 
 export const SEGNO_ANTEPRIMA = "anteprima-riservata";
@@ -25,6 +30,9 @@ export const ROBOTS_NOINDEX = "noindex, nofollow";
 export const COOKIE_ANTEPRIMA = "__Host-anteprima";
 export const DURATA_SESSIONE_S = 8 * 3600;
 const CACHE_CHIAVE_MS = 10 * 60_000;
+/** Un `kid` sconosciuto fa rileggere le chiavi, ma non più di una volta al minuto (gettoni falsi a raffica). */
+const RILETTURA_KID_MS = 60_000;
+const BASE = "/api/public/v1/anteprima";
 const INTERVALLO_VERIFICA_MS = 15 * 60_000;
 
 /** robots.txt del sito vero: lo stesso testo che prima stava in public/robots.txt (indirizzo del sito dall'ambiente). */
@@ -134,12 +142,15 @@ export function configurazioneAnteprima(env?: unknown): ConfigAnteprima | null {
   }
 }
 
-/** Percorso di ritorno: solo un percorso del sito (inizia con «/», non con «//» né «/\»), altrimenti la home. */
+/**
+ * Percorso di ritorno: solo un percorso del sito (inizia con «/», non con «//» né «/\», niente spazi, barre rovesciate
+ * o caratteri di controllo, al massimo 1000 caratteri come accetta il gestionale), altrimenti la home.
+ */
 export function percorsoRitorno(valore: string | null | undefined): string {
-  if (!valore || valore.length > 2000) return "/";
+  if (!valore || valore.length > 1000) return "/";
   if (!valore.startsWith("/") || valore.startsWith("//") || valore.startsWith("/\\")) return "/";
   // eslint-disable-next-line no-control-regex
-  if (/[\u0000-\u001f\u007f\\]/.test(valore)) return "/";
+  if (/[\u0000-\u0020\u007f\\]/.test(valore)) return "/";
   return valore;
 }
 
@@ -172,7 +183,7 @@ function rimanda(location: string, cookie?: string): Response {
 
 export type Prove = { fetch?: typeof fetch; ora?: number };
 
-const chiaviInMemoria = new Map<string, { jwk: JsonWebKey; letta: number }>();
+const chiaviInMemoria = new Map<string, { chiavi: ChiavePubblica[]; letta: number }>();
 const ultimeVerifiche = new Map<string, number>();
 
 /** Solo per le prove. */
@@ -189,39 +200,51 @@ function intestazioni(cfg: ConfigAnteprima, altre?: Record<string, string>): Hea
   });
 }
 
-async function chiavePubblica(cfg: ConfigAnteprima, prove: Prove): Promise<JsonWebKey | null> {
-  const oraMs = (prove.ora ?? Date.now() / 1000) * 1000;
-  const voce = chiaviInMemoria.get(cfg.api);
-  if (voce && oraMs - voce.letta < CACHE_CHIAVE_MS) return voce.jwk;
+async function leggiChiavi(cfg: ConfigAnteprima, prove: Prove, oraMs: number): Promise<ChiavePubblica[] | null> {
   try {
-    const r = await (prove.fetch ?? fetch)(`${cfg.api}/api/public/anteprima/chiave`, {
-      headers: intestazioni(cfg),
-    });
+    const r = await (prove.fetch ?? fetch)(`${cfg.api}${BASE}/chiave`, { headers: intestazioni(cfg) });
     if (!r.ok) return null;
-    const jwk = estraiJwk(await r.json());
-    if (!jwk) return null;
-    chiaviInMemoria.set(cfg.api, { jwk, letta: oraMs });
-    return jwk;
+    const chiavi = estraiChiavi(await r.json());
+    if (chiavi.length === 0) return null;
+    chiaviInMemoria.set(cfg.api, { chiavi, letta: oraMs });
+    return chiavi;
   } catch {
     return null;
   }
 }
 
+/** Chiave pubblica per il `kid` del gettone: dalla memoria, oppure riletta (scaduta la memoria o `kid` nuovo). */
+async function chiavePubblica(
+  cfg: ConfigAnteprima,
+  kid: string | null,
+  prove: Prove,
+): Promise<{ chiave: ChiavePubblica | null; leggibile: boolean }> {
+  const oraMs = (prove.ora ?? Date.now() / 1000) * 1000;
+  const voce = chiaviInMemoria.get(cfg.api);
+  if (voce && oraMs - voce.letta < CACHE_CHIAVE_MS) {
+    const k = chiavePerKid(voce.chiavi, kid);
+    if (k || oraMs - voce.letta < RILETTURA_KID_MS) return { chiave: k, leggibile: true };
+  }
+  const chiavi = await leggiChiavi(cfg, prove, oraMs);
+  if (!chiavi) return { chiave: null, leggibile: false };
+  return { chiave: chiavePerKid(chiavi, kid), leggibile: true };
+}
+
 /** L'utente è ancora attivo nel gestionale? «errore» = gestionale non raggiungibile o risposta inattesa. */
 async function utenteAttivo(
   cfg: ConfigAnteprima,
-  gettone: string,
+  sub: string,
   prove: Prove,
 ): Promise<"si" | "no" | "errore"> {
   try {
-    const r = await (prove.fetch ?? fetch)(`${cfg.api}/api/public/anteprima/verifica`, {
-      headers: intestazioni(cfg, { "x-anteprima-token": gettone }),
+    const r = await (prove.fetch ?? fetch)(`${cfg.api}${BASE}/verifica?utente=${encodeURIComponent(sub)}`, {
+      headers: intestazioni(cfg),
     });
-    if ([401, 403, 404, 410].includes(r.status)) return "no";
     if (!r.ok) return "errore";
     const dati = (await r.json().catch(() => ({}))) as Record<string, unknown>;
-    const valore = dati["attivo"] ?? dati["active"] ?? dati["ok"];
-    return valore === false ? "no" : "si";
+    if (dati["attivo"] === true) return "si";
+    if (dati["attivo"] === false) return "no";
+    return "errore";
   } catch {
     return "errore";
   }
@@ -258,63 +281,86 @@ export async function cancelloAnteprima(
   }
 
   if (url.pathname === "/__accesso") {
-    const ritorno = percorsoRitorno(url.searchParams.get("ritorno"));
+    // Il codice monouso non deve finire nei log né nel Referer della pagina dopo.
+    const riservata = { "referrer-policy": "no-referrer", "cache-control": "no-store" };
+    const ritornoChiesto = percorsoRitorno(url.searchParams.get("ritorno"));
     const codice = url.searchParams.get("codice") ?? "";
-    if (!codice || codice.length > 500) return risposta(rimanda(indirizzoAccesso(cfg, ritorno)));
-    let gettone = "";
+    if (!codice || codice.length > 500) return risposta(rimanda(indirizzoAccesso(cfg, ritornoChiesto)));
+    let dati: { gettone?: unknown; ritorno?: unknown } = {};
     try {
-      const r = await (prove.fetch ?? fetch)(`${cfg.api}/api/public/anteprima/scambio`, {
+      const ip = request.headers.get("cf-connecting-ip");
+      const r = await (prove.fetch ?? fetch)(`${cfg.api}${BASE}/scambio`, {
         method: "POST",
-        headers: intestazioni(cfg, { "content-type": "application/json" }),
+        headers: intestazioni(cfg, {
+          "content-type": "application/json",
+          // Per il Registro accessi del gestionale: l'indirizzo del visitatore, non quello del Worker.
+          ...(ip ? { "cf-connecting-ip": ip } : {}),
+        }),
         body: JSON.stringify({ codice }),
       });
-      if (r.ok) {
-        const dati = (await r.json()) as { token?: unknown };
-        if (typeof dati.token === "string") gettone = dati.token;
-      }
+      if (r.ok) dati = (await r.json()) as typeof dati;
     } catch {
-      gettone = "";
+      dati = {};
     }
+    const gettone = typeof dati.gettone === "string" ? dati.gettone : "";
+    const nonRiuscito = () =>
+      risposta(
+        paginaSemplice(
+          400,
+          "Accesso non riuscito",
+          `<main><h1>Accesso non riuscito</h1>
+      <p>Il codice di accesso non è valido o è scaduto (vale un minuto e una volta sola).</p>
+      <p><a href="${indirizzoAccesso(cfg, ritornoChiesto)}">Riprova</a></p></main>`,
+          riservata,
+        ),
+      );
     if (!gettone) {
       console.warn("anteprima: scambio del codice non riuscito");
-      return risposta(paginaAnteprimaRiservata());
+      return nonRiuscito();
     }
-    const jwk = await chiavePubblica(cfg, prove);
-    if (!jwk) return risposta(paginaAnteprimaRiservata());
-    const esito = await verificaGettone(gettone, jwk, { iss: cfg.gestionale, ora });
+    const { chiave } = await chiavePubblica(cfg, kidDelGettone(gettone), prove);
+    if (!chiave) return risposta(paginaAnteprimaRiservata(riservata));
+    const esito = await verificaGettone(gettone, chiave, { iss: cfg.gestionale, ora });
     if (!esito.ok) {
       console.warn(`anteprima: gettone ricevuto non valido (${esito.motivo})`);
-      return risposta(paginaAnteprimaRiservata());
+      return nonRiuscito();
     }
-    ultimeVerifiche.set(gettone, ora * 1000);
+    ultimeVerifiche.set(esito.sub, ora * 1000);
     const durata = Math.max(0, Math.min(DURATA_SESSIONE_S, esito.exp - ora));
     const cookie = `${COOKIE_ANTEPRIMA}=${gettone}; Path=/; Max-Age=${durata}; HttpOnly; Secure; SameSite=Lax`;
-    return risposta(rimanda(ritorno, cookie));
+    // Si torna al percorso che dice il gestionale (è quello legato al codice), ricontrollato.
+    const ritorno = percorsoRitorno(typeof dati.ritorno === "string" ? dati.ritorno : ritornoChiesto);
+    const r = rimanda(ritorno, cookie);
+    r.headers.set("referrer-policy", "no-referrer");
+    return risposta(r);
   }
 
   const richiesto = percorsoRitorno(url.pathname + url.search);
   const gettone = leggiCookie(request, COOKIE_ANTEPRIMA);
   if (!gettone) return risposta(rimanda(indirizzoAccesso(cfg, richiesto)));
 
-  const jwk = await chiavePubblica(cfg, prove);
-  if (!jwk) {
+  const { chiave, leggibile } = await chiavePubblica(cfg, kidDelGettone(gettone), prove);
+  if (!leggibile) {
     console.warn("anteprima: chiave pubblica del gestionale non leggibile, anteprima chiusa");
     return risposta(paginaAnteprimaRiservata());
   }
-  const esito = await verificaGettone(gettone, jwk, { iss: cfg.gestionale, ora });
+  const esito = chiave
+    ? await verificaGettone(gettone, chiave, { iss: cfg.gestionale, ora })
+    : ({ ok: false, motivo: "kid sconosciuto" } as const);
   if (!esito.ok) return risposta(rimanda(indirizzoAccesso(cfg, richiesto), COOKIE_VIA));
 
-  const ultima = ultimeVerifiche.get(gettone);
+  const ultima = ultimeVerifiche.get(esito.sub);
   if (ultima === undefined || ora * 1000 - ultima >= INTERVALLO_VERIFICA_MS) {
-    const attivo = await utenteAttivo(cfg, gettone, prove);
-    if (attivo === "errore") return risposta(paginaAnteprimaRiservata());
+    const attivo = await utenteAttivo(cfg, esito.sub, prove);
+    // Gestionale che non risponde: meglio chiudere (di nuovo all'accesso, cookie tenuto) che lasciare aperto.
+    if (attivo === "errore") return risposta(rimanda(indirizzoAccesso(cfg, richiesto)));
     if (attivo === "no") {
-      ultimeVerifiche.delete(gettone);
+      ultimeVerifiche.delete(esito.sub);
       return risposta(rimanda(indirizzoAccesso(cfg, richiesto), COOKIE_VIA));
     }
-    // Tetto alla memoria: i gettoni durano 8 ore, le sessioni dello staff sono poche.
+    // Tetto alla memoria: le persone dello staff sono poche.
     if (ultimeVerifiche.size > 1000) ultimeVerifiche.clear();
-    ultimeVerifiche.set(gettone, ora * 1000);
+    ultimeVerifiche.set(esito.sub, ora * 1000);
   }
   return { tipo: "entra", nome: esito.nome };
 }

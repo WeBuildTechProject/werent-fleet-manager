@@ -8,10 +8,11 @@ import {
   SEGNO_ANTEPRIMA,
   svuotaMemoriaAnteprima,
 } from "./anteprima";
-import { estraiJwk, verificaGettone } from "./anteprima-gettone";
+import { chiavePerKid, estraiChiavi, kidDelGettone, verificaGettone } from "./anteprima-gettone";
 
-// Gestionale finto e dati inventati: chiavi Ed25519 generate qui, nessuna chiamata vera.
+// Gestionale finto e dati inventati: chiavi Ed25519 generate qui, nessuna chiamata vera. Contratti: API-SITO §3ter.
 const API = "https://gestionale.prova.test";
+const V1 = `${API}/api/public/v1/anteprima`;
 const ENV = { ANTEPRIMA: "1", WERENT_API_URL: API, WERENT_API_KEY: "chiave-sito-finta" };
 const ORA = 1_800_000_000;
 
@@ -28,7 +29,7 @@ let jwkPubblica: JsonWebKey;
 
 async function gettone(
   corpo: Record<string, unknown> = {},
-  testa: object = { alg: "EdDSA", typ: "JWT" },
+  testa: object = { alg: "EdDSA", typ: "JWT", kid: "k1" },
   privata?: CryptoKey,
 ) {
   const c = {
@@ -36,7 +37,9 @@ async function gettone(
     iss: API,
     sub: "u-7",
     name: "Ada Prova",
+    iat: ORA,
     exp: ORA + 8 * 3600,
+    jti: "00000000-0000-4000-8000-000000000001",
     ...corpo,
   };
   const h = b64url(JSON.stringify(testa));
@@ -53,13 +56,18 @@ async function gettone(
 
 /** Gestionale finto: risponde a chiave, scambio e verifica; conta le chiamate. */
 function gestionaleFinto(
-  opz: { token?: string; attivo?: boolean | "errore"; chiave?: "ok" | "rotta" } = {},
+  opz: {
+    token?: string;
+    ritorno?: string;
+    attivo?: boolean | "errore";
+    chiave?: "ok" | "rotta" | "nuova";
+  } = {},
 ) {
   const chiamate: {
     url: string;
     metodo: string;
     auth: string | null;
-    token: string | null;
+    ip: string | null;
     corpo?: string;
   }[] = [];
   const f = (async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -69,21 +77,29 @@ function gestionaleFinto(
       url,
       metodo: init?.method ?? "GET",
       auth: h.get("authorization"),
-      token: h.get("x-anteprima-token"),
+      ip: h.get("cf-connecting-ip"),
       ...(init?.body ? { corpo: String(init.body) } : {}),
     });
-    if (url === `${API}/api/public/anteprima/chiave`) {
+    if (url === `${V1}/chiave`) {
       if (opz.chiave === "rotta") return new Response("no", { status: 500 });
-      return Response.json({ keys: [{ ...jwkPubblica, kid: "k1" }] });
+      const chiave = { kty: "OKP", crv: "Ed25519", x: jwkPubblica.x, alg: "EdDSA", use: "sig" };
+      // «nuova»: il gestionale ha cambiato chiave (kid k2) dopo la prima lettura.
+      const kid = opz.chiave === "nuova" && chiamate.filter((c) => c.url === url).length > 1 ? "k2" : "k1";
+      return Response.json({ keys: [{ ...chiave, kid }] });
     }
-    if (url === `${API}/api/public/anteprima/scambio`) {
-      if (!opz.token) return Response.json({ error: "codice_non_valido" }, { status: 400 });
-      return Response.json({ token: opz.token });
+    if (url === `${V1}/scambio`) {
+      if (!opz.token)
+        return Response.json({ error: "codice_non_valido", message: "Codice non valido" }, { status: 400 });
+      return Response.json({
+        gettone: opz.token,
+        scadenza: new Date((ORA + 8 * 3600) * 1000).toISOString(),
+        ritorno: opz.ritorno ?? "/ar",
+        utente: { id: "u-7", nome: "Ada Prova" },
+      });
     }
-    if (url === `${API}/api/public/anteprima/verifica`) {
+    if (url.startsWith(`${V1}/verifica?`)) {
       if (opz.attivo === "errore") throw new Error("rete");
-      if (opz.attivo === false) return Response.json({ attivo: false }, { status: 403 });
-      return Response.json({ attivo: true });
+      return Response.json({ attivo: opz.attivo !== false });
     }
     return new Response("?", { status: 404 });
   }) as typeof fetch;
@@ -144,11 +160,20 @@ describe("gettone EdDSA del gestionale", () => {
       motivo: "algoritmo non ammesso",
     });
   });
-  it("chiave pubblica in più forme", () => {
-    expect(estraiJwk(jwkPubblica)?.x).toBe(jwkPubblica.x);
-    expect(estraiJwk({ jwk: jwkPubblica })?.x).toBe(jwkPubblica.x);
-    expect(estraiJwk({ keys: [{ kty: "RSA" }, jwkPubblica] })?.x).toBe(jwkPubblica.x);
-    expect(estraiJwk({ kty: "RSA" })).toBeNull();
+  it("typ diverso da JWT: rifiutato", async () => {
+    expect(
+      await verificaGettone(await gettone({}, { alg: "EdDSA", typ: "altro" }), jwkPubblica, attesi),
+    ).toEqual({ ok: false, motivo: "tipo non ammesso" });
+  });
+  it("JWK Set del gestionale: chiave scelta per kid", async () => {
+    const k1 = { kty: "OKP", crv: "Ed25519", x: jwkPubblica.x, kid: "k1", alg: "EdDSA", use: "sig" };
+    const chiavi = estraiChiavi({ keys: [{ kty: "RSA", kid: "r" }, k1, { ...k1, kid: "k9", use: "enc" }] });
+    expect(chiavi.map((k) => k.kid)).toEqual(["k1"]);
+    expect(chiavePerKid(chiavi, "k1")?.x).toBe(jwkPubblica.x);
+    expect(chiavePerKid(chiavi, "k2")).toBeNull();
+    expect(estraiChiavi(jwkPubblica)).toEqual([]);
+    expect(kidDelGettone(await gettone())).toBe("k1");
+    expect(kidDelGettone("a.b.c")).toBeNull();
   });
 });
 
@@ -159,6 +184,8 @@ describe("percorso di ritorno", () => {
     expect(percorsoRitorno("/\\evil.test")).toBe("/");
     expect(percorsoRitorno("https://evil.test")).toBe("/");
     expect(percorsoRitorno(null)).toBe("/");
+    expect(percorsoRitorno("/a b")).toBe("/");
+    expect(percorsoRitorno(`/${"x".repeat(1000)}`)).toBe("/");
   });
 });
 
@@ -195,13 +222,13 @@ describe("cancello dell'anteprima", () => {
     }
   });
 
-  it("/__accesso: scambia il codice con la chiave API, mette il cookie e torna al percorso", async () => {
+  it("/__accesso: scambia il codice con la chiave API, mette il cookie e torna al ritorno della risposta", async () => {
     const tok = await gettone();
-    const { f, chiamate } = gestionaleFinto({ token: tok });
-    const e = await cancelloAnteprima(req("/__accesso?codice=abc123&ritorno=%2Far"), ENV, {
-      fetch: f,
-      ora: ORA,
+    const { f, chiamate } = gestionaleFinto({ token: tok, ritorno: "/ar" });
+    const richiesta = new Request("https://anteprima.werentsrl.com/__accesso?codice=abc123&ritorno=%2Fen", {
+      headers: { "cf-connecting-ip": "203.0.113.9" },
     });
+    const e = await cancelloAnteprima(richiesta, ENV, { fetch: f, ora: ORA });
     if (e.tipo !== "risposta") throw new Error("atteso 302");
     expect(e.risposta.status).toBe(302);
     expect(e.risposta.headers.get("location")).toBe("/ar");
@@ -212,15 +239,18 @@ describe("cancello dell'anteprima", () => {
     expect(cookie).toMatch(/SameSite=Lax/);
     expect(cookie).toMatch(/Path=\//);
     expect(cookie).toMatch(/Max-Age=28800/);
-    const scambio = chiamate.find((c) => c.url.endsWith("/scambio"))!;
+    expect(e.risposta.headers.get("referrer-policy")).toBe("no-referrer");
+    expect(e.risposta.headers.get("cache-control")).toBe("no-store");
+    const scambio = chiamate.find((c) => c.url === `${V1}/scambio`)!;
     expect(scambio.metodo).toBe("POST");
+    expect(scambio.ip).toBe("203.0.113.9");
     expect(scambio.auth).toBe("Bearer chiave-sito-finta");
     expect(JSON.parse(scambio.corpo!)).toEqual({ codice: "abc123" });
   });
 
-  it("/__accesso con ritorno esterno torna alla home; codice non valido: 403", async () => {
-    const { f } = gestionaleFinto({ token: await gettone() });
-    const e = await cancelloAnteprima(req("/__accesso?codice=abc&ritorno=%2F%2Fevil.test"), ENV, {
+  it("/__accesso con ritorno esterno torna alla home; codice non valido: «Accesso non riuscito»", async () => {
+    const { f } = gestionaleFinto({ token: await gettone(), ritorno: "//evil.test" });
+    const e = await cancelloAnteprima(req("/__accesso?codice=abc&ritorno=%2Fen"), ENV, {
       fetch: f,
       ora: ORA,
     });
@@ -232,7 +262,12 @@ describe("cancello dell'anteprima", () => {
       ora: ORA,
     });
     if (e2.tipo !== "risposta") throw new Error();
-    expect(e2.risposta.status).toBe(403);
+    expect(e2.risposta.status).toBe(400);
+    expect(e2.risposta.headers.get("referrer-policy")).toBe("no-referrer");
+    const testo = await e2.risposta.text();
+    expect(testo).toContain("Accesso non riuscito");
+    expect(testo).toContain(`${API}/anteprima-accesso?ritorno=%2F`);
+    expect(testo).not.toContain("sbagliato");
   });
 
   it("cookie valido: entra; verifica col gestionale al più ogni 15 minuti", async () => {
@@ -243,9 +278,9 @@ describe("cancello dell'anteprima", () => {
       nome: "Ada Prova",
     });
     await cancelloAnteprima(req("/en", tok), ENV, { fetch: f, ora: ORA + 600 });
-    const verifiche = () => chiamate.filter((c) => c.url.endsWith("/verifica"));
+    const verifiche = () => chiamate.filter((c) => c.url.startsWith(`${V1}/verifica`));
     expect(verifiche()).toHaveLength(1);
-    expect(verifiche()[0]!.token).toBe(tok);
+    expect(verifiche()[0]!.url).toBe(`${V1}/verifica?utente=u-7`);
     expect(verifiche()[0]!.auth).toBe("Bearer chiave-sito-finta");
     await cancelloAnteprima(req("/", tok), ENV, { fetch: f, ora: ORA + 15 * 60 });
     expect(verifiche()).toHaveLength(2);
@@ -276,12 +311,30 @@ describe("cancello dell'anteprima", () => {
     }
   });
 
-  it("gestionale non raggiungibile o chiave pubblica non leggibile: 403", async () => {
+  it("kid nuovo del gestionale: chiavi rilette; kid sconosciuto: di nuovo all'accesso", async () => {
+    const { f, chiamate } = gestionaleFinto({ chiave: "nuova" });
+    expect((await cancelloAnteprima(req("/", await gettone()), ENV, { fetch: f, ora: ORA })).tipo).toBe("entra");
+    const nuovo = await gettone({}, { alg: "EdDSA", typ: "JWT", kid: "k2" });
+    expect(
+      (await cancelloAnteprima(req("/", nuovo), ENV, { fetch: f, ora: ORA + 120 })).tipo,
+    ).toBe("entra");
+    expect(chiamate.filter((c) => c.url === `${V1}/chiave`)).toHaveLength(2);
+    const ignoto = await gettone({}, { alg: "EdDSA", typ: "JWT", kid: "k9" });
+    const e = await cancelloAnteprima(req("/", ignoto), ENV, { fetch: f, ora: ORA + 130 });
+    if (e.tipo !== "risposta") throw new Error();
+    expect(e.risposta.status).toBe(302);
+    // entro un minuto dall'ultima lettura un kid ignoto non fa rileggere (niente raffiche verso il gestionale)
+    expect(chiamate.filter((c) => c.url === `${V1}/chiave`)).toHaveLength(2);
+  });
+
+  it("gestionale che non risponde alla verifica: si chiude (di nuovo all'accesso); chiave illeggibile: 403", async () => {
     const tok = await gettone();
     const { f } = gestionaleFinto({ attivo: "errore" });
     const e = await cancelloAnteprima(req("/", tok), ENV, { fetch: f, ora: ORA });
     if (e.tipo !== "risposta") throw new Error();
-    expect(e.risposta.status).toBe(403);
+    expect(e.risposta.status).toBe(302);
+    expect(e.risposta.headers.get("location")).toContain("/anteprima-accesso?ritorno=%2F");
+    expect(await e.risposta.text()).toBe("");
     svuotaMemoriaAnteprima();
     const { f: f2 } = gestionaleFinto({ chiave: "rotta" });
     const e2 = await cancelloAnteprima(req("/", tok), ENV, { fetch: f2, ora: ORA });

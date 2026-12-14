@@ -2,8 +2,10 @@
  * Gettone dell'anteprima rilasciato dal gestionale (decisione del responsabile del 14/12/2026: l'anteprima si apre
  * solo a chi ha un account del gestionale, con login e 2FA del gestionale; niente Cloudflare Access).
  *
- * Gettone compatto JWT firmato EdDSA (Ed25519): `aud` = "anteprima", `iss` = indirizzo del gestionale, `sub` (id
- * utente), `name`, `exp` (8 ore). Si controlla con WebCrypto contro la chiave pubblica JWK del gestionale.
+ * Contratto del gestionale (API-SITO §3ter, 1.0.256): JWT compatto firmato EdDSA (Ed25519), intestazione
+ * `{"alg":"EdDSA","typ":"JWT","kid"}`, dati `{"iss":"https://gestionale.werentsrl.com","aud":"anteprima","sub","name",
+ * "iat","exp","jti"}` (8 ore). Si controlla con WebCrypto contro la chiave pubblica del gestionale scelta per `kid`
+ * nel JWK Set di `GET /api/public/v1/anteprima/chiave`.
  */
 
 export type DatiGettone = { sub: string; nome: string; exp: number };
@@ -27,20 +29,38 @@ function leggiJson(parte: string): Record<string, unknown> | null {
   }
 }
 
-/** La chiave pubblica può arrivare come JWK, come `{ jwk }` o come `{ keys: [...] }`: si prende la prima Ed25519. */
-export function estraiJwk(dati: unknown): JsonWebKey | null {
-  if (!dati || typeof dati !== "object") return null;
+export type ChiavePubblica = JsonWebKey & { kid?: string };
+
+/** Chiavi Ed25519 del JWK Set del gestionale (`{"keys":[{kty,crv,x,kid,alg,use}]}`); le altre si scartano. */
+export function estraiChiavi(dati: unknown): ChiavePubblica[] {
+  if (!dati || typeof dati !== "object") return [];
   const o = dati as Record<string, unknown>;
-  const candidati: unknown[] = Array.isArray(o["keys"])
-    ? (o["keys"] as unknown[])
-    : [o["jwk"] ?? o];
-  for (const c of candidati) {
-    if (c && typeof c === "object") {
-      const k = c as JsonWebKey;
-      if (k.kty === "OKP" && k.crv === "Ed25519" && typeof k.x === "string") return k;
-    }
-  }
-  return null;
+  const candidati: unknown[] = Array.isArray(o["keys"]) ? (o["keys"] as unknown[]) : [];
+  return candidati.filter((c): c is ChiavePubblica => {
+    if (!c || typeof c !== "object") return false;
+    const k = c as ChiavePubblica;
+    return (
+      k.kty === "OKP" &&
+      k.crv === "Ed25519" &&
+      typeof k.x === "string" &&
+      (k.use === undefined || k.use === "sig") &&
+      (k.alg === undefined || k.alg === "EdDSA")
+    );
+  });
+}
+
+/** La chiave con il `kid` dell'intestazione; senza `kid` nel gettone vale solo se il gestionale ne ha una sola. */
+export function chiavePerKid(chiavi: ChiavePubblica[], kid: string | null): ChiavePubblica | null {
+  if (kid) return chiavi.find((k) => k.kid === kid) ?? null;
+  return chiavi.length === 1 ? chiavi[0]! : null;
+}
+
+/** `kid` dell'intestazione del gettone (prima della verifica: serve solo a scegliere la chiave). */
+export function kidDelGettone(gettone: string | null | undefined): string | null {
+  const h = gettone?.split(".")[0];
+  if (!h || !/^[A-Za-z0-9_-]+$/.test(h)) return null;
+  const kid = leggiJson(h)?.["kid"];
+  return typeof kid === "string" && kid.length > 0 && kid.length <= 200 ? kid : null;
 }
 
 export async function verificaGettone(
@@ -58,6 +78,7 @@ export async function verificaGettone(
   if (!testa || !corpo) return { ok: false, motivo: "gettone malformato" };
   // Solo EdDSA: «none», RS256 o algoritmi simmetrici non si accettano mai.
   if (testa["alg"] !== "EdDSA") return { ok: false, motivo: "algoritmo non ammesso" };
+  if (testa["typ"] !== undefined && testa["typ"] !== "JWT") return { ok: false, motivo: "tipo non ammesso" };
 
   if (typeof jwk.x !== "string") return { ok: false, motivo: "chiave pubblica non valida" };
   const materiale: JsonWebKey = { kty: "OKP", crv: "Ed25519", x: jwk.x, ext: true };
