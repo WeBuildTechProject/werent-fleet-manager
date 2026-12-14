@@ -1,7 +1,12 @@
 import "./lib/error-capture";
 
 import { HOST_ANTEPRIMA, anteprimaAttiva, normalizzaSiteUrl, variabileServer } from "./lib/ambiente";
-import { ROBOTS_NOINDEX, cancelloAnteprima, rispostaRobots } from "./lib/anteprima";
+import {
+  ROBOTS_NOINDEX,
+  cancelloAnteprima,
+  conUtenteNellaPagina,
+  rispostaRobots,
+} from "./lib/anteprima";
 import { consumeLastCapturedError } from "./lib/error-capture";
 import { creaSitemap } from "./lib/sitemap";
 import { renderErrorPage } from "./lib/error-page";
@@ -88,8 +93,11 @@ function withSecurityHeaders(response: Response, request: Request, env: unknown)
   headers.set("x-dns-prefetch-control", "off");
   headers.set("x-permitted-cross-domain-policies", "none");
 
-  // Anteprima: nessuna pagina va indicizzata, qualunque sia la risposta.
-  if (anteprimaAttiva(env)) headers.set("x-robots-tag", ROBOTS_NOINDEX);
+  // Anteprima: nessuna pagina va indicizzata né tenuta in cache condivise, qualunque sia la risposta.
+  if (anteprimaAttiva(env)) {
+    headers.set("x-robots-tag", ROBOTS_NOINDEX);
+    headers.set("cache-control", "private, no-store");
+  }
 
   if (isProduction) {
     headers.set("strict-transport-security", "max-age=63072000; includeSubDomains; preload");
@@ -175,8 +183,9 @@ export default {
       if (new URL(request.url).pathname === "/robots.txt") {
         return withSecurityHeaders(rispostaRobots(env), request, env);
       }
-      const blocked = await cancelloAnteprima(request, env);
-      if (blocked) return withSecurityHeaders(blocked, request, env);
+      // Anteprima (ANTEPRIMA=1): solo chi è entrato con l'account del gestionale (src/lib/anteprima.ts).
+      const gate = await cancelloAnteprima(request, env);
+      if (gate.tipo === "risposta") return withSecurityHeaders(gate.risposta, request, env);
 
       const italian = italianPrefixRedirect(request);
       if (italian) return withSecurityHeaders(italian, request, env);
@@ -192,8 +201,15 @@ export default {
       }
 
       const handler = await getServerEntry();
-      const response = await handler.fetch(request, env, ctx);
-      return withSecurityHeaders(await normalizeCatastrophicSsrResponse(response), request, env);
+      let response = await normalizeCatastrophicSsrResponse(await handler.fetch(request, env, ctx));
+      if (gate.tipo === "entra" && (response.headers.get("content-type") ?? "").includes("text/html")) {
+        // Nome di chi è entrato, per il nastro dell'anteprima (solo nell'anteprima, pagine poco visitate).
+        const html = conUtenteNellaPagina(await response.text(), gate.nome);
+        const headers = new Headers(response.headers);
+        headers.delete("content-length");
+        response = new Response(html, { status: response.status, statusText: response.statusText, headers });
+      }
+      return withSecurityHeaders(response, request, env);
     } catch (error) {
       console.error(error);
       const headers = new Headers({ "content-type": "text/html; charset=utf-8" });

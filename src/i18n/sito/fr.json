@@ -1,5 +1,7 @@
 {
-  "sito.anteprima.nastro": "Aperçu du nouveau site — prix réels, réservations de test",
+  "sito.anteprima.nastro": "Aperçu du nouveau site",
+  "sito.anteprima.accesso_come": "connecté en tant que {nome}",
+  "sito.anteprima.esci": "Se déconnecter",
   "sito.home.descrizione": "Location de voitures et d'utilitaires WeRent à Cagliari Elmas, Olbia et Milan Linate : réservez en ligne et consultez le prix total avant de confirmer.",
   "sito.in_arrivo.testo": "Cette partie du nouveau site est en préparation. En attendant, vous pouvez nous écrire ou nous appeler : nos coordonnées sont sur la page Contact.",
   "sito.chiudi": "Fermer"

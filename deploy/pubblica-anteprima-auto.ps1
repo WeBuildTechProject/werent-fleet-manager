@@ -6,9 +6,11 @@
 # (Worker werent-fleet-manager, www.werentsrl.com) non si tocca: passa al nuovo sito solo con il «via» del responsabile.
 # Ramo prenotazione-nativa (dove si rifa' il sito), compilazione normale (motore del gestionale). La configurazione
 # generata dalla compilazione viene riscritta: nome, un solo indirizzo, niente workers.dev ne' anteprime, ANTEPRIMA=1.
-# Con ANTEPRIMA=1 il sito risponde solo a chi passa da Cloudflare Access (controllo del gettone di Access nel Worker) e
-# dice ai motori di ricerca di non indicizzare: anche senza Access configurato, l'anteprima resta chiusa.
-# Dopo il deploy: la pagina NON deve rispondere 200 a chi non e' passato da Access (deve chiedere l'accesso o rifiutare).
+# Con ANTEPRIMA=1 il sito risponde solo a chi e' entrato con l'account del gestionale (login e 2FA del gestionale,
+# decisione del responsabile del 14/12/2026, niente Cloudflare Access): senza il cookie dell'anteprima il Worker manda
+# alla pagina d'accesso del gestionale (302); se manca qualcosa (chiave API, gestionale non raggiungibile) rifiuta (403
+# "anteprima-riservata"). Dice sempre ai motori di ricerca di non indicizzare. Codice: src/lib/anteprima.ts.
+# Dopo il deploy: la pagina NON deve rispondere 200 a chi non e' entrato (deve mandare all'accesso o rifiutare).
 # Se risponde aperta: ritorno automatico alla versione di prima (o ritiro dell'indirizzo) e STOP.
 # Esito: 0 pubblicato; 1 fermo prima del deploy; 2 deploy non riuscito; 3 controllo fallito e TORNATO INDIETRO (STOP);
 # 4 controllo fallito e ritorno non riuscito (URGENTE).
@@ -51,8 +53,9 @@ function Passo([string]$nome, [string]$comando) {
   $out | Select-Object -Last 8 | ForEach-Object { Write-Host "  $_" }
   return @{ rc = $rc; out = ($out -join "`n") }
 }
-# L'anteprima e' "chiusa" se chi non e' passato da Access viene mandato al login di Access (302/303 verso
-# cloudflareaccess.com) oppure rifiutato dal Worker (403 con il segno "anteprima-riservata"). "Aperta" = 200.
+# L'anteprima e' "chiusa" se chi non e' entrato viene mandato all'accesso del gestionale (302 con Location che inizia
+# con https://gestionale.werentsrl.com/anteprima-accesso) oppure rifiutato dal Worker (403 con il segno
+# "anteprima-riservata"). "Aperta" = 200.
 function StatoAnteprima {
   for ($i = 1; $i -le 4; $i++) {
     try {
@@ -63,7 +66,7 @@ function StatoAnteprima {
         $code = [int]$resp.StatusCode; $loc = $resp.Headers["Location"]
         $corpo = ""; try { $corpo = (New-Object IO.StreamReader($resp.GetResponseStream())).ReadToEnd() } catch { }
         $resp.Close()
-        if (($code -eq 302 -or $code -eq 303) -and $loc -match "cloudflareaccess\.com") { return "chiusa-access" }
+        if ($code -eq 302 -and $loc -and $loc.StartsWith("https://gestionale.werentsrl.com/anteprima-accesso")) { return "chiusa-gestionale" }
         if ($code -eq 403 -and $corpo -match "anteprima-riservata") { return "chiusa-worker" }
         if ($code -eq 200) { return "APERTA" }
         $ultimo = "risposta $code"
@@ -111,6 +114,8 @@ $j | Add-Member -Force -NotePropertyName preview_urls -NotePropertyValue $false
 if (-not $j.vars) { $j | Add-Member -Force -NotePropertyName vars -NotePropertyValue ([pscustomobject]@{}) }
 $j.vars | Add-Member -Force -NotePropertyName ANTEPRIMA -NotePropertyValue "1"
 $j.vars | Add-Member -Force -NotePropertyName WERENT_API_URL -NotePropertyValue "https://gestionale.werentsrl.com"
+# canonical, hreflang e sitemap dell'anteprima puntano all'anteprima (src/lib/ambiente.ts)
+$j.vars | Add-Member -Force -NotePropertyName SITE_URL -NotePropertyValue $Sito
 foreach ($p in @("route", "zone_id")) { if ($j.PSObject.Properties[$p]) { $j.PSObject.Properties.Remove($p) } }
 [IO.File]::WriteAllText((Resolve-Path $conf), ($j | ConvertTo-Json -Depth 20), [Text.UTF8Encoding]::new($false))
 $ric = Get-Content $conf -Raw | ConvertFrom-Json

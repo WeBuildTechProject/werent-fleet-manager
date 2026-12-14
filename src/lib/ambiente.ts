@@ -11,7 +11,12 @@ export const SITE_URL_PREDEFINITO = "https://www.werentsrl.com";
 /** Indirizzo fisso dell'anteprima (`deploy/pubblica-anteprima-auto.ps1`): le stesse regole di sicurezza del sito vero. */
 export const HOST_ANTEPRIMA = "anteprima.werentsrl.com";
 
-export type AmbienteSito = { siteUrl: string; anteprima: boolean };
+export type AmbienteSito = {
+  siteUrl: string;
+  anteprima: boolean;
+  /** Solo nell'anteprima: nome di chi è entrato con l'account del gestionale (lo aggiunge src/server.ts). */
+  utente?: string;
+};
 
 declare global {
   interface Window {
