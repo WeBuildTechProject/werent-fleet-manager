@@ -24,6 +24,7 @@
  */
 import { chiavePerKid, estraiChiavi, kidDelGettone, verificaGettone, type ChiavePubblica } from "./anteprima-gettone";
 import { HOST_ANTEPRIMA, anteprimaAttiva, normalizzaSiteUrl, variabileServer } from "./ambiente";
+import { intestazioniVisitatore } from "./sito/visitatore";
 
 export const SEGNO_ANTEPRIMA = "anteprima-riservata";
 export const ROBOTS_NOINDEX = "noindex, nofollow";
@@ -141,6 +142,8 @@ export type ConfigAnteprima = {
   chiaveApi: string;
   /** Origine del gestionale: emittente atteso del gettone e indirizzo della pagina d'accesso. */
   gestionale: string;
+  /** Indirizzo del visitatore (`CF-Connecting-IP` della richiesta), per le chiamate al gestionale. */
+  visitatore?: string | null;
 };
 
 export function configurazioneAnteprima(env?: unknown): ConfigAnteprima | null {
@@ -210,6 +213,9 @@ function intestazioni(cfg: ConfigAnteprima, altre?: Record<string, string>): Hea
   return new Headers({
     authorization: `Bearer ${cfg.chiaveApi}`,
     accept: "application/json",
+    // (gestionale 1.0.258, API-SITO §3quater) Indirizzo del visitatore in ogni chiamata, anche in `X-Werent-Visitor`:
+    // per il Registro accessi e i limiti del gestionale conta il visitatore, non il Worker.
+    ...intestazioniVisitatore(cfg.visitatore),
     ...altre,
   });
 }
@@ -280,7 +286,8 @@ export async function cancelloAnteprima(
 ): Promise<EsitoCancello> {
   if (!anteprimaPerRichiesta(request, env)) return { tipo: "libero" };
   const url = new URL(request.url);
-  const cfg = configurazioneAnteprima(env);
+  const base = configurazioneAnteprima(env);
+  const cfg = base && { ...base, visitatore: request.headers.get("cf-connecting-ip") };
   const risposta = (r: Response): EsitoCancello => ({ tipo: "risposta", risposta: r });
   if (!cfg) {
     console.warn("anteprima: WERENT_API_URL o WERENT_API_KEY mancanti, anteprima chiusa");
@@ -302,14 +309,10 @@ export async function cancelloAnteprima(
     if (!codice || codice.length > 500) return risposta(rimanda(indirizzoAccesso(cfg, ritornoChiesto)));
     let dati: { gettone?: unknown; ritorno?: unknown } = {};
     try {
-      const ip = request.headers.get("cf-connecting-ip");
+      // L'indirizzo del visitatore (per il Registro accessi del gestionale) lo aggiunge `intestazioni`.
       const r = await (prove.fetch ?? fetch)(`${cfg.api}${BASE}/scambio`, {
         method: "POST",
-        headers: intestazioni(cfg, {
-          "content-type": "application/json",
-          // Per il Registro accessi del gestionale: l'indirizzo del visitatore, non quello del Worker.
-          ...(ip ? { "cf-connecting-ip": ip } : {}),
-        }),
+        headers: intestazioni(cfg, { "content-type": "application/json" }),
         body: JSON.stringify({ codice }),
       });
       if (r.ok) dati = (await r.json()) as typeof dati;

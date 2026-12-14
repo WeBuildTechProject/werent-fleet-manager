@@ -8,7 +8,7 @@
  * - Turnstile: il gettone lo verifica il gestionale (chiave pubblica da `/config`); qui si passa e basta.
  * - Campo trappola: se arriva pieno è un programma; risposta di successo come le altre, senza chiamare il gestionale.
  * - Limite per visitatore anche qui (5 ogni 10 minuti, come il gestionale): il gestionale conta per visitatore grazie
- *   a `CF-Connecting-IP`, che werentApi manda sempre.
+ *   a `X-Werent-Visitor` (e `CF-Connecting-IP`), che werentApi manda sempre (gestionale 1.0.258).
  * - Gestionale che non risponde o errore interno: `unreachable`. La pagina mostra l'errore con booking@ e i campi
  *   restano scritti.
  */

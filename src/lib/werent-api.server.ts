@@ -10,6 +10,7 @@
 import { createServerOnlyFn } from "@tanstack/react-start";
 
 import { clientIp } from "@/lib/antispam.server";
+import { intestazioniVisitatore } from "@/lib/sito/visitatore";
 
 /** Indirizzo del visitatore: solo nel server (nel pacchetto del browser questa parte non c'è). */
 const ipVisitatore = createServerOnlyFn(() => clientIp());
@@ -45,8 +46,8 @@ export async function werentApi<T>(
   const { url, key } = settings();
   // (1.0.257, API-SITO §3quater) Indirizzo del visitatore in ogni chiamata: il gestionale conta i limiti per visitatore
   // su questo (senza, conterebbe tutto il sito come un solo visitatore). Fuori da Cloudflare (sviluppo) non c'è.
-  const ip = ipVisitatore();
-  const visitatore: Record<string, string> = ip && ip !== "locale" ? { "cf-connecting-ip": ip } : {};
+  // (gestionale 1.0.258) Anche in `X-Werent-Visitor`, che passa intatta anche se il gestionale è dietro Cloudflare.
+  const visitatore = intestazioniVisitatore(ipVisitatore());
   let res: Response;
   try {
     res = await fetch(`${url}/api/public/v1${path}`, {

@@ -72,6 +72,7 @@ function gestionaleFinto(
     metodo: string;
     auth: string | null;
     ip: string | null;
+    visitatore: string | null;
     corpo?: string;
   }[] = [];
   const f = (async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -82,6 +83,7 @@ function gestionaleFinto(
       metodo: init?.method ?? "GET",
       auth: h.get("authorization"),
       ip: h.get("cf-connecting-ip"),
+      visitatore: h.get("x-werent-visitor"),
       ...(init?.body ? { corpo: String(init.body) } : {}),
     });
     if (url === `${V1}/chiave`) {
@@ -277,6 +279,9 @@ describe("cancello dell'anteprima", () => {
     const scambio = chiamate.find((c) => c.url === `${V1}/scambio`)!;
     expect(scambio.metodo).toBe("POST");
     expect(scambio.ip).toBe("203.0.113.9");
+    // (gestionale 1.0.258) Anche in X-Werent-Visitor, in tutte le chiamate (chiave pubblica compresa).
+    expect(scambio.visitatore).toBe("203.0.113.9");
+    for (const c of chiamate) expect(c.visitatore).toBe("203.0.113.9");
     expect(scambio.auth).toBe("Bearer chiave-sito-finta");
     expect(JSON.parse(scambio.corpo!)).toEqual({ codice: "abc123" });
   });
@@ -319,6 +324,24 @@ describe("cancello dell'anteprima", () => {
     expect(verifiche()).toHaveLength(2);
     // chiave pubblica: letta all'inizio e di nuovo dopo 10 minuti (non a ogni richiesta)
     expect(chiamate.filter((c) => c.url.endsWith("/chiave"))).toHaveLength(2);
+  });
+
+  it("verifica col gestionale: X-Werent-Visitor solo da CF-Connecting-IP, mai da X-Forwarded-For", async () => {
+    const tok = await gettone();
+    const { f, chiamate } = gestionaleFinto({ attivo: true });
+    const con = (h: Record<string, string>) =>
+      new Request("https://anteprima.werentsrl.com/", { headers: { cookie: `__Host-anteprima=${tok}`, ...h } });
+    await cancelloAnteprima(con({ "cf-connecting-ip": "2001:db8::7", "x-forwarded-for": "9.9.9.9" }), ENV, {
+      fetch: f,
+      ora: ORA,
+    });
+    expect(chiamate.length).toBeGreaterThan(0);
+    for (const c of chiamate) expect([c.visitatore, c.ip]).toEqual(["2001:db8::7", "2001:db8::7"]);
+    svuotaMemoriaAnteprima();
+    chiamate.length = 0;
+    await cancelloAnteprima(con({ "x-forwarded-for": "9.9.9.9" }), ENV, { fetch: f, ora: ORA });
+    expect(chiamate.length).toBeGreaterThan(0);
+    for (const c of chiamate) expect([c.visitatore, c.ip]).toEqual([null, null]);
   });
 
   it("utente non più attivo: via il cookie e 302 all'accesso", async () => {
