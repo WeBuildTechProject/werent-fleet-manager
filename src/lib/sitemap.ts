@@ -54,13 +54,24 @@ export function ePaginaMultilingua(percorso: string): boolean {
   );
 }
 
-/** Pagine di prima, solo in italiano: indirizzi invariati (atterraggi di Google Ads compresi). */
-export const PAGINE_SOLO_ITALIANO: Voce[] = [
-  { percorso: "/flotta", frequenza: "weekly", priorita: "0.9" },
-  { percorso: "/prenota", frequenza: "weekly", priorita: "0.9" },
-  { percorso: "/noleggio-auto", frequenza: "weekly", priorita: "0.9" },
-  { percorso: "/noleggio-van", frequenza: "weekly", priorita: "0.9" },
-];
+/**
+ * Pagine di prima, solo in italiano. (revisione del 14/12/2026, punto medio) Vuota: /flotta, /prenota, /noleggio-auto,
+ * /noleggio-van e /noleggio-veicoli-commerciali dicevano numeri che il gestionale non conferma e ora sono 301 verso le
+ * pagine nuove (src/routes/*.tsx); un indirizzo che risponde 301 non va nella sitemap.
+ */
+export const PAGINE_SOLO_ITALIANO: Voce[] = [];
+
+/** Pagine di prima diventate 301 (fuori dalla sitemap): le controlla la prova della sitemap. */
+export const PAGINE_DI_PRIMA_RIMANDATE = [
+  "/flotta",
+  "/prenota",
+  "/noleggio-auto",
+  "/noleggio-van",
+  "/noleggio-veicoli-commerciali",
+  "/business",
+  "/dove-siamo",
+  "/veicoli-commerciali",
+] as const;
 
 function esc(s: string): string {
   return s

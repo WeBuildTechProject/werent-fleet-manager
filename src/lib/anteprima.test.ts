@@ -1,8 +1,12 @@
 import { beforeEach, describe, expect, it } from "vitest";
 
 import {
+  COLLEGAMENTO_FILE_ANTEPRIMA,
+  anteprimaPerRichiesta,
   cancelloAnteprima,
   conUtenteNellaPagina,
+  fileStaticiAnteprima,
+  percorsoDiFile,
   percorsoRitorno,
   rispostaRobots,
   SEGNO_ANTEPRIMA,
@@ -160,6 +164,19 @@ describe("gettone EdDSA del gestionale", () => {
       motivo: "algoritmo non ammesso",
     });
   });
+  // (revisione del 14/12/2026, punto basso) Gettoni «del futuro»: iat oltre 60 secondi, nbf non ancora valido.
+  it("iat nel futuro (oltre 60 s) o mancante, nbf non ancora valido: rifiutati; entro la tolleranza: accettati", async () => {
+    const v = async (corpo: Record<string, unknown>) =>
+      verificaGettone(await gettone(corpo), jwkPubblica, attesi);
+    expect(await v({ iat: ORA + 61 })).toEqual({ ok: false, motivo: "gettone emesso nel futuro" });
+    expect((await v({ iat: ORA + 60 })).ok).toBe(true);
+    expect(await v({ iat: undefined })).toEqual({ ok: false, motivo: "gettone emesso nel futuro" });
+    expect(await v({ iat: "adesso" })).toEqual({ ok: false, motivo: "gettone emesso nel futuro" });
+    expect(await v({ nbf: ORA + 61 })).toEqual({ ok: false, motivo: "gettone non ancora valido" });
+    expect(await v({ nbf: "dopo" })).toEqual({ ok: false, motivo: "gettone non ancora valido" });
+    expect((await v({ nbf: ORA + 30 })).ok).toBe(true);
+    expect((await v({ nbf: ORA - 10 })).ok).toBe(true);
+  });
   it("typ diverso da JWT: rifiutato", async () => {
     expect(
       await verificaGettone(await gettone({}, { alg: "EdDSA", typ: "altro" }), jwkPubblica, attesi),
@@ -190,12 +207,28 @@ describe("percorso di ritorno", () => {
 });
 
 describe("cancello dell'anteprima", () => {
-  it("senza ANTEPRIMA non fa niente (comportamento di oggi)", async () => {
+  it("senza ANTEPRIMA, sul sito vero, non fa niente (comportamento di oggi)", async () => {
     const { f, chiamate } = gestionaleFinto();
+    const www = new Request("https://www.werentsrl.com/");
     expect(
-      await cancelloAnteprima(req("/"), { ...ENV, ANTEPRIMA: undefined }, { fetch: f, ora: ORA }),
+      await cancelloAnteprima(www, { ...ENV, ANTEPRIMA: undefined }, { fetch: f, ora: ORA }),
     ).toEqual({ tipo: "libero" });
     expect(chiamate).toHaveLength(0);
+  });
+
+  // (revisione del 14/12/2026, punto basso) L'indirizzo dell'anteprima accende il cancello anche senza ANTEPRIMA=1.
+  it("indirizzo dell'anteprima senza ANTEPRIMA: cancello acceso lo stesso (302 o 403, mai libero)", async () => {
+    const { f } = gestionaleFinto();
+    const e = await cancelloAnteprima(req("/llms.txt"), { ...ENV, ANTEPRIMA: undefined }, { fetch: f, ora: ORA });
+    expect(e.tipo).toBe("risposta");
+    if (e.tipo !== "risposta") return;
+    expect(e.risposta.status).toBe(302);
+    expect(e.risposta.headers.get("location")).toBe(`${API}/anteprima-accesso?ritorno=%2Fllms.txt`);
+    const senzaChiave = await cancelloAnteprima(req("/"), { WERENT_API_URL: API }, { fetch: f, ora: ORA });
+    expect(senzaChiave.tipo === "risposta" && senzaChiave.risposta.status).toBe(403);
+    expect(anteprimaPerRichiesta(req("/"), {})).toBe(true);
+    expect(anteprimaPerRichiesta(new Request("https://www.werentsrl.com/"), {})).toBe(false);
+    expect(anteprimaPerRichiesta(new Request("https://www.werentsrl.com/"), { ANTEPRIMA: "1" })).toBe(true);
   });
 
   it("senza cookie: 302 all'accesso del gestionale con il percorso, noindex, nessun contenuto", async () => {
@@ -368,5 +401,34 @@ describe("robots.txt", () => {
     const r = rispostaRobots({ ANTEPRIMA: "1" });
     expect(await r.text()).toBe("User-agent: *\nDisallow: /\n");
     expect(r.headers.get("x-robots-tag")).toBe("noindex, nofollow");
+  });
+  it("indirizzo dell'anteprima senza ANTEPRIMA: chiude tutto lo stesso", async () => {
+    const r = rispostaRobots({}, req("/robots.txt"));
+    expect(await r.text()).toBe("User-agent: *\nDisallow: /\n");
+  });
+});
+
+describe("file statici dell'anteprima", () => {
+  it("solo percorsi con estensione cercati tra i file", () => {
+    for (const p of ["/llms.txt", "/img/ai/foto.avif", "/assets/x-1a2B.js", "/font/inter-latin.woff2", "/favicon.ico"])
+      expect(percorsoDiFile(p)).toBe(true);
+    for (const p of ["/", "/furgoni", "/en/sedi/cag", "/prenota/auto", "/img/"]) expect(percorsoDiFile(p)).toBe(false);
+  });
+  it("collegamento ASSETS_ANTEPRIMA da env, dalla richiesta (nitro) o da globalThis.__env__; ASSETS non vale", () => {
+    const servizio = { fetch: async () => new Response("x") };
+    const r = req("/llms.txt");
+    expect(fileStaticiAnteprima(r, { [COLLEGAMENTO_FILE_ANTEPRIMA]: servizio })).toBe(servizio);
+    expect(fileStaticiAnteprima(r, { ASSETS: servizio })).toBeNull();
+    const conRuntime = Object.assign(req("/llms.txt"), {
+      runtime: { cloudflare: { env: { [COLLEGAMENTO_FILE_ANTEPRIMA]: servizio } } },
+    });
+    expect(fileStaticiAnteprima(conRuntime, undefined)).toBe(servizio);
+    const g = globalThis as { __env__?: unknown };
+    g.__env__ = { [COLLEGAMENTO_FILE_ANTEPRIMA]: servizio };
+    try {
+      expect(fileStaticiAnteprima(r, undefined)).toBe(servizio);
+    } finally {
+      delete g.__env__;
+    }
   });
 });

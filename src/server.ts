@@ -1,10 +1,13 @@
 import "./lib/error-capture";
 
-import { HOST_ANTEPRIMA, anteprimaAttiva, normalizzaSiteUrl, variabileServer } from "./lib/ambiente";
+import { HOST_ANTEPRIMA, normalizzaSiteUrl, variabileServer } from "./lib/ambiente";
 import {
   ROBOTS_NOINDEX,
+  anteprimaPerRichiesta,
   cancelloAnteprima,
   conUtenteNellaPagina,
+  fileStaticiAnteprima,
+  percorsoDiFile,
   rispostaRobots,
 } from "./lib/anteprima";
 import { consumeLastCapturedError } from "./lib/error-capture";
@@ -102,7 +105,7 @@ function withSecurityHeaders(response: Response, request: Request, env: unknown)
   }
 
   // Anteprima: nessuna pagina va indicizzata né tenuta in cache condivise, qualunque sia la risposta.
-  if (anteprimaAttiva(env)) {
+  if (anteprimaPerRichiesta(request, env)) {
     headers.set("x-robots-tag", ROBOTS_NOINDEX);
     headers.set("cache-control", "private, no-store");
   }
@@ -189,11 +192,25 @@ export default {
 
       // robots.txt prima del cancello: anche chi non entra nell'anteprima deve leggere «Disallow: /».
       if (new URL(request.url).pathname === "/robots.txt") {
-        return withSecurityHeaders(rispostaRobots(env), request, env);
+        return withSecurityHeaders(rispostaRobots(env, request), request, env);
       }
-      // Anteprima (ANTEPRIMA=1): solo chi è entrato con l'account del gestionale (src/lib/anteprima.ts).
+      // Anteprima (ANTEPRIMA=1 o indirizzo dell'anteprima): solo chi è entrato con l'account del gestionale
+      // (src/lib/anteprima.ts).
       const gate = await cancelloAnteprima(request, env);
       if (gate.tipo === "risposta") return withSecurityHeaders(gate.risposta, request, env);
+
+      // (revisione del 14/12/2026, punto ALTO) File di public/ nell'anteprima: solo qui, dopo il cancello. Il
+      // collegamento ASSETS_ANTEPRIMA c'è solo nell'anteprima (deploy/pubblica-anteprima-auto.ps1); sul sito vero i file
+      // li serve Cloudflare prima del Worker, come sempre.
+      const fileStatici = fileStaticiAnteprima(request, env);
+      if (
+        fileStatici &&
+        (request.method === "GET" || request.method === "HEAD") &&
+        percorsoDiFile(new URL(request.url).pathname)
+      ) {
+        const file = await fileStatici.fetch(request);
+        if (file.status !== 404) return withSecurityHeaders(file, request, env);
+      }
 
       const italian = italianPrefixRedirect(request);
       if (italian) return withSecurityHeaders(italian, request, env);
@@ -220,9 +237,19 @@ export default {
       return withSecurityHeaders(response, request, env);
     } catch (error) {
       console.error(error);
-      const headers = new Headers({ "content-type": "text/html; charset=utf-8" });
-      if (anteprimaAttiva(env)) headers.set("x-robots-tag", ROBOTS_NOINDEX);
-      return new Response(renderErrorPage(), { status: 500, headers });
+      // (revisione del 14/12/2026, punto basso) Anche la pagina d'errore con gli header di sicurezza (e il noindex
+      // dell'anteprima, che withSecurityHeaders mette da solo).
+      const pagina = new Response(renderErrorPage(), {
+        status: 500,
+        headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" },
+      });
+      try {
+        return withSecurityHeaders(pagina, request, env);
+      } catch {
+        // Se fallisse anche questo: almeno niente indicizzazione (una pagina d'errore non serve ai motori).
+        pagina.headers.set("x-robots-tag", ROBOTS_NOINDEX);
+        return pagina;
+      }
     }
   },
 };

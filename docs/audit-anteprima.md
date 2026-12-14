@@ -57,6 +57,21 @@ prenotazione con link scaduto.
 - **Sessione dell'area**: cookie `__Host-werent_area` HttpOnly, Secure, SameSite=Lax, Path=/; il token non passa mai
   nel browser. Codici nei link (`?accesso`, `?t`) tolti dall'indirizzo visibile e dalla misurazione.
 - **CF-Connecting-IP**: inoltrato al gestionale in tutte le chiamate (verificato sul gestionale finto: 0 chiamate senza).
+- **Revisione dell'anteprima del 14/12/2026 (corretta)**:
+  - *file statici dietro il cancello*: nella configurazione dell'anteprima `assets.run_worker_first = true`, collegamento
+    dei file `ASSETS_ANTEPRIMA` (nitro serve da solo i file di `env.ASSETS`, prima di `src/server.ts`: con un altro nome
+    non li vede e li serve `src/server.ts` solo dopo il cancello) e ingresso `deploy/ingresso-anteprima.mjs`, che rimette
+    `private, no-store` (nitro mette `public, immutable` su `/assets/**`, anche al 302 dell'accesso). Prova sulla
+    compilazione vera: `scripts/prova-ingresso-anteprima.mjs`, lanciata dallo script di pubblicazione prima del deploy;
+    dopo il deploy lo script controlla `/`, `/llms.txt` e un file vero di `/img`, `/assets` e `/font`. Sito vero invariato;
+  - *log delle richieste* spenti nell'anteprima (`observability.enabled = false`: gli indirizzi contengono codici);
+  - cancello acceso anche dal solo indirizzo `anteprima.werentsrl.com`; gettoni con `iat` nel futuro (oltre 60 s) o
+    `nbf` non ancora valido rifiutati; pagina d'errore 500 con le intestazioni di sicurezza; tag Google spento
+    nell'anteprima.
+- **Da decidere (responsabile)**: sul **sito vero** i log delle richieste di Cloudflare (`observability.enabled` in
+  `wrangler.jsonc`) restano accesi e registrano gli indirizzi completi, che nelle pagine della prenotazione, dell'area e
+  del check-in possono contenere codici personali (`?t=`, `?h=`, `?accesso=`). Proposta: spegnerli o tenerli solo per
+  gli errori, prima della messa online del sito nuovo. Non cambiato in questo giro.
 
 ## SEO
 

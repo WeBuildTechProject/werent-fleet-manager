@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { catena, testiPer } from "./dizionari.server";
 import { linguaDaPercorso, percorsoInLingua, percorsoSenzaLingua } from "./lingue";
 import { chiaveChiesta, creaTraduttore, riempi, risolviTesti } from "./risolvi";
-import { creaSitemap, PAGINE_MULTILINGUA, PAGINE_SOLO_ITALIANO } from "@/lib/sitemap";
+import { creaSitemap, PAGINE_DI_PRIMA_RIMANDATE, PAGINE_MULTILINGUA, PAGINE_SOLO_ITALIANO } from "@/lib/sitemap";
 
 describe("indirizzi e lingue", () => {
   it("italiano senza prefisso, le altre con il prefisso", () => {
@@ -100,16 +100,17 @@ describe("dizionari veri", () => {
 });
 
 describe("sitemap", () => {
-  it("home in 9 lingue con hreflang, pagine di prima solo in italiano", () => {
+  it("home in 9 lingue con hreflang, pagine di prima (ora 301) fuori", () => {
     const x = creaSitemap("https://anteprima.werentsrl.com");
     expect(x).toContain("<loc>https://anteprima.werentsrl.com/</loc>");
     expect(x).toContain("<loc>https://anteprima.werentsrl.com/ar</loc>");
     expect(x).toContain('hreflang="zh-CN" href="https://anteprima.werentsrl.com/zh"');
     expect(x).toContain('hreflang="x-default" href="https://anteprima.werentsrl.com/"');
-    expect(x).toContain("<loc>https://anteprima.werentsrl.com/noleggio-auto</loc>");
-    expect(x).not.toContain("/en/noleggio-auto");
+    // (revisione del 14/12/2026) Le pagine di prima con numeri non confermati sono 301: nessuna nella sitemap.
+    for (const p of PAGINE_DI_PRIMA_RIMANDATE) expect(x).not.toContain(`<loc>https://anteprima.werentsrl.com${p}</loc>`);
+    expect(x).not.toContain("/noleggio-");
+    expect(x).not.toContain("/flotta");
     expect(x).toContain("<loc>https://anteprima.werentsrl.com/en/sedi/olb</loc>");
-    expect(x).not.toContain("/en/flotta");
     // Pagine nuove (P4) in 9 lingue più le pagine di prima solo in italiano.
     expect(x.match(/<url>/g)).toHaveLength(PAGINE_MULTILINGUA.length * 9 + PAGINE_SOLO_ITALIANO.length);
   });

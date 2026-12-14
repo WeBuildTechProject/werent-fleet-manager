@@ -99,7 +99,8 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       {
         name: "description",
         content:
-          "Noleggio auto, veicoli premium, van e furgoni a Cagliari, Olbia e Milano Linate. Tariffe trasparenti, assistenza 24/7.",
+          // (revisione del 14/12/2026) Senza «assistenza 24/7»: orari e servizi li dice il gestionale, non la descrizione.
+          "Noleggio auto, van e furgoni a Cagliari, Olbia e Milano Linate. Prenotazione online con disponibilità reale.",
       },
       { name: "author", content: "We Rent S.r.l." },
       { property: "og:type", content: "website" },

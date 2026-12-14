@@ -23,7 +23,7 @@
  * Senza `ANTEPRIMA` niente cambia rispetto a prima (stesso robots.txt del sito vero).
  */
 import { chiavePerKid, estraiChiavi, kidDelGettone, verificaGettone, type ChiavePubblica } from "./anteprima-gettone";
-import { anteprimaAttiva, normalizzaSiteUrl, variabileServer } from "./ambiente";
+import { HOST_ANTEPRIMA, anteprimaAttiva, normalizzaSiteUrl, variabileServer } from "./ambiente";
 
 export const SEGNO_ANTEPRIMA = "anteprima-riservata";
 export const ROBOTS_NOINDEX = "noindex, nofollow";
@@ -61,8 +61,22 @@ Sitemap: ${siteUrl}/sitemap.xml
 
 export const ROBOTS_ANTEPRIMA = "User-agent: *\nDisallow: /\n";
 
-export function rispostaRobots(env?: unknown): Response {
-  const anteprima = anteprimaAttiva(env);
+/**
+ * (revisione del 14/12/2026, punto basso) Anteprima accesa per questa richiesta: con `ANTEPRIMA=1` oppure quando arriva
+ * sull'indirizzo dell'anteprima, anche se la variabile mancasse (configurazione sbagliata = chiuso, mai aperto).
+ */
+export function anteprimaPerRichiesta(request: Request | null | undefined, env?: unknown): boolean {
+  if (anteprimaAttiva(env)) return true;
+  if (!request) return false;
+  try {
+    return new URL(request.url).hostname === HOST_ANTEPRIMA;
+  } catch {
+    return false;
+  }
+}
+
+export function rispostaRobots(env?: unknown, request?: Request): Response {
+  const anteprima = anteprimaPerRichiesta(request, env);
   const testo = anteprima
     ? ROBOTS_ANTEPRIMA
     : robotsSitoVero(normalizzaSiteUrl(variabileServer("SITE_URL", env)));
@@ -264,7 +278,7 @@ export async function cancelloAnteprima(
   env?: unknown,
   prove: Prove = {},
 ): Promise<EsitoCancello> {
-  if (!anteprimaAttiva(env)) return { tipo: "libero" };
+  if (!anteprimaPerRichiesta(request, env)) return { tipo: "libero" };
   const url = new URL(request.url);
   const cfg = configurazioneAnteprima(env);
   const risposta = (r: Response): EsitoCancello => ({ tipo: "risposta", risposta: r });
@@ -363,6 +377,49 @@ export async function cancelloAnteprima(
     ultimeVerifiche.set(esito.sub, ora * 1000);
   }
   return { tipo: "entra", nome: esito.nome };
+}
+
+/* ---------------------------------------------------------------- file statici dell'anteprima */
+
+/**
+ * (revisione del 14/12/2026, punto ALTO) Nell'anteprima i file di `public/` (llms.txt, img, font, assets, icone) devono
+ * passare dal cancello. Con il collegamento predefinito `ASSETS` li servirebbe Cloudflare senza chiamare il Worker e,
+ * anche chiamando il Worker, li servirebbe nitro (`env.ASSETS` in `.output/server/index.mjs`) prima di
+ * `src/server.ts`. Per questo `deploy/pubblica-anteprima-auto.ps1` dà al collegamento questo nome, con
+ * `run_worker_first`: nitro non lo vede, tutto arriva a `src/server.ts`, che serve il file solo dopo il cancello.
+ * Sul sito vero il collegamento resta `ASSETS` e i file li serve Cloudflare come prima.
+ */
+export const COLLEGAMENTO_FILE_ANTEPRIMA = "ASSETS_ANTEPRIMA";
+
+type ServizioFile = { fetch: (request: Request) => Promise<Response> };
+
+function eServizioFile(v: unknown): v is ServizioFile {
+  return !!v && typeof v === "object" && typeof (v as { fetch?: unknown }).fetch === "function";
+}
+
+/**
+ * Il collegamento ai file dell'anteprima, se c'è. A `src/server.ts` nitro non passa `env`: lo si legge dalla richiesta
+ * (`request.runtime.cloudflare.env`, messo da nitro) o da `globalThis.__env__`.
+ */
+export function fileStaticiAnteprima(request: Request, env?: unknown): ServizioFile | null {
+  const candidati: unknown[] = [
+    env,
+    (request as unknown as { runtime?: { cloudflare?: { env?: unknown } } }).runtime?.cloudflare?.env,
+    (globalThis as { __env__?: unknown }).__env__,
+  ];
+  for (const c of candidati) {
+    if (c && typeof c === "object") {
+      const s = (c as Record<string, unknown>)[COLLEGAMENTO_FILE_ANTEPRIMA];
+      if (eServizioFile(s)) return s;
+    }
+  }
+  return null;
+}
+
+/** Percorso che può essere un file di `public/` (ultimo pezzo con un'estensione): le pagine non si cercano tra i file. */
+export function percorsoDiFile(pathname: string): boolean {
+  const ultimo = pathname.split("/").pop() ?? "";
+  return /\.[A-Za-z0-9]{1,8}$/.test(ultimo);
 }
 
 /** Nell'HTML delle pagine dell'anteprima: il nome di chi è entrato, per il nastro (vedi src/lib/ambiente.ts). */

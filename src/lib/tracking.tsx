@@ -1,5 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
 
+import { HOST_ANTEPRIMA, ambienteSito } from "@/lib/ambiente";
+
 /**
  * Consent Mode v2 + GA4 + Google Ads (tag Google caricato dal nostro dominio, così la provenienza
  * dall'annuncio — gclid — resta su werentsrl.com anche quando la prenotazione avviene nell'iframe RentHub).
@@ -91,11 +93,21 @@ function registraInLocale(nome: string, params: Record<string, unknown>): boolea
 /** Pagine il cui indirizzo può contenere codici personali (?t=, ?h=, ?accesso=): alla misurazione va senza parametri. */
 export const PAGINE_CON_CODICI = /^(\/(en|de|es|fr|pt|ru|ar|zh))?\/(prenotazione|area-riservata|checkin)(\/|$)/;
 
-function loadGoogleTag() {
+/** Anteprima del sito nuovo (valore scritto dal server nella pagina, o indirizzo dell'anteprima): tag spento. */
+export function tagSpentoNellAnteprima(): boolean {
+  if (ambienteSito().anteprima) return true;
+  return typeof window !== "undefined" && window.location?.hostname === HOST_ANTEPRIMA;
+}
+
+/** Esportata solo per le prove: carica il tag Google (una volta sola). */
+export function loadGoogleTag() {
   if (tagLoaded || !TAG_ID || typeof document === "undefined") return;
   // Prove sul computer (sito in locale, gestionale finto): niente tag Google, così le prove non mandano
   // visite, inizi di prenotazione o acquisti finti all'account vero (P5, 14/12/2026).
   if (inLocale()) return;
+  // (revisione del 14/12/2026, punto basso) Nell'anteprima niente tag Google: le visite dello staff non vanno nelle
+  // statistiche né in Google Ads, e Google non deve vedere gli indirizzi dell'anteprima.
+  if (tagSpentoNellAnteprima()) return;
   tagLoaded = true;
   const w = window as unknown as { dataLayer?: unknown[]; gtag?: Gtag };
   w.gtag = ensureGtag();

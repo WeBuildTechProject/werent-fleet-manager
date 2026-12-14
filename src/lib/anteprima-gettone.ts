@@ -8,7 +8,10 @@
  * nel JWK Set di `GET /api/public/v1/anteprima/chiave`.
  */
 
-export type DatiGettone = { sub: string; nome: string; exp: number };
+/** Differenza massima ammessa fra gli orologi del gestionale e di Cloudflare, per `iat` e `nbf`. */
+export const TOLLERANZA_OROLOGIO_S = 60;
+
+export type DatiGettone ={ sub: string; nome: string; exp: number };
 export type EsitoGettone = ({ ok: true } & DatiGettone) | { ok: false; motivo: string };
 
 function base64UrlInByte(testo: string): Uint8Array<ArrayBuffer> {
@@ -105,6 +108,15 @@ export async function verificaGettone(
   const ora = attesi.ora ?? Math.floor(Date.now() / 1000);
   const exp = corpo["exp"];
   if (typeof exp !== "number" || exp <= ora) return { ok: false, motivo: "gettone scaduto" };
+  // (revisione del 14/12/2026, punto basso) Un gettone «del futuro» non si accetta: `iat` c'è sempre (il gestionale lo
+  // mette, API-SITO §3ter) e non può superare l'ora di adesso; `nbf` è facoltativo ma, se c'è, deve essere già valido.
+  // 60 secondi di tolleranza per la differenza fra l'orologio del gestionale e quello di Cloudflare.
+  const iat = corpo["iat"];
+  if (typeof iat !== "number" || !Number.isFinite(iat) || iat > ora + TOLLERANZA_OROLOGIO_S)
+    return { ok: false, motivo: "gettone emesso nel futuro" };
+  const nbf = corpo["nbf"];
+  if (nbf !== undefined && (typeof nbf !== "number" || !Number.isFinite(nbf) || nbf > ora + TOLLERANZA_OROLOGIO_S))
+    return { ok: false, motivo: "gettone non ancora valido" };
   const sub = corpo["sub"];
   if (typeof sub !== "string" && typeof sub !== "number")
     return { ok: false, motivo: "utente mancante" };
