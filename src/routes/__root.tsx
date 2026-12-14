@@ -12,9 +12,11 @@ import { useEffect, type ReactNode } from "react";
 
 import { CookieBanner } from "@/components/cookie-banner";
 import { JsonLd } from "@/components/json-ld";
+import { NastroAnteprima } from "@/components/sito/nastro";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 import { WhatsappFab } from "@/components/whatsapp-fab";
+import { ambienteSito } from "@/lib/ambiente";
 import { I18nProvider } from "@/lib/i18n";
 import { absoluteUrl, buildAutoRentalJsonLd, buildOrganizationJsonLd } from "@/lib/seo";
 import { ConsentProvider } from "@/lib/tracking";
@@ -130,13 +132,25 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
   errorComponent: ErrorComponent,
 });
 
+/**
+ * (P0, 14/12/2026) Valori dell'ambiente (indirizzo del sito, anteprima) scritti nella pagina dal server: il browser li
+ * legge prima di partire (src/lib/ambiente.ts), così canonical e nastro dell'anteprima sono uguali nei due lati.
+ */
+function ScriptAmbiente() {
+  const valori = ambienteSito();
+  const json = JSON.stringify(valori).replace(/</g, "\\u003c");
+  return <script dangerouslySetInnerHTML={{ __html: `window.__WERENT__=${json};` }} />;
+}
+
 function RootShell({ children }: { children: ReactNode }) {
   return (
     <html lang="it">
       <head>
+        <ScriptAmbiente />
         <HeadContent />
       </head>
       <body>
+        <NastroAnteprima />
         {children}
         <Scripts />
       </body>

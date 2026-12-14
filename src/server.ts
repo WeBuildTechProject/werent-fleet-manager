@@ -1,5 +1,7 @@
 import "./lib/error-capture";
 
+import { HOST_ANTEPRIMA, anteprimaAttiva, normalizzaSiteUrl, variabileServer } from "./lib/ambiente";
+import { ROBOTS_NOINDEX, cancelloAnteprima, rispostaRobots } from "./lib/anteprima";
 import { consumeLastCapturedError } from "./lib/error-capture";
 import { renderErrorPage } from "./lib/error-page";
 
@@ -16,6 +18,13 @@ import { renderErrorPage } from "./lib/error-page";
  * futuro si aggiorna il framework con supporto nonce nativo.
  */
 const PRODUCTION_HOSTS = new Set(["www.werentsrl.com", "werentsrl.com"]);
+
+/** Host con gli header di sicurezza completi: sito vero, anteprima (P0, 14/12/2026) e l'host di SITE_URL se impostato. */
+function isSecuredHost(host: string, env: unknown): boolean {
+  if (PRODUCTION_HOSTS.has(host) || host.endsWith(".workers.dev") || host === HOST_ANTEPRIMA) return true;
+  const configured = variabileServer("SITE_URL", env);
+  return configured ? new URL(normalizzaSiteUrl(configured)).hostname === host && host !== "localhost" : false;
+}
 
 // Origine Supabase del progetto We Rent.
 const SUPABASE_ORIGIN = "https://yjirojfrrxukhioxgxhq.supabase.co";
@@ -61,11 +70,11 @@ function contentSecurityPolicy(): string {
   ].join("; ");
 }
 
-/** Applica gli header di sicurezza a ogni risposta sugli host di produzione. */
-function withSecurityHeaders(response: Response, request: Request): Response {
+/** Applica gli header di sicurezza a ogni risposta sugli host di produzione (e dell'anteprima). */
+function withSecurityHeaders(response: Response, request: Request, env: unknown): Response {
   const headers = new Headers(response.headers);
   const host = new URL(request.url).hostname;
-  const isProduction = PRODUCTION_HOSTS.has(host) || host.endsWith(".workers.dev");
+  const isProduction = isSecuredHost(host, env);
 
   headers.set("x-content-type-options", "nosniff");
   headers.set("referrer-policy", "strict-origin-when-cross-origin");
@@ -77,6 +86,9 @@ function withSecurityHeaders(response: Response, request: Request): Response {
   headers.set("cross-origin-resource-policy", "same-origin");
   headers.set("x-dns-prefetch-control", "off");
   headers.set("x-permitted-cross-domain-policies", "none");
+
+  // Anteprima: nessuna pagina va indicizzata, qualunque sia la risposta.
+  if (anteprimaAttiva(env)) headers.set("x-robots-tag", ROBOTS_NOINDEX);
 
   if (isProduction) {
     headers.set("strict-transport-security", "max-age=63072000; includeSubDomains; preload");
@@ -147,15 +159,21 @@ export default {
       const redirect = apexRedirect(request);
       if (redirect) return redirect;
 
+      // robots.txt prima del cancello: anche chi non entra nell'anteprima deve leggere «Disallow: /».
+      if (new URL(request.url).pathname === "/robots.txt") {
+        return withSecurityHeaders(rispostaRobots(env), request, env);
+      }
+      const blocked = await cancelloAnteprima(request, env);
+      if (blocked) return withSecurityHeaders(blocked, request, env);
+
       const handler = await getServerEntry();
       const response = await handler.fetch(request, env, ctx);
-      return withSecurityHeaders(await normalizeCatastrophicSsrResponse(response), request);
+      return withSecurityHeaders(await normalizeCatastrophicSsrResponse(response), request, env);
     } catch (error) {
       console.error(error);
-      return new Response(renderErrorPage(), {
-        status: 500,
-        headers: { "content-type": "text/html; charset=utf-8" },
-      });
+      const headers = new Headers({ "content-type": "text/html; charset=utf-8" });
+      if (anteprimaAttiva(env)) headers.set("x-robots-tag", ROBOTS_NOINDEX);
+      return new Response(renderErrorPage(), { status: 500, headers });
     }
   },
 };

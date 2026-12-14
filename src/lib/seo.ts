@@ -1,3 +1,4 @@
+import { ambienteSito } from "@/lib/ambiente";
 import { branches, company } from "@/lib/company";
 import { GOOGLE_REVIEWS_URL, TRUSTPILOT_REVIEWS_URL } from "@/components/reviews-carousel";
 
@@ -7,11 +8,15 @@ import { GOOGLE_REVIEWS_URL, TRUSTPILOT_REVIEWS_URL } from "@/components/reviews
  * BreadcrumbList) usati da __root.tsx e dalle singole pagine. Un'unica fonte
  * di verità, coerente coi dati reali in company.ts/branches.
  */
-export const SITE_URL = "https://www.werentsrl.com";
+// (P0, 14/12/2026) L'indirizzo viene dalla variabile SITE_URL (ripiego https://www.werentsrl.com): così canonical,
+// hreflang e dati strutturati dell'anteprima puntano all'anteprima. Nel browser lo stesso valore scritto dal server.
+export function siteUrl(): string {
+  return ambienteSito().siteUrl;
+}
 
 /** Costruisce un URL assoluto a partire da un path che parte con "/". */
 export function absoluteUrl(path: string): string {
-  return `${SITE_URL}${path.startsWith("/") ? path : `/${path}`}`;
+  return `${siteUrl()}${path.startsWith("/") ? path : `/${path}`}`;
 }
 
 /** Coordinate geografiche e orari strutturati per sede (per JSON-LD AutoRental). */
@@ -26,10 +31,10 @@ export function buildOrganizationJsonLd() {
   return {
     "@context": "https://schema.org",
     "@type": "Organization",
-    "@id": `${SITE_URL}/#organization`,
+    "@id": `${siteUrl()}/#organization`,
     name: company.name,
     legalName: company.name,
-    url: SITE_URL,
+    url: siteUrl(),
     logo: absoluteUrl("/favicon.ico"),
     image: absoluteUrl("/favicon.ico"),
     telephone: company.phone,
@@ -57,13 +62,13 @@ export function buildAutoRentalJsonLd() {
     return {
       "@context": "https://schema.org",
       "@type": "AutoRental",
-      "@id": `${SITE_URL}/#autorental-${b.id}`,
+      "@id": `${siteUrl()}/#autorental-${b.id}`,
       name: `We Rent — ${b.name}`,
       url: absoluteUrl("/dove-siamo"),
       image: absoluteUrl("/favicon.ico"),
       telephone: b.phone,
       priceRange: "€€",
-      parentOrganization: { "@id": `${SITE_URL}/#organization` },
+      parentOrganization: { "@id": `${siteUrl()}/#organization` },
       address: {
         "@type": "PostalAddress",
         streetAddress: b.address,
