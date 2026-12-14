@@ -244,12 +244,3 @@ export const vehicles: Vehicle[] = [
     popularity: 61,
   },
 ];
-
-export const includedItems: { it: string; en: string }[] = [
-  { it: "RCA e copertura assicurativa base inclusa", en: "Third-party liability insurance included" },
-  { it: "Assistenza stradale 24/7 in tutta Italia", en: "24/7 roadside assistance across Italy" },
-  { it: "Km illimitati* sulle tariffe settimanali", en: "Unlimited mileage* on weekly rates" },
-  { it: "IVA inclusa, nessun costo nascosto", en: "VAT included, no hidden fees" },
-  { it: "Cancellazione gratuita fino a 48h prima", en: "Free cancellation up to 48h before pick-up" },
-  { it: "Secondo conducente su richiesta", en: "Additional driver on request" },
-];

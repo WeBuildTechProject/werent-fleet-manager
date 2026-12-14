@@ -22,7 +22,6 @@ export type Branch = {
   name: string;
   address: string;
   area: { it: string; en: string };
-  hours: { it: string; en: string };
   /** Telefono e WhatsApp della sede (Linate ha un numero proprio). */
   phone: string;
   phoneHref: string;
@@ -30,11 +29,8 @@ export type Branch = {
   mapQuery: string;
 };
 
-/** Orari delle sedi: come sulla scheda Google (comunicazione del 26/10/2026). */
-const HOURS = {
-  it: "Tutti i giorni 07:00 – 01:30 · assistenza 24/7",
-  en: "Daily 7:00 am – 1:30 am · 24/7 support",
-};
+// (revisione del 14/12/2026, secondo giro) Tolti gli orari presi dalla scheda Google («07:00 – 01:30 · assistenza
+// 24/7»): non li usava nessuna pagina e gli orari veri delle sedi arrivano dal gestionale (`openingHours` di /config).
 const GENERAL_PHONE = {
   phone: "+39 389 286 5597",
   phoneHref: "tel:+393892865597",
@@ -49,7 +45,6 @@ export const branches: Branch[] = [
     name: "Cagliari Aeroporto (Elmas)",
     address: "Via Bacco 11, Z.I. Aeroporto, Elmas (CA)",
     area: { it: "Sede principale · Sud Sardegna", en: "Main branch · South Sardinia" },
-    hours: HOURS,
     ...GENERAL_PHONE,
     mapQuery: "Via Bacco 11 Elmas Cagliari",
   },
@@ -60,7 +55,6 @@ export const branches: Branch[] = [
     name: "Olbia Costa Smeralda",
     address: "Via Ruanda 11, Olbia (SS)",
     area: { it: "Nord Sardegna", en: "North Sardinia" },
-    hours: HOURS,
     ...GENERAL_PHONE,
     mapQuery: "Via Ruanda 11 Olbia",
   },
@@ -71,7 +65,6 @@ export const branches: Branch[] = [
     name: "Milano Linate Aeroporto",
     address: "Aeroporto di Milano Linate, Segrate (MI)",
     area: { it: "Nord Italia", en: "Northern Italy" },
-    hours: HOURS,
     phone: "+39 392 899 3220",
     phoneHref: "tel:+393928993220",
     whatsappNumber: "393928993220",

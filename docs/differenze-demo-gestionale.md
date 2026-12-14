@@ -278,3 +278,21 @@ della sede (`src/routes/{-$lang}/sedi/$sede.tsx`, tolto il blocco JSON-LD che se
 `Review` (`src/lib/sito/recensioni.ts`, tolta `aggregateRating`). Le recensioni restano visibili come testo in home e
 nelle sedi, come prima. Prova: `src/lib/sito/p8-p13.test.ts` e `scripts/prova-area.mjs` (sede con recensioni, nessun
 `AggregateRating`).
+
+### Frasi commerciali rimaste (numeri che il gestionale non conferma)
+Il gestionale vale su tutto: nessun testo fisso con «48 ore», «7 €», «100 €», «30 giorni», «15%», «24 ore» o «24/7».
+- **Piè di pagina delle pagine di prima** (`src/components/site-footer.tsx`): era «Flotta nuova, tariffe trasparenti,
+  assistenza 24/7»; ora «Autonoleggio di auto e furgoni in Sardegna e a Milano», senza promesse.
+- **Orari delle sedi in `src/lib/company.ts`** («07:00 – 01:30 · assistenza 24/7», dalla scheda Google): tolti, non li
+  usava nessuna pagina; gli orari veri arrivano dal gestionale (`openingHours` di `/config`).
+- **`src/components/trust-strip.tsx`** («24/7», «48h»): tolto, non lo usava nessuna pagina. Tolto anche `includedItems`
+  di `src/lib/fleet.ts` («assistenza stradale 24/7», «cancellazione gratuita fino a 48h»), anche quello non usato.
+- **Testi della demo** (`src/i18n/<lingua>.json`): tolte le 81 chiavi italiane con quei numeri (70 nelle altre 8 lingue;
+  le altre 11 sono `termini.*`, solo in italiano), nessuna chiesta da una pagina (Business −15%, cancellazione 48 ore,
+  supplemento 7 €, sola andata 100 €, cauzione 30 giorni, attivazione entro 24 ore, assistenza 24 ore). Il testo dei
+  termini della demo (`termini.*`, non usato: i termini veri vengono dal gestionale) resta quindi incompleto.
+- Nessuna frase usata da una pagina aveva quei numeri: non ci sono testi da segnare «da verificare».
+- **Da verificare**: `src/components/reviews-carousel.tsx` (non usato come componente, ne servono solo i due indirizzi
+  delle recensioni in `src/lib/seo.ts`) contiene ancora le recensioni inventate della demo, una con «assistenza 24/7».
+  Da togliere quando si decide cosa fare di quei due indirizzi.
+- Prova: `src/lib/sito/frasi-commerciali.test.ts`.

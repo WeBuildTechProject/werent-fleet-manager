@@ -34,10 +34,9 @@ export function SiteFooter() {
               <span className="font-extrabold text-brand-light">rent</span>
             </p>
             <p className="mt-4 text-sm text-ink-foreground/70">
-              {t(
-                "Autonoleggio in Sardegna e a Milano. Flotta nuova, tariffe trasparenti, assistenza 24/7.",
-                "Car rental in Sardinia and Milan. New fleet, transparent rates, 24/7 support.",
-              )}
+              {/* (revisione del 14/12/2026, secondo giro) Senza «assistenza 24/7» né altre promesse: orari e servizi li
+                  dice il gestionale. */}
+              {t("Autonoleggio di auto e furgoni in Sardegna e a Milano.", "Car and van rental in Sardinia and Milan.")}
             </p>
             <p className="mt-6 text-xs text-ink-foreground/50">
               {company.name} · {t("Gruppo", "Part of")} {company.group}
