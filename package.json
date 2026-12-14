@@ -11,7 +11,8 @@
     "lint": "eslint .",
     "format": "prettier --write .",
     "deploy": "npm run build && wrangler deploy --config .output/server/wrangler.json",
-    "deploy:provisionale": "VITE_PUBLIC_SITE_ONLY=true npm run build && wrangler deploy --config .output/server/wrangler.json",
+    "build:provisionale": "node scripts/build-provvisorio.mjs",
+    "deploy:provisionale": "npm run build:provisionale && wrangler deploy --config .output/server/wrangler.json",
     "cf-typegen": "wrangler types"
   },
   "overrides": {
@@ -101,5 +102,10 @@
     "overrides": {
       "entities": "4.5.0"
     }
+  },
+  "allowScripts": {
+    "workerd@1.20260828.1": true,
+    "esbuild@0.28.1": true,
+    "core-js": false
   }
 }
