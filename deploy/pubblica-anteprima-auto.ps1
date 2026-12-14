@@ -110,6 +110,7 @@ $j | Add-Member -Force -NotePropertyName workers_dev -NotePropertyValue $false
 $j | Add-Member -Force -NotePropertyName preview_urls -NotePropertyValue $false
 if (-not $j.vars) { $j | Add-Member -Force -NotePropertyName vars -NotePropertyValue ([pscustomobject]@{}) }
 $j.vars | Add-Member -Force -NotePropertyName ANTEPRIMA -NotePropertyValue "1"
+$j.vars | Add-Member -Force -NotePropertyName WERENT_API_URL -NotePropertyValue "https://gestionale.werentsrl.com"
 foreach ($p in @("route", "zone_id")) { if ($j.PSObject.Properties[$p]) { $j.PSObject.Properties.Remove($p) } }
 [IO.File]::WriteAllText((Resolve-Path $conf), ($j | ConvertTo-Json -Depth 20), [Text.UTF8Encoding]::new($false))
 $ric = Get-Content $conf -Raw | ConvertFrom-Json
