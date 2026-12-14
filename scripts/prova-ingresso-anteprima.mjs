@@ -15,6 +15,8 @@
 // 4. con l'accesso (gettone firmato da una chiave finta) i file arrivano, con noindex e no-store;
 // 5. controprova: con il nome predefinito ASSETS (quello del sito vero) nitro serve i file da solo, prima del cancello.
 //    È il motivo per cui nell'anteprima il collegamento ha un altro nome.
+// 6. (revisione del 14/12/2026, secondo giro) intestazioni di sicurezza minime anche sulle risposte che nitro dà prima di
+//    src/server.ts (400 su «/%»): noindex, nosniff, frame-ancestors; e su tutte quelle senza accesso.
 import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
@@ -37,6 +39,10 @@ ok(conf.assets?.run_worker_first === true, "assets.run_worker_first = true");
 ok(conf.observability?.enabled === false, "observability.enabled = false (niente log delle richieste)");
 ok(conf.vars?.ANTEPRIMA === "1", "vars.ANTEPRIMA = 1");
 ok(conf.main === "ingresso-anteprima.mjs", `main = ingresso-anteprima.mjs (è ${conf.main})`);
+const sicurezzaMinima = (r) =>
+  (r.headers.get("x-robots-tag") ?? "").includes("noindex") &&
+  r.headers.get("x-content-type-options") === "nosniff" &&
+  /frame-ancestors 'self'/.test(r.headers.get("content-security-policy") ?? "");
 const nienteCache = (r) => {
   const cc = r.headers.get("cache-control") ?? "";
   return /no-store/.test(cc) && !/public|immutable/.test(cc);
@@ -104,6 +110,7 @@ const chiama = (p, env, headers = {}) => worker.fetch(new Request(`https://${HOS
     const loc = r.headers.get("location") ?? "";
     ok(r.status === 302 && loc.startsWith(ACCESSO), `senza accesso ${p} → ${r.status} ${loc.slice(0, 60)}`);
     ok(nienteCache(r), `senza accesso ${p}: cache-control «${r.headers.get("cache-control")}»`);
+    ok(sicurezzaMinima(r), `senza accesso ${p}: noindex, nosniff e frame-ancestors`);
   }
   ok(files.chiamate.length === 0, `collegamento ai file mai chiamato senza accesso (${files.chiamate.length} chiamate)`);
 
@@ -165,6 +172,19 @@ const chiama = (p, env, headers = {}) => worker.fetch(new Request(`https://${HOS
   } finally {
     globalThis.fetch = fetchVero;
   }
+}
+
+// --- 6. risposte che nitro dà prima di src/server.ts (indirizzi malformati): stesse intestazioni minime
+{
+  impostaVariabili(varsBase);
+  const files = collegamentoFinto();
+  for (const p of ["/%", "/%zz", "/a/%E0%A4%A"]) {
+    const r = await chiama(p, { [NOME_COLLEGAMENTO]: files });
+    ok(r.status >= 300 && r.status !== 304, `indirizzo malformato ${p} → ${r.status} (mai 2xx)`);
+    ok(sicurezzaMinima(r), `indirizzo malformato ${p}: noindex, nosniff e frame-ancestors (${r.headers.get("content-security-policy")})`);
+    ok(nienteCache(r), `indirizzo malformato ${p}: «private, no-store»`);
+  }
+  ok(files.chiamate.length === 0, "collegamento ai file mai chiamato con indirizzi malformati");
 }
 
 // --- 5. controprova: con il nome predefinito ASSETS nitro serve i file prima del cancello
