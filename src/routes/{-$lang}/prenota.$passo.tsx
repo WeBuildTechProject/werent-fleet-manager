@@ -11,7 +11,7 @@
  * - `siteTest`: nastro «prenotazione di prova», niente misurazioni.
  * - Misurazioni: add_to_cart alla scelta dell'auto, begin_checkout all'apertura dei dati, purchase nell'esito.
  */
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, notFound, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from "react";
@@ -32,12 +32,13 @@ import {
 import { Ricerca, testoProblema } from "@/components/sito/ricerca";
 import { LinguaProvider, useLingua } from "@/i18n/contesto";
 import { CHIAVI_PRENOTA } from "@/i18n/gruppi";
+import { linguaDaParametro } from "@/i18n/lingue";
 import { creaTraduttore } from "@/i18n/risolvi";
 import { headPagina } from "@/i18n/seo-lingue";
-import { prenotabileOnline } from "@/lib/sito/config";
+import { caricaConfig, prenotabileOnline, ricordaConfig } from "@/lib/sito/config";
+import { datiPrenota } from "@/lib/sito/dati-prenota";
 import { euro } from "@/lib/sito/formati";
 import { romeToIso } from "@/lib/sito/fuso";
-import { datiPagina } from "@/lib/sito/pagina";
 import {
   CHIAVE_LINGUA_ESITO,
   PASSI,
@@ -52,6 +53,7 @@ import {
   type Ricerca as StatoRicerca,
   hrefTelefono,
 } from "@/lib/sito/prenotazione";
+import { chiavePreventivo, chiaveRicerca, partenza, protezioneScelta, type PrezziPagina } from "@/lib/sito/prezzi";
 import { attribuzionePrenotazione, trackAddToCart, trackBeginCheckout } from "@/lib/tracking";
 import { safeCheckoutUrl } from "@/lib/werent-ui";
 import {
@@ -65,9 +67,11 @@ import {
 
 export const Route = createFileRoute("/{-$lang}/prenota/$passo")({
   validateSearch: (s: Record<string, unknown>) => leggiRicerca(s),
-  loader: async ({ params }) => {
+  // La ricerca si legge dall'indirizzo e non da `loaderDeps`: conta solo per la prima pagina, preparata dal server. Con
+  // `loaderDeps` ogni scelta (extra, protezione) rifarebbe la pagina da capo e si perderebbero i dati scritti nel modulo.
+  loader: async ({ params, location }) => {
     if (!(PASSI as readonly string[]).includes(params.passo)) throw notFound();
-    return datiPagina(params.lang, CHIAVI_PRENOTA);
+    return datiPrenota(params.lang, linguaDaParametro(params.lang), params.passo, location.search as Record<string, unknown>, CHIAVI_PRENOTA);
   },
   head: ({ loaderData, params }) => {
     if (!loaderData) return {};
@@ -84,11 +88,38 @@ export const Route = createFileRoute("/{-$lang}/prenota/$passo")({
 });
 
 function Pagina() {
-  const { lingua, testi, config } = Route.useLoaderData();
+  const { lingua, testi, config: dellaPagina, prezzi } = Route.useLoaderData();
+  // Gestionale troppo lento quando il server ha preparato la pagina: il catalogo lo richiede il browser, con più tempo.
+  const dopo = useQuery({
+    queryKey: ["sito-config", lingua],
+    queryFn: () => caricaConfig(lingua),
+    enabled: !dellaPagina,
+    retry: false,
+    staleTime: 60_000,
+    refetchOnWindowFocus: false,
+  });
+  useEffect(() => {
+    if (dellaPagina) ricordaConfig(lingua, dellaPagina);
+  }, [lingua, dellaPagina]);
+  const config = dellaPagina ?? dopo.data ?? null;
   return (
     <LinguaProvider lingua={lingua} testi={testi}>
-      <Percorso config={config} />
+      {!config && dopo.isPending ? <InAttesa /> : <Percorso config={config} prezzi={prezzi} />}
     </LinguaProvider>
+  );
+}
+
+function InAttesa() {
+  const { t } = useLingua();
+  return (
+    <Guscio>
+      <div className="contenitore pagina">
+        <div className="pagina__titolo">
+          <h1>{t("sito.prenota.cerca_t")}</h1>
+        </div>
+        <Sagome />
+      </div>
+    </Guscio>
   );
 }
 
@@ -101,7 +132,7 @@ function Rimanda({ href }: { href: string }) {
   return null;
 }
 
-function Percorso({ config }: { config: WConfig | null }) {
+function Percorso({ config, prezzi }: { config: WConfig | null; prezzi: PrezziPagina | null }) {
   const { t, percorso, info } = useLingua();
   const { passo: p } = Route.useParams();
   const passo = p as Passo;
@@ -171,6 +202,7 @@ function Percorso({ config }: { config: WConfig | null }) {
     <Guscio prova={config.siteTest}>
       <Contenuto
         config={config}
+        prezzi={prezzi}
         viaggio={viaggio}
         passo={passo}
         r={r}
@@ -194,10 +226,26 @@ function Guscio({ children, prova }: { children?: React.ReactNode; prova?: boole
   );
 }
 
+/**
+ * Pagina ripresa dalla memoria del browser (Indietro da Stripe o da un altro sito): torna com'era, con i prezzi di allora.
+ * Quelli scaduti si richiedono.
+ */
+function useRicontrolla() {
+  const qc = useQueryClient();
+  useEffect(() => {
+    const ripresa = (ev: PageTransitionEvent) => {
+      if (ev.persisted) void qc.refetchQueries({ type: "active", stale: true }, { cancelRefetch: false });
+    };
+    window.addEventListener("pageshow", ripresa);
+    return () => window.removeEventListener("pageshow", ripresa);
+  }, [qc]);
+}
+
 type Trip = NonNullable<ReturnType<typeof viaggioDa>>["trip"];
 
 function Contenuto({
   config,
+  prezzi,
   viaggio,
   passo,
   r,
@@ -209,6 +257,7 @@ function Contenuto({
   hrefRicerca,
 }: {
   config: WConfig;
+  prezzi: PrezziPagina | null;
   viaggio: Viaggio & { trip: Trip };
   passo: Passo;
   r: StatoRicerca;
@@ -232,25 +281,22 @@ function Contenuto({
     max: config.rules.driverAgeMax,
   };
 
-  // Protezione: quella scelta, altrimenti la consigliata, altrimenti la prima che dà il gestionale.
   const protezioni = config.protections;
-  const protezione =
-    protezioni.find((x) => x.id === r.prot) ??
-    protezioni.find((x) => x.recommended) ??
-    protezioni[0] ??
-    null;
+  const protezione = protezioneScelta(config, r);
+  useRicontrolla();
 
+  const chiave = chiavePreventivo({
+    trip: viaggio.trip,
+    categoria: categoria?.id,
+    protezione: protezione?.id,
+    extra,
+    nascita: nascitaValida,
+    codice: r.codice,
+    lingua,
+  });
   const preventivo = useQuery({
-    queryKey: [
-      "sito-quote",
-      viaggio.trip,
-      categoria?.id,
-      protezione?.id,
-      extra,
-      nascitaValida,
-      r.codice,
-      lingua,
-    ],
+    queryKey: chiave,
+    ...partenza(prezzi, chiave, prezzi?.preventivo),
     enabled: Boolean(categoria) && passo !== "auto",
     queryFn: async (): Promise<WFullQuote> => {
       const dati = {
@@ -277,7 +323,8 @@ function Contenuto({
       return q.data;
     },
     placeholderData: (prima) => prima,
-    refetchOnWindowFocus: false,
+    // Tornando sulla pagina i prezzi più vecchi di staleTime si ricontrollano (15/12/2026).
+    refetchOnWindowFocus: true,
     staleTime: 30_000,
     retry: 1,
   });
@@ -333,6 +380,7 @@ function Contenuto({
         {passo === "auto" ? (
           <PassoAuto
             config={config}
+            prezzi={prezzi}
             viaggio={viaggio}
             tipo={r.tipo ?? "auto"}
             categorie={categorie}
@@ -423,6 +471,7 @@ type Ordine = "prezzo" | "prezzo_alto" | "posti";
 
 function PassoAuto({
   config,
+  prezzi,
   viaggio,
   tipo,
   categorie,
@@ -431,6 +480,7 @@ function PassoAuto({
   onScegli,
 }: {
   config: WConfig;
+  prezzi: PrezziPagina | null;
   viaggio: Viaggio & { trip: Trip };
   tipo: "auto" | "furgone";
   categorie: WCategory[];
@@ -443,14 +493,16 @@ function PassoAuto({
   const searchFn = useServerFn(werentSearch);
   const [soloAutomatico, setSoloAutomatico] = useState(false);
   const [ordine, setOrdine] = useState<Ordine>("prezzo");
+  const chiave = chiaveRicerca(viaggio.trip, lingua);
   const ricerca = useQuery({
-    queryKey: ["sito-search", viaggio.trip, lingua],
+    queryKey: chiave,
+    ...partenza(prezzi, chiave, prezzi?.auto),
     queryFn: async () => {
       const q = await searchFn({ data: { ...viaggio.trip, lang: lingua } });
       if (!q.ok) throw q;
       return q.data.results;
     },
-    refetchOnWindowFocus: false,
+    refetchOnWindowFocus: true,
     staleTime: 60_000,
     retry: 1,
   });

@@ -45,7 +45,7 @@ export type MetodoApi = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
  */
 export type CorpoFile = { bytes: ArrayBuffer | Uint8Array; tipo: string };
 
-async function chiama(method: MetodoApi, path: string, body: unknown, headers: Record<string, string>, file?: CorpoFile): Promise<Response> {
+async function chiama(method: MetodoApi, path: string, body: unknown, headers: Record<string, string>, file?: CorpoFile, attesaMs?: number): Promise<Response> {
   const { url, key } = settings();
   // (1.0.257, API-SITO §3quater) Indirizzo del visitatore in ogni chiamata: il gestionale conta i limiti per visitatore
   // su questo (senza, conterebbe tutto il sito come un solo visitatore). Fuori da Cloudflare (sviluppo) non c'è.
@@ -61,7 +61,7 @@ async function chiama(method: MetodoApi, path: string, body: unknown, headers: R
         ...headers,
       },
       ...(file ? { body: file.bytes as BodyInit } : body !== undefined ? { body: JSON.stringify(body) } : {}),
-      signal: AbortSignal.timeout(file ? 60_000 : 20_000),
+      signal: AbortSignal.timeout(attesaMs ?? (file ? 60_000 : 20_000)),
     });
   } catch {
     throw new WerentApiError(
@@ -101,8 +101,10 @@ export async function werentApi<T>(
   body?: unknown,
   headers: Record<string, string> = {},
   file?: CorpoFile,
+  /** Tempo massimo più corto del solito: lo usano le pagine che non possono aspettare (prezzi.server.ts). */
+  attesaMs?: number,
 ): Promise<T> {
-  const res = await chiama(method, path, body, headers, file);
+  const res = await chiama(method, path, body, headers, file, attesaMs);
   const data = await leggiJson(res);
   if (!res.ok) throw erroreDa(res, data);
   return data as T;

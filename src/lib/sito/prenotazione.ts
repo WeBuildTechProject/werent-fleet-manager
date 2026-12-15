@@ -16,7 +16,14 @@ export const PASSI = ["auto", "protezione", "extra", "dati"] as const;
 export const CHIAVE_LINGUA_ESITO = "werent.lingua";
 export type Passo = (typeof PASSI)[number];
 
-const data = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+// Solo giorni che esistono: «2027-02-31» in un indirizzo scritto a mano diventerebbe il 3 marzo senza dirlo (15/12/2026).
+const data = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/)
+  .refine((v) => {
+    const g = new Date(`${v}T00:00:00Z`);
+    return !Number.isNaN(g.getTime()) && g.toISOString().slice(0, 10) === v;
+  });
 const ora = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
 const codiceSede = z.string().regex(/^[A-Za-z0-9_-]{1,12}$/);
 const uuid = z.string().uuid();

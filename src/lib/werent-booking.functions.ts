@@ -293,16 +293,17 @@ function trip(t: z.infer<typeof tripInput>) {
  * (P4, 14/12/2026) Il catalogo (sedi, categorie, regole) lo chiedono quasi tutte le pagine: si tiene in memoria un
  * minuto per lingua, così le pagine non fanno una richiesta al gestionale a ogni visita (il gestionale conta le
  * richieste di tutto il sito insieme). Gli errori non si tengono: la volta dopo si riprova.
+ * (15/12/2026) Si tiene la risposta arrivata, mai la richiesta in corso: su Cloudflare una richiesta appartiene alla
+ * visita che l'ha aperta, e se quella si interrompe chi la aspettava da un'altra visita resterebbe fermo.
  */
-const configInMemoria = new Map<string, { scade: number; dati: Promise<WConfig> }>();
+const configInMemoria = new Map<string, { scade: number; dati: WConfig }>();
 // In locale (vite dev) un secondo: le prove nel browser cambiano gli interruttori del gestionale finto tra un passo e l'altro.
 const CONFIG_MS = import.meta.env.DEV ? 1_000 : 60_000;
-export function configDalGestionale(lingua: string, adesso = Date.now()): Promise<WConfig> {
+export async function configDalGestionale(lingua: string, adesso = Date.now(), attesaMs?: number): Promise<WConfig> {
   const v = configInMemoria.get(lingua);
   if (v && v.scade > adesso) return v.dati;
-  const dati = werentApi<WConfig>("GET", `/config?lang=${lingua}`);
+  const dati = await werentApi<WConfig>("GET", `/config?lang=${lingua}`, undefined, {}, undefined, attesaMs);
   configInMemoria.set(lingua, { scade: adesso + CONFIG_MS, dati });
-  dati.catch(() => configInMemoria.delete(lingua));
   return dati;
 }
 /** Solo per le prove. */
@@ -329,29 +330,42 @@ function guard(scope: string, max: number, windowMs: number) {
 // 60 per l'esito): un solo visitatore non deve poterne consumare la gran parte.
 const MINUTE = 60_000;
 
+/**
+ * Ricerca e preventivo, con il limite per visitatore. Li usano le funzioni chiamate dal browser e la pagina preparata dal
+ * server (src/lib/sito/prezzi.server.ts): stesso conteggio, così aprire pagine a raffica non aggira il freno.
+ */
+export async function cercaDalGestionale(input: unknown, attesaMs?: number): Promise<{ results: WSearchRow[] }> {
+  const data = tripInput.parse(input);
+  guard("search", 20, MINUTE);
+  return werentApi("POST", "/search", trip(data), {}, undefined, attesaMs);
+}
+
+export async function preventivoDalGestionale(input: unknown, attesaMs?: number): Promise<WFullQuote> {
+  const data = choiceInput.parse(input);
+  guard("quote", 40, MINUTE);
+  return werentApi(
+    "POST",
+    "/quote",
+    {
+      ...trip(data),
+      categoryId: data.categoryId,
+      extras: data.extras,
+      insurancePackageId: data.insurancePackageId ?? null,
+      ...(data.couponCode ? { couponCode: data.couponCode } : {}),
+    },
+    {},
+    undefined,
+    attesaMs,
+  );
+}
+
 export const werentSearch = createServerFn({ method: "POST" })
   .inputValidator((input: unknown) => tripInput.parse(input))
-  .handler(async ({ data }) =>
-    wrap(() => {
-      guard("search", 20, MINUTE);
-      return werentApi<{ results: WSearchRow[] }>("POST", "/search", trip(data));
-    }),
-  );
+  .handler(async ({ data }) => wrap(() => cercaDalGestionale(data)));
 
 export const werentQuote = createServerFn({ method: "POST" })
   .inputValidator((input: unknown) => choiceInput.parse(input))
-  .handler(async ({ data }) =>
-    wrap(() => {
-      guard("quote", 40, MINUTE);
-      return werentApi<WFullQuote>("POST", "/quote", {
-        ...trip(data),
-        categoryId: data.categoryId,
-        extras: data.extras,
-        insurancePackageId: data.insurancePackageId ?? null,
-        ...(data.couponCode ? { couponCode: data.couponCode } : {}),
-      });
-    }),
-  );
+  .handler(async ({ data }) => wrap(() => preventivoDalGestionale(data)));
 
 const bookingInput = choiceInput.extend({
   driverBirthDate: isoDate,

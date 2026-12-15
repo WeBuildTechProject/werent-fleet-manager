@@ -15,6 +15,7 @@
 //        {"turnstile": "1x00000000000000000000AA"}  chiave pubblica di prova di Cloudflare: il gettone finto
 //                                                «XXXX.DUMMY.TOKEN.XXXX» passa, gli altri no
 //        {"errori": {"/bookings": ["sandbox_live_payments", 503]}}  errore fisso su una chiamata
+//        {"ritardo": {"/search": 4000}}       risposta in ritardo (millisecondi) su una chiamata
 //        {"anteprimaAttivo": false}              /anteprima/verifica risponde {"attivo": false}
 //        {"legali": false}                       /testi-legali/:tipo risponde 404 (il sito usa i testi di riserva)
 //        {"recensioni": {"summaries": [...], "reviews": [...]}}  recensioni pubblicate (di partenza nessuna)
@@ -120,7 +121,7 @@ const areaIniziale = () => ({
   checkin: new Map(),
 });
 
-const iniziale = () => ({ motivo: "Esaurita per queste date", motivoCodice: null, righeConCodice: false, passkey: false, condizioni: true, versioneCondizioni: "0.9-prova", caricamentiMax: 20, caricati: [], codiciMandati: [], online: true, esito: "confermata", siteTest: false, turnstile: null, errori: {}, anteprimaAttivo: true, legali: true, recensioni: { summaries: [], reviews: [] }, richiesteGiu: false, linkScaduto: false, bookings: [], calls: [], ricerche: [], richieste: [], accessi: [], counter: 0, contaRichieste: 0 });
+const iniziale = () => ({ ritardo: {}, motivo: "Esaurita per queste date", motivoCodice: null, righeConCodice: false, passkey: false, condizioni: true, versioneCondizioni: "0.9-prova", caricamentiMax: 20, caricati: [], codiciMandati: [], online: true, esito: "confermata", siteTest: false, turnstile: null, errori: {}, anteprimaAttivo: true, legali: true, recensioni: { summaries: [], reviews: [] }, richiesteGiu: false, linkScaduto: false, bookings: [], calls: [], ricerche: [], richieste: [], accessi: [], counter: 0, contaRichieste: 0 });
 
 // (P8) Area riservata di prova: un solo cliente inventato, con due noleggi e una fattura inventati.
 const CLIENTE_AREA = { email: "cliente.prova@example.test", name: "Cliente Di Prova" };
@@ -265,6 +266,7 @@ createServer(async (req, res) => {
   state.calls.push({ method: req.method, path: p, auth: req.headers.authorization === `Bearer ${KEY}`, idempotencyKey: req.headers["idempotency-key"] ?? null, ip: req.headers["cf-connecting-ip"] ?? null });
   if (req.headers.authorization !== `Bearer ${KEY}`) return fail(res, 401, "unauthorized", "Chiave non valida");
   const path = p.slice("/api/public/v1".length);
+  if (state.ritardo?.[path]) await new Promise((f) => setTimeout(f, state.ritardo[path]));
   const fisso = state.errori?.[path];
   if (fisso) return fail(res, fisso[1] ?? 422, fisso[0], `Errore di prova ${fisso[0]}`);
 

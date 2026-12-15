@@ -24,6 +24,15 @@ export function caricaConfig(lingua: Lingua): Promise<WConfig | null> {
   return dati;
 }
 
+/**
+ * Catalogo arrivato dentro la pagina dal server: si tiene come se l'avesse chiesto il browser, così il passo dopo non lo
+ * richiede. Solo se non ce n'è già uno: non si allunga la vita a un catalogo vecchio.
+ */
+export function ricordaConfig(lingua: Lingua, config: WConfig) {
+  if (typeof window === "undefined" || inMemoria.has(lingua)) return;
+  inMemoria.set(lingua, { scade: Date.now() + 5 * 60_000, dati: Promise.resolve(config) });
+}
+
 /** Prenotare si può? Le prove dell'anteprima non dipendono dall'interruttore del sito vero (API-SITO §3bis). */
 export function prenotabileOnline(config: WConfig | null): boolean {
   if (!config) return false;
