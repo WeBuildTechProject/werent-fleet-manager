@@ -136,7 +136,10 @@ function Percorso({ config, prezzi }: { config: WConfig | null; prezzi: PrezziPa
   const { t, percorso, info } = useLingua();
   const { passo: p } = Route.useParams();
   const passo = p as Passo;
-  const r = Route.useSearch();
+  // Il router rimette nell'indirizzo letto anche i valori scartati (una data «x» rompeva il riquadro di ricerca): si
+  // rilegge qui, così arrivano solo quelli buoni.
+  const indirizzo = Route.useSearch();
+  const r = useMemo(() => leggiRicerca(indirizzo), [indirizzo]);
   const router = useRouter();
   const viaggio = useMemo(() => viaggioDa(r, config), [r, config]);
   const tipo = r.tipo ?? "auto";

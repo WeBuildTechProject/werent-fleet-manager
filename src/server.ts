@@ -16,7 +16,7 @@ import { INTESTAZIONE_NONCE, nuovoNonce } from "./lib/nonce";
 import { creaSitemap } from "./lib/sitemap";
 import { renderErrorPage } from "./lib/error-page";
 import { flussoCodiceDopo } from "./lib/precedenze";
-import { linguaDaPercorso, percorsoSenzaLingua } from "./i18n/lingue";
+import { linguaDaPercorso } from "./i18n/lingue";
 
 /**
  * Header di sicurezza + CSP, applicati solo agli host di produzione (apex,
@@ -242,9 +242,8 @@ export default {
       const conNonce = request.method === "GET" && isSecuredHost(new URL(request.url).hostname, env);
       const inoltrata = conNonce ? conIntestazione(request, INTESTAZIONE_NONCE, nonce) : request;
       let response = await normalizeCatastrophicSsrResponse(await handler.fetch(inoltrata, env, ctx), request);
-      // Nei passi della prenotazione no: lì prezzi e auto li chiede il codice, quindi serve presto quanto le foto.
-      const codicePrima = percorsoSenzaLingua(new URL(request.url).pathname).startsWith("/prenota/");
-      if (!codicePrima && response.body && (response.headers.get("content-type") ?? "").includes("text/html")) {
+      // (notte del 15/12/2026) Anche nei passi della prenotazione: adesso auto e prezzi arrivano già nella pagina.
+      if (response.body && (response.headers.get("content-type") ?? "").includes("text/html")) {
         const headers = new Headers(response.headers);
         headers.delete("content-length");
         response = new Response(response.body.pipeThrough(flussoCodiceDopo()), { status: response.status, statusText: response.statusText, headers });

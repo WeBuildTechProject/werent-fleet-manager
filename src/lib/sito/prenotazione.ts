@@ -114,6 +114,7 @@ export function giorniTra(dal: string, al: string): number {
 
 export function aggiungiGiorni(isoData: string, n: number): string {
   const t = Date.parse(`${isoData}T00:00:00Z`) + n * 86_400_000;
+  if (Number.isNaN(t)) return isoData; // campo della data svuotato a mano: resta com'è, la pagina non si rompe
   return new Date(t).toISOString().slice(0, 10);
 }
 

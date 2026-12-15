@@ -3,6 +3,9 @@
  * proprietà logiche). Stesso consenso del sito di prima (src/lib/tracking.tsx, Consent Mode v2): «Solo necessari»,
  * «Accetta tutto» o la scelta per misurazione (Google Analytics) e pubblicità (Google Ads). Non è modale: la pagina
  * resta usabile; si riapre da «Preferenze cookie» nel piè e nella cookie policy.
+ * (notte del 15/12/2026) Esce già scritto dal server: prima compariva solo dopo l'avvio del codice ed era l'ultimo
+ * testo grande della pagina (su un telefono lento 1,4 secondi dopo il resto). Il consenso non cambia: finché non si
+ * sceglie resta tutto negato. Chi ha già scelto non lo vede (`SCRIPT_CONSENSO`), e senza JavaScript non c'è.
  */
 import { useEffect, useId, useState } from "react";
 
@@ -10,7 +13,7 @@ import { useLingua } from "@/i18n/contesto";
 import { useConsent } from "@/lib/tracking";
 
 export function BannerCookie() {
-  const { bannerOpen, consent, save } = useConsent();
+  const { bannerOpen, letto, consent, save } = useConsent();
   const { t, percorso } = useLingua();
   const id = useId();
   const [scelte, setScelte] = useState(false);
@@ -24,9 +27,9 @@ export function BannerCookie() {
     setPubblicita(consent?.marketing ?? false);
   }, [bannerOpen, consent]);
 
-  if (!bannerOpen) return null;
+  if (letto && !bannerOpen) return null;
   return (
-    <section className="banner-cookie" role="region" aria-labelledby={`${id}-t`}>
+    <section className={`banner-cookie${letto ? "" : " banner-cookie--prima"}`} role="region" aria-labelledby={`${id}-t`}>
       <div className="banner-cookie__dentro">
         <div className="banner-cookie__testo">
           <h2 id={`${id}-t`}>{t("sito.cookie.banner_titolo")}</h2>

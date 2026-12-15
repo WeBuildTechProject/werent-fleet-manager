@@ -28,6 +28,11 @@ export const GOOGLE_ADS_PURCHASE_LABEL = envOr(
 const TAG_ID = GA4_ID || GOOGLE_ADS_ID;
 
 const CONSENT_KEY = "werent.consent";
+/**
+ * Nella testa della pagina, prima che si veda qualcosa: chi ha già scelto sui cookie non vede comparire il banner che ora
+ * arriva già scritto dal server (src/components/sito/banner-cookie.tsx). Legge la stessa memoria di `readConsent`.
+ */
+export const SCRIPT_CONSENSO = `try{if(JSON.parse(localStorage.getItem("${CONSENT_KEY}")))document.documentElement.dataset.consenso="dato"}catch(e){}`;
 const UTM_KEY = "werent.utm";
 
 export type Consent = { necessary: true; analytics: boolean; marketing: boolean };
@@ -151,6 +156,8 @@ type ConsentContext = {
   save: (consent: Consent) => void;
   reopen: () => void;
   bannerOpen: boolean;
+  /** Falso nel server e fino a quando il browser non ha letto la scelta già fatta. */
+  letto: boolean;
 };
 
 const Ctx = createContext<ConsentContext>({
@@ -158,11 +165,13 @@ const Ctx = createContext<ConsentContext>({
   save: () => {},
   reopen: () => {},
   bannerOpen: false,
+  letto: false,
 });
 
 export function ConsentProvider({ children }: { children: ReactNode }) {
   const [consent, setConsent] = useState<Consent | null>(null);
   const [bannerOpen, setBannerOpen] = useState(false);
+  const [letto, setLetto] = useState(false);
 
   useEffect(() => {
     // Tag Google su tutte le pagine, con consenso predefinito negato (Consent Mode v2).
@@ -174,6 +183,7 @@ export function ConsentProvider({ children }: { children: ReactNode }) {
     } else {
       setBannerOpen(true);
     }
+    setLetto(true);
     captureUtm();
     return listenForContactsAndRentHub();
   }, []);
@@ -192,7 +202,7 @@ export function ConsentProvider({ children }: { children: ReactNode }) {
 
   const reopen = useCallback(() => setBannerOpen(true), []);
 
-  return <Ctx.Provider value={{ consent, save, reopen, bannerOpen }}>{children}</Ctx.Provider>;
+  return <Ctx.Provider value={{ consent, save, reopen, bannerOpen, letto }}>{children}</Ctx.Provider>;
 }
 
 export function useConsent() {

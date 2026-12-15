@@ -33,7 +33,7 @@ const browser = await chromium.launch();
 /** Pagina nuova di un visitatore nuovo (i limiti contano per indirizzo), con gli errori raccolti. */
 async function apri(opzioni = {}) {
   const ip = `10.9.0.${++visitatore}`;
-  const ctx = await browser.newContext({ extraHTTPHeaders: { "x-forwarded-for": ip }, ...opzioni });
+  const ctx = await browser.newContext({ extraHTTPHeaders: { "cf-connecting-ip": ip }, ...opzioni });
   const page = await ctx.newPage();
   const errori = [];
   page.on("pageerror", (e) => errori.push(e.message));

@@ -621,6 +621,14 @@
     border-radius: var(--r-grande);
     box-shadow: 0 24px 60px -24px rgba(11, 13, 12, 0.45);
   }
+  [data-consenso] .banner-cookie--prima {
+    display: none;
+  }
+  @media (scripting: none) {
+    .banner-cookie {
+      display: none;
+    }
+  }
   .banner-cookie__dentro {
     display: grid;
     gap: 14px;

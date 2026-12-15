@@ -17,7 +17,7 @@ import { ambienteSito } from "@/lib/ambiente";
 import { ePaginaMultilingua } from "@/lib/sitemap";
 import { I18nProvider } from "@/lib/i18n";
 import { absoluteUrl, buildAutoRentalJsonLd, buildOrganizationJsonLd } from "@/lib/seo";
-import { ConsentProvider } from "@/lib/tracking";
+import { ConsentProvider, SCRIPT_CONSENSO } from "@/lib/tracking";
 
 import appCss from "../styles.css?url";
 import ogDefaultImage from "../assets/og-default.jpg";
@@ -97,7 +97,7 @@ function ScriptAmbiente() {
   const nonce = useRouter().options.ssr?.nonce;
   const valori = ambienteSito();
   const json = JSON.stringify(valori).replace(/</g, "\\u003c");
-  return <script nonce={nonce} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: `window.__WERENT__=${json};` }} />;
+  return <script nonce={nonce} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: `window.__WERENT__=${json};${SCRIPT_CONSENSO}` }} />;
 }
 
 /**
@@ -125,7 +125,7 @@ function RootShell({ children }: { children: ReactNode }) {
   // <html lang dir> già nell'HTML del server: arabo da destra a sinistra, cinese zh-CN.
   const lingua = infoLingua(linguaDaPercorso(pathname));
   return (
-    <html lang={lingua.tag} dir={lingua.dir}>
+    <html lang={lingua.tag} dir={lingua.dir} suppressHydrationWarning>
       <head>
         <ScriptAmbiente />
         <AnticipoCarattere lingua={lingua.codice} />

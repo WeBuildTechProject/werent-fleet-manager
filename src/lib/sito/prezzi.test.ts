@@ -121,3 +121,10 @@ describe("prezzi della pagina nel browser", () => {
     expect(leggiRicerca({ dal: "9999-99-99", al: "0000-00-00" })).toEqual({});
   });
 });
+
+it("una data svuotata o illeggibile non rompe il riquadro di ricerca", async () => {
+  const { aggiungiGiorni, leggiRicerca } = await import("./prenotazione");
+  expect(aggiungiGiorni("", 3)).toBe("");
+  expect(aggiungiGiorni("2027-02-27", 3)).toBe("2027-03-02");
+  expect(leggiRicerca({ da: "<script>", dal: "x", al: "2027-02-31" })).toEqual({});
+});
