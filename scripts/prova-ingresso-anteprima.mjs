@@ -17,9 +17,12 @@
 //    È il motivo per cui nell'anteprima il collegamento ha un altro nome.
 // 6. (revisione del 14/12/2026, secondo giro) intestazioni di sicurezza minime anche sulle risposte che nitro dà prima di
 //    src/server.ts (400 su «/%»): noindex, nosniff, frame-ancestors; e su tutte quelle senza accesso.
+// 7. (revisione del 15/12/2026) con l'accesso, nelle pagine ogni script ha il nonce della CSP, diverso a ogni richiesta.
 import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
+
+import { controllaNonce } from "./prova-nonce.mjs";
 
 const OUT = path.resolve(process.argv[2] ?? ".output");
 const NOME_COLLEGAMENTO = "ASSETS_ANTEPRIMA";
@@ -153,10 +156,13 @@ const chiama = (p, env, headers = {}) => worker.fetch(new Request(`https://${HOS
   );
   const s = b64url(new Uint8Array(await crypto.subtle.sign({ name: "Ed25519" }, coppia.privateKey, new TextEncoder().encode(`${h}.${c}`))));
   const fetchVero = globalThis.fetch;
+  let inPagina = false;
   globalThis.fetch = async (input) => {
     const u = String(input instanceof Request ? input.url : input);
     if (u.endsWith("/api/public/v1/anteprima/chiave")) return Response.json({ keys: [{ ...jwk, kid: "prova", use: "sig", alg: "EdDSA" }] });
     if (u.includes("/api/public/v1/anteprima/verifica")) return Response.json({ attivo: true });
+    // Il catalogo per le pagine del punto 7: il gestionale «non risponde», le pagine devono uscire lo stesso.
+    if (u.includes("/api/public/v1/") && inPagina) return Response.json({ error: "prova" }, { status: 503 });
     throw new Error(`chiamata inattesa nella prova: ${u}`);
   };
   try {
@@ -169,6 +175,14 @@ const chiama = (p, env, headers = {}) => worker.fetch(new Request(`https://${HOS
       );
     }
     ok(files.chiamate.length === percorsi.filter((x) => x && x !== "/").length, `file serviti dopo il cancello (${files.chiamate.length})`);
+
+    // --- 7. nonce delle pagine, viste con l'accesso
+    inPagina = true;
+    const esiti = await controllaNonce(async (p) => {
+      const r = await chiama(p, { [NOME_COLLEGAMENTO]: files }, { cookie: `__Host-anteprima=${h}.${c}.${s}` });
+      return { stato: r.status, csp: r.headers.get("content-security-policy"), html: await r.text() };
+    });
+    for (const e of esiti) ok(e.ok, e.testo);
   } finally {
     globalThis.fetch = fetchVero;
   }
