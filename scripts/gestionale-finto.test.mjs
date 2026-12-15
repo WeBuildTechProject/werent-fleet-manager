@@ -152,3 +152,16 @@ it("conducente cambiato durante il caricamento: 409 driver_changed, poi la foto 
   expect([j.drivers[0].firstName, j.drivers[0].documents]).toEqual(["Altra", []]);
   expect((await api("POST", `${p}/documenti?t=${t}&n=1&kind=patente_fronte`, JPG)).status).toBe(201);
 });
+
+it("frasi di /search e righe di GET /bookings/:code come nel gestionale online (1.0.263), poi come nella 1.0.267", async () => {
+  const PRENOTAZIONE = { pickupAt: "2027-03-01T09:00:00.000Z", returnAt: "2027-03-05T09:00:00.000Z", pickupBranchId: "11111111-1111-4111-8111-111111111111", returnBranchId: "11111111-1111-4111-8111-111111111111" };
+  const motivo = async () => (await api("POST", "/search", PRENOTAZIONE)).j.results.find((r) => !r.available).reason;
+  expect(await motivo()).toBe("Esaurita per queste date");
+  await config({ motivo: "Età minima 23 anni" });
+  expect(await motivo()).toBe("Età minima 23 anni");
+  const righe = async () => (await api("GET", "/bookings/WR-PROVA-900001?t=gettone-di-gestione-area-0001")).j.lines;
+  expect((await righe())[0]).toMatchObject({ kind: "noleggio" });
+  expect((await righe())[0]).not.toHaveProperty("code");
+  await config({ righeConCodice: true });
+  expect((await righe())[0]).toMatchObject({ kind: "noleggio", code: "noleggio" });
+});

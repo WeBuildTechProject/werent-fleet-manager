@@ -141,7 +141,8 @@ export type WConfig = {
 };
 export type WLine = {
   kind: string;
-  code: string | null;
+  /** In `GET /bookings/:code` arriva dalla 1.0.267 del gestionale: prima manca (src/lib/sito/righe.ts). */
+  code?: string | null;
   label: string;
   quantity: number;
   unitCents: number;
@@ -159,7 +160,10 @@ export type WSearchRow = {
   categoryId: string;
   code: string;
   available: boolean;
+  /** Motivo in italiano, scritto per le persone («Esaurita per queste date»): non è un codice. */
   reason: string | null;
+  /** Codice del motivo: arriva dalla 1.0.267 del gestionale, prima non c'è. */
+  reasonCode?: string | null;
   quote: WQuote | null;
   depositCents: number | null;
 };

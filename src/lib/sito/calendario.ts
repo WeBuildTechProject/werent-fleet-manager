@@ -12,7 +12,7 @@ export type EventoNoleggio = {
 
 /** Testo di un campo: virgole, punti e virgola, barre e a capo si proteggono (RFC 5545). */
 function testo(v: string): string {
-  return v.replace(/\\/g, "\\\\").replace(/;/g, "\;").replace(/,/g, "\\,").replace(/\r?\n/g, "\\n");
+  return v.replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\r?\n/g, "\\n");
 }
 
 const utc = (d: Date) =>

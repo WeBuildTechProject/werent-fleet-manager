@@ -20,7 +20,7 @@ describe("file del calendario", () => {
     expect(f).toContain("DTSTART:20261220T090000Z\r\n");
     expect(f).toContain("DTEND:20261223T090000Z\r\n");
     expect(f).toContain("SUMMARY:WeRent · Ritiro\\, auto");
-    expect(f).toContain("LOCATION:Cagliari Elmas\; Terminal A");
+    expect(f).toContain("LOCATION:Cagliari Elmas\\; Terminal A");
   });
   it("le righe lunghe si spezzano entro 75 byte", () => {
     const x = fileCalendario({
@@ -46,7 +46,7 @@ describe("righe del prezzo nella lingua della pagina", () => {
     const t = (k: string) => `[${k}]`;
     const tp = (k: string, n: number) => `${n} ${k}`;
     const r = (code: string | null, label: string, lingua: "it" | "de", quantity = 1) =>
-      nomeRiga({ code, label, quantity }, lingua, t, tp);
+      nomeRiga({ kind: "", code, label, quantity }, lingua, t, tp);
     expect(r("eta", "Supplemento età", "it")).toBe("Supplemento età");
     expect(r("eta", "Age surcharge", "de")).toBe("[sito.riga.eta]");
     expect(r("noleggio", "Rental, 3 days", "de", 3)).toBe(
@@ -58,5 +58,18 @@ describe("righe del prezzo nella lingua della pagina", () => {
     expect(r("sconto_coupon", "ESTATE (5%)", "de")).toBe("ESTATE (5%)");
     expect(r("GPS", "Navi", "de")).toBe("Navi");
     expect(r(null, "x", "de")).toBe("x");
+  });
+  it("righe senza code (GET /bookings/:code prima della 1.0.267): il codice si ricava da tipo e testo", () => {
+    const t = (k: string, v?: Record<string, string | number>) => (v ? `[${k} ${v["nome"]}]` : `[${k}]`);
+    const r = (kind: string, label: string, quantity = 1) =>
+      nomeRiga({ kind, label, quantity }, "ru", t, (k, n) => `${n} ${k}`);
+    expect(r("noleggio", "Rental, 3 days", 3)).toBe("[sito.riga.noleggio] · 3 plurale.giorni");
+    expect(r("protezione", "Protection Plus", 3)).toBe("[sito.riga.protezione Plus]");
+    expect(r("one_way", "Drop-off at a different branch (one way)")).toBe("[sito.riga.one_way]");
+    expect(r("fuori_orario", "After-hours pick-up")).toBe("[sito.riga.fuori_orario_ritiro]");
+    expect(r("fuori_orario", "After-hours drop-off")).toBe("[sito.riga.fuori_orario_riconsegna]");
+    expect(r("sconto", "Early booking discount (10%)")).toBe("[sito.riga.sconto_anticipo] (10%)");
+    expect(r("sconto", "Coupon ESTATE (5%)")).toBe("Coupon ESTATE (5%)");
+    expect(r("extra", "Child seat")).toBe("Child seat");
   });
 });
