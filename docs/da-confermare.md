@@ -1,0 +1,70 @@
+# Frasi da confermare
+
+Frasi già nelle pagine nuove che il gestionale non può confermare da solo: le conferma il responsabile. Finché non
+risponde restano come sono. Se una frase cambia, cambia in tutte e 9 le lingue.
+Elenco del 15/12/2026 (revisione indipendente dell'audit). Le proposte sono di Claude.
+
+## 1. Sedi «in aeroporto»
+
+**Da sapere**: banco e auto sono dentro l'aeroporto, oppure nelle vicinanze con navetta o incontro? Vale per tutte e tre
+le sedi (Elmas, Olbia, Milano Linate)?
+**Proposta**: se anche una sola sede è fuori, scrivere «vicino all'aeroporto» nelle frasi generali e lasciare il punto
+d'incontro esatto alla pagina della sede, dal gestionale.
+
+| Pagina | Testo di oggi | Proposta, se non è confermato |
+|---|---|---|
+| Sedi | Ritiro e riconsegna in aeroporto. Indirizzi, orari e recapiti di ogni sede. | Ritiro e riconsegna vicino all'aeroporto. Indirizzi, orari e recapiti di ogni sede. |
+| Chi siamo (anche descrizione per Google) | Noleggiamo auto e furgoni a privati, aziende e partner, con ritiro e riconsegna in aeroporto. | … con ritiro e riconsegna vicino all'aeroporto. |
+| Chi siamo | Ritiro e riconsegna in aeroporto. Prima di arrivare ti diciamo esattamente dove trovarci. | Ritiro e riconsegna vicino all'aeroporto. Prima di arrivare ti diciamo esattamente dove trovarci. |
+| Chi siamo, numeri | (numero) sedi in aeroporto | (numero) sedi |
+| Aziende, Partner | Ritiro in aeroporto | Ritiro vicino all'aeroporto |
+| Aziende | Nelle nostre sedi in aeroporto, all'arrivo dei tuoi colleghi. | Nelle nostre sedi vicino all'aeroporto, all'arrivo dei tuoi colleghi. |
+| Aziende | Dall'aeroporto direttamente all'incontro di lavoro. | Può restare: non dice dov'è il banco. |
+| Partner | In aeroporto / Ritiro e riconsegna in aeroporto. | Vicino all'aeroporto / Ritiro e riconsegna vicino all'aeroporto. |
+| `llms.txt` (testo per i motori) | … con ritiro e riconsegna in aeroporto. | … con ritiro e riconsegna vicino all'aeroporto. |
+
+## 2. Fattura elettronica a ogni noleggio
+
+**Da sapere**: per le aziende la fattura elettronica parte davvero a ogni noleggio, già oggi e senza chiederla? Nel centro
+aiuto c'è scritto di chiederla nelle note o al banco: le due cose vanno dette allo stesso modo.
+**Proposta**: «La fattura elettronica intestata all'azienda: ci dai il codice SDI o la PEC quando prenoti o al banco».
+È anche una domanda per il commercialista.
+
+| Pagina | Testo di oggi | Proposta, se non è confermato |
+|---|---|---|
+| Aziende (testata e vantaggi) | Fattura elettronica per ogni noleggio | Fattura elettronica all'azienda |
+| Aziende | A ogni noleggio ricevi la fattura elettronica intestata all'azienda, tramite codice SDI o PEC. | Ricevi la fattura elettronica intestata all'azienda: ci dai il codice SDI o la PEC quando prenoti o al banco. |
+| Aziende, «Come si comincia» | I colleghi ritirano in sede e la fattura elettronica arriva all'azienda. | Può restare, se la fattura si fa su richiesta. |
+| Aziende, area in preparazione | Ricevi la fattura elettronica intestata all'azienda | Può restare, se la fattura si fa su richiesta. |
+| Furgoni | Per le aziende prepariamo proposte su misura, con la fattura elettronica a ogni noleggio. Scrivici e ti ricontattiamo. | … proposte su misura, con la fattura elettronica. Scrivici e ti ricontattiamo. |
+| Chi siamo | Una proposta su misura e la fattura elettronica a ogni noleggio. | Una proposta su misura e la fattura elettronica. |
+| Centro aiuto, «Noleggio per le aziende» | Per le aziende prepariamo proposte su misura, con la fattura elettronica a ogni noleggio. | Per le aziende prepariamo proposte su misura, con la fattura elettronica. |
+| Centro aiuto, «Fattura» | Se ti serve la fattura intestata a un'azienda, scrivilo nelle note quando prenoti, con ragione sociale e partita IVA, oppure dillo al banco. | È la frase di riferimento: confermare che al banco si fa così. |
+
+## 3. «Flotta sempre moderna»
+
+**Da sapere**: c'è un'età massima delle auto che si rispetta davvero? Vale anche per i furgoni?
+**Proposta**: togliere «sempre moderna» e dire solo quello che si vede.
+
+| Pagina | Testo di oggi | Proposta, se non è confermato |
+|---|---|---|
+| Home, Furgoni (riquadro dei servizi) | Flotta sempre moderna | Auto, minibus e furgoni |
+| Home, Furgoni (riquadro dei servizi) | Una flotta curata, pronta per ogni viaggio. | Auto controllate prima di ogni ritiro. (solo se il controllo si fa sempre) |
+
+## 4. Regole scritte nel centro aiuto
+
+Articoli di `/aiuto`. Devono dire la stessa cosa delle condizioni di noleggio e di quello che si fa al banco.
+
+| Articolo | Testo di oggi | Proposta, se non è confermato |
+|---|---|---|
+| Quali carte accettate | Carte di credito o di debito Visa, Mastercard e American Express. | Carte di credito o di debito dei principali circuiti. |
+| Quali carte accettate | La carta deve essere valida anche dopo la data di riconsegna. | Confermare; altrimenti toglierla. |
+| Quali carte accettate | Accettiamo carte aziendali, anche intestate solo all'azienda. | Accettiamo carte aziendali: se sulla carta non c'è il nome del conducente, chiedi prima alla sede. |
+| Quali carte accettate (anche Termini, riepilogo) | Le carte prepagate non sono accettate. | Confermare: per la cauzione è la regola più contestata al banco. |
+| Cauzione; Cosa serve al ritiro | La cauzione si blocca su una carta di credito o di debito. Non si addebita. | Confermare che le carte di debito vanno bene per la cauzione in tutte le sedi. |
+| Le protezioni | La franchigia si applica a ogni singolo danno. Gli pneumatici sono esclusi da ogni protezione. | Cosa copre e cosa esclude ogni protezione lo vedi nel passo Protezione. (lì l'elenco viene dal gestionale) |
+| Furgoni con patente B | I furgoni della nostra flotta si guidano con la patente B. | Confermare per tutti i furgoni, compreso il cassone (massa a pieno carico fino a 3,5 t); altrimenti: «La patente richiesta è indicata nella scheda di ogni furgone». |
+
+## Come rispondere
+
+Basta scrivere il numero e «va bene così» oppure «usa la proposta». Per il punto 1 serve la risposta sede per sede.
