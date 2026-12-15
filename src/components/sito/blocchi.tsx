@@ -10,6 +10,7 @@ import { company } from "@/lib/company";
 
 import { FotoLarga, FotoRiquadro } from "./foto";
 import { Icona, type NomeIcona } from "./icona";
+import { RecapitiSedi } from "./sedi";
 
 /** I testi della demo vanno a capo con «<br>»: qui diventano righe, senza HTML dentro i testi. */
 export function Righe({ testo }: { testo: string }) {
@@ -169,6 +170,7 @@ export function AiutoBox() {
           <div>
             <h2 id="t-aiuto">{t("sito.aiuto.titolo")}</h2>
             <p>{t("sito.aiuto.testo")}</p>
+            <RecapitiSedi />
           </div>
           <div className="aiuto-box__azioni">
             <a className="btn btn--primario" href={company.phoneHref}>

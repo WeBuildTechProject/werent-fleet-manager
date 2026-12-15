@@ -9,6 +9,7 @@ import { company } from "@/lib/company";
 import { PreferenzeCookie } from "./banner-cookie";
 import { COLONNE_PIEDE, LEGALI, hrefVoce, testoVoce } from "./menu";
 import { SceltaLingua } from "./scelta-lingua";
+import { RecapitiSedi } from "./sedi";
 
 export function Piede() {
   const { t, percorso } = useLingua();
@@ -42,6 +43,7 @@ export function Piede() {
             {t("disegnaPiede.p_iva")} <bdi dir="ltr">IT{company.vat}</bdi>
           </span>
         </p>
+        <RecapitiSedi />
         <SceltaLingua dove="piede" />
         <nav className="piede__legali" aria-label={t("disegnaPiede.note_legali")}>
           {LEGALI.map((l) => (

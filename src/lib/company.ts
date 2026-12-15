@@ -6,7 +6,7 @@ export const company = {
   rea: "CA 365591",
   ateco: "77.11",
   shareCapital: "20.000 €",
-  // Sede legale «da verificare» con l'Amministrazione (visura) prima della messa online del sito nuovo (P4, 14/12/2026).
+  // Sede legale confermata dal responsabile il 15/12/2026.
   legalAddress: "Via Stamira 10, 09134 Cagliari (CA)",
   phone: "+39 389 286 5597",
   phoneHref: "tel:+393892865597",
@@ -19,6 +19,8 @@ export type Branch = {
   id: string;
   code: string;
   city: string;
+  /** Nome breve per gli elenchi dei recapiti («Cagliari e Olbia: …»). */
+  breve: string;
   name: string;
   address: string;
   area: { it: string; en: string };
@@ -29,6 +31,10 @@ export type Branch = {
   mapQuery: string;
 };
 
+// Recapiti confermati dal responsabile il 15/12/2026: Cagliari e Olbia +39 389 286 5597, Milano Linate +39 392 899 3220,
+// telefono e WhatsApp. Sono il ripiego: se il gestionale manda il telefono o il `whatsapp` della sede in /config, vale
+// quello (src/components/sito/sedi.tsx). Email per le candidature e referente per aziende e partner: da completare
+// (finché mancano, i moduli mandano le richieste al gestionale, src/lib/sito/richieste.ts).
 // (revisione del 14/12/2026, secondo giro) Tolti gli orari presi dalla scheda Google («07:00 – 01:30 · assistenza
 // 24/7»): non li usava nessuna pagina e gli orari veri delle sedi arrivano dal gestionale (`openingHours` di /config).
 const GENERAL_PHONE = {
@@ -42,6 +48,7 @@ export const branches: Branch[] = [
     id: "cagliari",
     code: "CAG",
     city: "Cagliari — Elmas",
+    breve: "Cagliari",
     name: "Cagliari Aeroporto (Elmas)",
     address: "Via Bacco 11, Z.I. Aeroporto, Elmas (CA)",
     area: { it: "Sede principale · Sud Sardegna", en: "Main branch · South Sardinia" },
@@ -52,6 +59,7 @@ export const branches: Branch[] = [
     id: "olbia",
     code: "OLB",
     city: "Olbia Aeroporto",
+    breve: "Olbia",
     name: "Olbia Costa Smeralda",
     address: "Via Ruanda 11, Olbia (SS)",
     area: { it: "Nord Sardegna", en: "North Sardinia" },
@@ -62,6 +70,7 @@ export const branches: Branch[] = [
     id: "linate",
     code: "LIN",
     city: "Milano Linate",
+    breve: "Milano Linate",
     name: "Milano Linate Aeroporto",
     address: "Aeroporto di Milano Linate, Segrate (MI)",
     area: { it: "Nord Italia", en: "Northern Italy" },

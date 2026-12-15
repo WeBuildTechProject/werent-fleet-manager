@@ -1,7 +1,7 @@
 /**
  * Lavora con noi (pacchetto P4, dalla pagina della demo): il lavoro in sede e la candidatura. Nessuna posizione
  * inventata: la demo aveva un annuncio d'esempio (Linate) che non è un dato aziendale; finché non ci sono annunci veri
- * c'è la candidatura spontanea per email (indirizzo della società; un indirizzo dedicato ai CV è «da verificare»).
+ * c'è la candidatura spontanea per email (indirizzo della società; l'indirizzo dedicato alle candidature è «da completare», 15/12/2026).
  */
 import { createFileRoute } from "@tanstack/react-router";
 

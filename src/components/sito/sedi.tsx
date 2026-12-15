@@ -1,14 +1,15 @@
 /**
- * Sedi dal gestionale (`GET /config`, pacchetto P4): indirizzo, telefono, email, orari, stagione. Il gestionale oggi
- * non dà il numero WhatsApp della sede né il punto d'incontro: il WhatsApp si prende dai dati del sito già pubblicati
- * (src/lib/company.ts, stessa fonte del sito di oggi) finché l'API non lo darà; il punto d'incontro non si mostra
- * (docs/differenze-demo-gestionale.md).
+ * Sedi dal gestionale (`GET /config`, pacchetto P4): indirizzo, telefono, WhatsApp, email, orari, stagione. Dove il
+ * gestionale non manda il telefono o il `whatsapp` della sede valgono i recapiti confermati dal responsabile il 15/12/2026
+ * (src/lib/company.ts).
  */
+import { useMatches } from "@tanstack/react-router";
+
 import { useLingua } from "@/i18n/contesto";
 import { branches as sediDelSito, company } from "@/lib/company";
 import { nomeGiorno } from "@/lib/sito/formati";
 import { giornoDellAnno, hrefTelefono, numeroWhatsapp } from "@/lib/sito/prenotazione";
-import type { WBranch, WOrario } from "@/lib/werent-booking.functions";
+import type { WBranch, WConfig, WOrario } from "@/lib/werent-booking.functions";
 
 import { Icona } from "./icona";
 
@@ -29,7 +30,65 @@ export function whatsappSede(s: WBranch): string | null {
 }
 
 export function telefonoSede(s: WBranch): string {
-  return s.phone || s.mobile || company.phone;
+  return s.phone || s.mobile || sediDelSito.find((b) => b.code === s.code)?.phone || company.phone;
+}
+
+/**
+ * Telefono e WhatsApp di tutte le sedi, raggruppati («Cagliari e Olbia», «Milano Linate»): dal gestionale dove ci sono,
+ * altrimenti da src/lib/company.ts. Per il riquadro «Serve aiuto?», il piè di pagina e i Contatti.
+ */
+export function gruppiRecapiti(sedi: readonly WBranch[] | null | undefined): { codici: string[]; nomi: string[]; telefono: string; whatsapp: string | null }[] {
+  const out: { codici: string[]; nomi: string[]; telefono: string; whatsapp: string | null }[] = [];
+  for (const b of sediDelSito) {
+    const s = sedi?.find((x) => x.code === b.code);
+    const telefono = s ? telefonoSede(s) : b.phone;
+    const whatsapp = s ? whatsappSede(s) : b.whatsappNumber;
+    const g = out.find((x) => hrefTelefono(x.telefono) === hrefTelefono(telefono) && x.whatsapp === whatsapp);
+    if (g) {
+      g.codici.push(b.code);
+      g.nomi.push(b.breve);
+    } else out.push({ codici: [b.code], nomi: [b.breve], telefono, whatsapp });
+  }
+  return out;
+}
+
+/** Sedi del catalogo già caricato dalla pagina aperta, se c'è: nessuna chiamata in più per piè e riquadro d'aiuto. */
+function useSediPagina(): WBranch[] | null {
+  return useMatches({
+    select: (m) => {
+      for (const x of m) {
+        const c = (x.loaderData as { config?: WConfig | null } | undefined)?.config;
+        if (c?.branches?.length) return c.branches;
+      }
+      return null;
+    },
+  });
+}
+
+export function RecapitiSedi() {
+  const { info } = useLingua();
+  const sedi = useSediPagina();
+  const elenco = new Intl.ListFormat(info.locale, { type: "conjunction" });
+  return (
+    <ul className="recapiti-sedi">
+      {gruppiRecapiti(sedi).map((g) => (
+        <li key={g.codici.join("-")}>
+          <span>{elenco.format(g.nomi)}</span>{" "}
+          <a href={hrefTelefono(g.telefono)}>
+            <bdi dir="ltr">{g.telefono}</bdi>
+          </a>
+          {g.whatsapp ? (
+            <>
+              {" · "}
+              <a href={`https://wa.me/${g.whatsapp}`} target="_blank" rel="noreferrer">
+                WhatsApp<span className="sr"> {elenco.format(g.nomi)}</span>
+              </a>
+            </>
+          ) : null}
+        </li>
+      ))}
+    </ul>
+  );
 }
 
 export function indirizzoSede(s: WBranch): string {

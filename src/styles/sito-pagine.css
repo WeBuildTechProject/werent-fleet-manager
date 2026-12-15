@@ -765,6 +765,39 @@
     font-size: clamp(22px, 3vw, 30px);
     letter-spacing: -0.02em;
   }
+  /* (15/12/2026) Telefono e WhatsApp per gruppo di sedi: più link nello stesso riquadro. */
+  .contatto-grande--sede a {
+    color: #fff;
+    text-decoration: none;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 10px;
+  }
+  .contatto-grande--sede a:hover {
+    text-decoration: underline;
+  }
+  .contatto-grande--sede .nota-piccola {
+    color: #9fc2ab;
+  }
+  /* Elenco breve dei recapiti (riquadro «Serve aiuto?», piè di pagina). */
+  .recapiti-sedi {
+    list-style: none;
+    margin: 8px 0 0;
+    padding: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 20px;
+    font-size: 14.5px;
+  }
+  .recapiti-sedi span {
+    font-weight: 600;
+  }
+  .recapiti-sedi a {
+    color: inherit;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
 
   /* ---------- ricerca (riquadro bianco nella foto) ---------- */
   .ricerca {
