@@ -11,7 +11,7 @@ import { Icona } from "@/components/sito/icona";
 import { Ricerca } from "@/components/sito/ricerca";
 import { LinguaProvider, useLingua } from "@/i18n/contesto";
 import { CHIAVI_AREA } from "@/i18n/gruppi";
-import { gruppoNoleggio } from "@/lib/sito/area";
+import { gruppoNoleggio, noleggiFatti } from "@/lib/sito/area";
 import { istante } from "@/lib/sito/formati";
 import { paginaPrivata } from "@/lib/sito/pagina";
 import type { WConfig } from "@/lib/werent-booking.functions";
@@ -72,7 +72,7 @@ function Numeri() {
       {q.data?.ok ? (
         <div>
           <dt>{t("sito.area.n_noleggi")}</dt>
-          <dd>{n(q.data.data.length)}</dd>
+          <dd>{n(noleggiFatti(q.data.data))}</dd>
         </div>
       ) : null}
       <div>

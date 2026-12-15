@@ -9,7 +9,7 @@ vi.mock("@/lib/werent-api.server", () => ({
   werentApi: vi.fn(),
 }));
 
-import { gruppoNoleggio } from "@/lib/sito/area";
+import { gruppoNoleggio, noleggiFatti } from "@/lib/sito/area";
 import { massimoExtra } from "@/lib/sito/prenotazione";
 import * as recensioni from "@/lib/sito/recensioni";
 import { pulisciRecensioni, vuote } from "@/lib/sito/recensioni";
@@ -113,11 +113,16 @@ describe("area cliente (P8)", () => {
     expect(gruppoNoleggio("annullata")).toBe("annullati");
     expect(gruppoNoleggio("no_show")).toBe("annullati");
   });
+  it("numero «Noleggi»: solo quelli iniziati, senza annullati e futuri", () => {
+    const r = ["aperta", "confermata", "in_corso", "rientrata", "chiusa", "annullata", "no_show"].map((status) => ({ status }));
+    expect(noleggiFatti(r)).toBe(3);
+    expect(noleggiFatti([])).toBe(0);
+  });
 });
 
 describe("misurazione: indirizzi con codici personali senza parametri, in ogni lingua", () => {
   it("prenotazione, area riservata e check-in", () => {
-    for (const p of ["/prenotazione/WR-1", "/en/prenotazione/WR-1", "/area-riservata", "/ar/area-riservata", "/checkin/WR-1", "/zh/checkin/WR-1"]) expect(PAGINE_CON_CODICI.test(p), p).toBe(true);
-    for (const p of ["/", "/prenota/auto", "/area", "/en/aziende"]) expect(PAGINE_CON_CODICI.test(p), p).toBe(false);
+    for (const p of ["/prenotazione/WR-1", "/en/prenotazione/WR-1", "/area-riservata", "/ar/area-riservata", "/checkin/WR-1", "/zh/checkin/WR-1", "/gestisci", "/de/gestisci", "/aiuto", "/ru/aiuto/"]) expect(PAGINE_CON_CODICI.test(p), p).toBe(true);
+    for (const p of ["/", "/prenota/auto", "/area", "/en/aziende", "/aiuto/cauzione"]) expect(PAGINE_CON_CODICI.test(p), p).toBe(false);
   });
 });

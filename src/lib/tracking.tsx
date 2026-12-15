@@ -90,8 +90,12 @@ function registraInLocale(nome: string, params: Record<string, unknown>): boolea
   return true;
 }
 
-/** Pagine il cui indirizzo può contenere codici personali (?t=, ?h=, ?accesso=): alla misurazione va senza parametri. */
-export const PAGINE_CON_CODICI = /^(\/(en|de|es|fr|pt|ru|ar|zh))?\/(prenotazione|area-riservata|checkin)(\/|$)/;
+/**
+ * Pagine il cui indirizzo può contenere codici personali (?t=, ?h=, ?accesso=): alla misurazione va senza parametri.
+ * (revisione del 15/12/2026) Anche il numero di prenotazione di Gestisci (?numero=) e le parole scritte nella ricerca del
+ * centro aiuto (?q=): sono testo del visitatore. Gli articoli (/aiuto/…) non hanno parametri e restano com'erano.
+ */
+export const PAGINE_CON_CODICI = /^(\/(en|de|es|fr|pt|ru|ar|zh))?\/((prenotazione|area-riservata|checkin|gestisci)(\/|$)|aiuto\/?$)/;
 
 /** Anteprima del sito nuovo (valore scritto dal server nella pagina, o indirizzo dell'anteprima): tag spento. */
 export function tagSpentoNellAnteprima(): boolean {

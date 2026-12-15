@@ -647,3 +647,8 @@ export function gruppoNoleggio(status: string): "prossimi" | "passati" | "annull
   if (status === "chiusa" || status === "rientrata") return "passati";
   return "prossimi";
 }
+
+/** (revisione del 15/12/2026) Numero «Noleggi» della testata: quelli in corso e conclusi, non gli annullati né i futuri. */
+export function noleggiFatti(noleggi: readonly { status: string }[]): number {
+  return noleggi.filter((r) => r.status === "in_corso" || gruppoNoleggio(r.status) === "passati").length;
+}
