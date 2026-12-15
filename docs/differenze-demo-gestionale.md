@@ -278,6 +278,15 @@ Manca ancora: `POST /member/google` (`{idToken}` → `{session}`).
   «Bozza» con l'avviso del consulente solo su privacy e cookie. Nessun problema. Esito completo in
   `docs/audit-anteprima.md`.
 
+### Prove dell'area cliente e del check-in (15/12/2026, gestionale finto con le API della 1.0.259)
+- `npx tsc --noEmit`: nessun errore. `npx vitest run`: 126 test passati (15 file; nuovo `area-1-0-259.test.ts`).
+  `npm run lingue`: 0 errori, 16 avvisi (dizionari della demo). `npm run build`: riuscita.
+- `scripts/prova-area.mjs` in it, en e ar a 1440 e 390 px, più de, ru e fr a 390: codice sbagliato e giusto, password,
+  password dimenticata, registrazione, profilo, documenti (formato sbagliato rifiutato), PDF della fattura, passkey 503,
+  check-in fino all'accettazione, anteprima (`site_test_checkin`), origine estranea rifiutata, gettone della sessione mai
+  nelle risposte al browser. Nessun problema.
+- Non provato: gestionale vero, passkey accese con un dispositivo vero, Turnstile su Accedi e Registrati.
+
 ## Correzioni del secondo giro di revisione (14/12/2026)
 
 ### Recensioni senza dati strutturati

@@ -60,6 +60,10 @@ async function controlla(page, nome) {
       senzaNome: senzaNome.map((c) => c.outerHTML.slice(0, 80)),
       doppi: [...new Set(ids.filter((x, i) => ids.indexOf(x) !== i))],
       largo: document.documentElement.scrollWidth > window.innerWidth + 1,
+      fuori: [...document.querySelectorAll("body *")]
+        .filter((e) => { const b = e.getBoundingClientRect(); return b.width > 0 && (b.right > window.innerWidth + 1 || b.left < -1); })
+        .slice(0, 6)
+        .map((e) => `${e.tagName}.${e.className?.baseVal ?? e.className} ${Math.round(e.getBoundingClientRect().left)}-${Math.round(e.getBoundingClientRect().right)}`),
       grezzi: /\{[a-z_]+\}|sito\.[a-z_]+\./.test(document.body.innerText),
       salti,
     };
@@ -69,7 +73,7 @@ async function controlla(page, nome) {
   if (r.campi) p.push(`campi senza etichetta: ${r.campi}`);
   if (r.senzaNome.length) p.push(`senza nome: ${r.senzaNome.join(" ; ")}`);
   if (r.doppi.length) p.push(`id doppi: ${r.doppi.join(",")}`);
-  if (r.largo) p.push("scorre in orizzontale");
+  if (r.largo) p.push(`scorre in orizzontale (${r.fuori.join("; ")})`);
   if (r.grezzi) p.push("segnaposto o chiavi non tradotte a vista");
   if (r.salti) p.push("salto nell'ordine dei titoli");
   if (p.length) problemi.push(`${nome}: ${p.join(" | ")}`);
@@ -77,6 +81,8 @@ async function controlla(page, nome) {
 }
 
 async function foto(page, nome) {
+  await page.evaluate(() => window.scrollTo(0, 0)); // la testata fissa non copre la pagina
+  await page.waitForTimeout(150);
   await page.screenshot({ path: path.join(out, `${nome}.png`), fullPage: true });
 }
 
@@ -241,6 +247,7 @@ for (const larghezza of process.env.SOLO_ANTEPRIMA ? [] : LARGHEZZE) {
     await page.waitForLoadState("networkidle");
     await page.locator(".area-esci").click();
     await page.waitForURL(/accedi\?uscito=1$/, { timeout: 30_000 });
+    await page.waitForLoadState("networkidle");
     await page.locator(".scelta-modo button").nth(1).click();
     await page.locator(".accedi__modulo input[type=email]").fill(EMAIL);
     await page.locator(".accedi__modulo input[type=password]").fill("altra frase di prova");

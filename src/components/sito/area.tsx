@@ -190,7 +190,7 @@ export function CaricaDocumento({
         )}
       </p>
       {/* Campo file nascosto: lo apre il bottone, che si raggiunge con la tastiera e ha il nome del documento. */}
-      <input ref={campo} id={id} type="file" accept={ACCEPT_FILE} hidden tabIndex={-1} onChange={(e) => void scelto(e.target.files?.[0])} />
+      <input ref={campo} id={id} type="file" accept={ACCEPT_FILE} hidden tabIndex={-1} aria-label={titolo} onChange={(e) => void scelto(e.target.files?.[0])} />
       <button type="button" className="btn btn--contorno" disabled={occupato} aria-disabled={occupato || undefined} aria-label={`${stato ? t("sito.documenti.sostituisci") : t("sito.documenti.carica")}: ${titolo}`} onClick={() => campo.current?.click()}>
         {occupato ? <Icona nome="orologio" className="gira" /> : <Icona nome="foto" />}
         {occupato ? t("sito.documenti.caricamento") : stato ? t("sito.documenti.sostituisci") : t("sito.documenti.carica")}

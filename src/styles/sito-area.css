@@ -411,6 +411,32 @@
     color: #14532d;
   }
 
+  /* Gli errori restano rossi anche dentro i riquadri, dove i paragrafi sono grigi. */
+  main p.campo__errore {
+    color: var(--rosso);
+  }
+  .consenso input[aria-invalid="true"] {
+    outline: 2px solid var(--rosso);
+    outline-offset: 1px;
+  }
+
+  /* Bottoni con testi lunghi (tedesco, russo, telefoni piccoli): vanno a capo invece di allargare la pagina. */
+  .accedi__modulo,
+  .accedi__passkey,
+  .checkin-sezione,
+  .checkin-modulo,
+  .checkin-sezione form,
+  .doc-slot {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .accedi .btn,
+  .area-corpo .btn {
+    white-space: normal;
+    max-width: 100%;
+    height: auto;
+    text-align: center;
+  }
+
   /* ---------- check-in online (P11) ---------- */
   .checkin-passi {
     list-style: none;

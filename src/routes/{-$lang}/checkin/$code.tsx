@@ -561,7 +561,7 @@ function Condizioni({ st, numero, gettone, aggiorna }: { st: CheckinStato; numer
                     aria-invalid={(prova && d.required && !spunte[d.key]) || undefined}
                     onChange={(e) => setSpunte((x) => ({ ...x, [d.key]: e.target.checked }))}
                   />
-                  <span lang="it">
+                  <span lang="it" dir="ltr">
                     <strong>{d.title}</strong>
                     {d.required ? null : <span className="campo__facoltativo"> ({t("sito.richiesta.facoltativo")})</span>}
                     {d.text ? <> — {d.text}</> : null}
