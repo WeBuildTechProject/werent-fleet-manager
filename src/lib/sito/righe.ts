@@ -26,10 +26,15 @@ export function nomeRiga(
 ): string {
   if (lingua === "it" || lingua === "en") return l.label;
   if (!l.code || !(RIGHE_TRADOTTE as readonly string[]).includes(l.code)) return l.label;
-  if (l.code === "protezione") return t("sito.riga.protezione", { nome: l.label.replace(/^(Protection|Protezione)\s+/, "") }) || l.label;
+  if (l.code === "protezione")
+    return (
+      t("sito.riga.protezione", { nome: l.label.replace(/^(Protection|Protezione)\s+/, "") }) ||
+      l.label
+    );
   const nome = t(`sito.riga.${l.code}`);
   if (!nome) return l.label;
-  if (l.code === "noleggio" && l.quantity > 0) return `${nome} · ${tp("plurale.giorni", l.quantity)}`;
+  if (l.code === "noleggio" && l.quantity > 0)
+    return `${nome} · ${tp("plurale.giorni", l.quantity)}`;
   // La percentuale dello sconto è scritta solo dentro il testo: si conserva.
   const perCento = l.code.startsWith("sconto_") ? /\([\d.,]+\s*%\)/.exec(l.label)?.[0] : undefined;
   return perCento ? `${nome} ${perCento}` : nome;

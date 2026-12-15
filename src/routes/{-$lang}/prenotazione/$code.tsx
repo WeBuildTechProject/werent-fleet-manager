@@ -11,7 +11,13 @@ import { useEffect, useState } from "react";
 
 import { FotoAuto } from "@/components/sito/foto";
 import { Icona } from "@/components/sito/icona";
-import { Errore, NastroProva, Riquadro, useIstante, useTestoErrore } from "@/components/sito/percorso";
+import {
+  Errore,
+  NastroProva,
+  Riquadro,
+  useIstante,
+  useTestoErrore,
+} from "@/components/sito/percorso";
 import { LinguaProvider, useLingua } from "@/i18n/contesto";
 import { CHIAVI_ESITO } from "@/i18n/gruppi";
 import { creaTraduttore } from "@/i18n/risolvi";
@@ -29,7 +35,9 @@ import { werentBooking, werentCancel, type WBookingView } from "@/lib/werent-boo
 export const Route = createFileRoute("/{-$lang}/prenotazione/$code")({
   validateSearch: (s: Record<string, unknown>) => ({
     t: typeof s["t"] === "string" ? s["t"].slice(0, 64) : "",
-    ...(s["esito"] === "ok" || s["esito"] === "annullato" ? { esito: s["esito"] as "ok" | "annullato" } : {}),
+    ...(s["esito"] === "ok" || s["esito"] === "annullato"
+      ? { esito: s["esito"] as "ok" | "annullato" }
+      : {}),
   }),
   loader: ({ params }) => datiPagina(params.lang, CHIAVI_ESITO, false),
   head: ({ loaderData, params }) => {
@@ -57,7 +65,17 @@ function Pagina() {
   );
 }
 
-const STATI = ["in_attesa_pagamento", "confermata", "richiesta", "in_preparazione", "in_corso", "restituita", "chiusa", "annullata", "no_show"];
+const STATI = [
+  "in_attesa_pagamento",
+  "confermata",
+  "richiesta",
+  "in_preparazione",
+  "in_corso",
+  "restituita",
+  "chiusa",
+  "annullata",
+  "no_show",
+];
 
 function Prenotazione() {
   const { code } = Route.useParams();
@@ -82,7 +100,8 @@ function Prenotazione() {
       return r.data;
     },
     enabled: gettone.length >= 10,
-    refetchInterval: (query) => (query.state.data?.state === "in_attesa_pagamento" && esito === "ok" ? 4000 : false),
+    refetchInterval: (query) =>
+      query.state.data?.state === "in_attesa_pagamento" && esito === "ok" ? 4000 : false,
   });
   const b = q.data;
   useEffect(() => {
@@ -101,14 +120,19 @@ function Prenotazione() {
       </div>
     </main>
   );
-  if (gettone.length < 10) return guscio(<Riquadro segno="errore" titolo={t("sito.gestisci.link_non_valido")} />);
+  if (gettone.length < 10)
+    return guscio(<Riquadro segno="errore" titolo={t("sito.gestisci.link_non_valido")} />);
   if (q.isLoading) return guscio(<div className="sagoma" style={{ minHeight: 320 }} />);
   if (q.error || !b) {
     const x = q.error as { code?: string; message?: string } | null;
     // (1.0.257) Link «a tempo» di Gestisci prenotazione scaduto (30 minuti): se ne chiede uno nuovo.
     if (x?.code === "link_expired")
       return guscio(
-        <Riquadro segno="errore" titolo={t("sito.gestisci.link_non_valido")} testo={t("sito.errori.link_expired")}>
+        <Riquadro
+          segno="errore"
+          titolo={t("sito.gestisci.link_non_valido")}
+          testo={t("sito.errori.link_expired")}
+        >
           <div className="esito__azioni">
             <a className="btn btn--bianco" href={percorso("/gestisci")}>
               {t("sito.errori.link_expired_btn")}
@@ -121,7 +145,11 @@ function Prenotazione() {
         <div className="pagina__titolo">
           <h1>{t("sito.gestisci.titolo")}</h1>
         </div>
-        <Errore>{x?.code === "not_found" ? t("sito.gestisci.non_trovata") : testoErrore(x?.code ?? "error", x?.message)}</Errore>
+        <Errore>
+          {x?.code === "not_found"
+            ? t("sito.gestisci.non_trovata")
+            : testoErrore(x?.code ?? "error", x?.message)}
+        </Errore>
       </>,
     );
   }
@@ -142,7 +170,13 @@ function Prenotazione() {
     setOccupato(false);
     setConferma(false);
     if (!r.ok) return setErrore(testoErrore(r.code, r.message));
-    setFatto(r.data.refundedCents > 0 ? t("sito.gestisci.rimborso_in_arrivo", { importo: euro(r.data.refundedCents, info.locale) }) : null);
+    setFatto(
+      r.data.refundedCents > 0
+        ? t("sito.gestisci.rimborso_in_arrivo", {
+            importo: euro(r.data.refundedCents, info.locale),
+          })
+        : null,
+    );
     qc.setQueryData<WBookingView>(chiave, r.data.booking);
   };
 
@@ -152,7 +186,13 @@ function Prenotazione() {
         <h1>{t("sito.gestisci.titolo")}</h1>
       </div>
       {attesa && esito === "ok" ? (
-        <Riquadro livello="h2" segno="attesa" titolo={t("sito.esito.verifica")} testo={t("sito.esito.verifica_p")} gira />
+        <Riquadro
+          livello="h2"
+          segno="attesa"
+          titolo={t("sito.esito.verifica")}
+          testo={t("sito.esito.verifica_p")}
+          gira
+        />
       ) : attesa ? (
         <div className="avviso-riga avviso-riga--prova" role="status">
           <Icona nome="info" />
@@ -178,7 +218,11 @@ function Prenotazione() {
             <strong>{b.category.exampleModels ?? b.category.name}</strong>
             <span>{b.category.name}</span>
           </div>
-          <FotoAuto nome={fotoCategoria({ code: b.category.code, isCommercial: false })} alt="" pigra={false} />
+          <FotoAuto
+            nome={fotoCategoria({ code: b.category.code, isCommercial: false })}
+            alt=""
+            pigra={false}
+          />
         </div>
         <div className="riepilogo__corpo">
           {b.customer.firstName ? (
@@ -243,7 +287,9 @@ function Prenotazione() {
               }}
             >
               <Icona nome="lucchetto" />
-              {t("sito.prenota.prenota_e_paga", { importo: euro(b.payment.amountCents, info.locale) })}
+              {t("sito.prenota.prenota_e_paga", {
+                importo: euro(b.payment.amountCents, info.locale),
+              })}
             </button>
           ) : null}
         </div>
@@ -263,7 +309,11 @@ function Prenotazione() {
               <h3>{t("paginaConferma.fai_il_check_in_online")}</h3>
               <p>{t("paginaConferma.dati_del_conducente_e_foto")}</p>
               {prova ? null : (
-                <a className="btn btn--primario btn--piccolo" style={{ marginTop: 12 }} href={`${percorso(`/checkin/${encodeURIComponent(b.code)}`)}?t=${encodeURIComponent(gettone)}`}>
+                <a
+                  className="btn btn--primario btn--piccolo"
+                  style={{ marginTop: 12 }}
+                  href={`${percorso(`/checkin/${encodeURIComponent(b.code)}`)}?t=${encodeURIComponent(gettone)}`}
+                >
                   {t("paginaConferma.check_in_online")}
                 </a>
               )}
@@ -328,7 +378,10 @@ function Prenotazione() {
             <Icona nome="wa" />
             WhatsApp
           </a>
-          <a className="btn btn--contorno" href={telSede ? hrefTelefono(telSede) : company.phoneHref}>
+          <a
+            className="btn btn--contorno"
+            href={telSede ? hrefTelefono(telSede) : company.phoneHref}
+          >
             <Icona nome="tel" />
             {t("paginaContatti.chiama")}
           </a>
@@ -344,17 +397,29 @@ function Prenotazione() {
                 <div style={{ display: "grid", gap: 12 }}>
                   <p>
                     {b.cancellation.free
-                      ? t("sito.gestisci.annulla_gratis", { importo: euro(b.cancellation.refundCents, info.locale) })
+                      ? t("sito.gestisci.annulla_gratis", {
+                          importo: euro(b.cancellation.refundCents, info.locale),
+                        })
                       : t("sito.gestisci.annulla_penale", {
                           penale: euro(b.cancellation.penaltyCents, info.locale),
                           importo: euro(b.cancellation.refundCents, info.locale),
                         })}
                   </p>
                   <div className="testa-pagina__azioni" style={{ marginTop: 0 }}>
-                    <button type="button" className="btn btn--contorno btn--piccolo" disabled={occupato} onClick={() => setConferma(false)}>
+                    <button
+                      type="button"
+                      className="btn btn--contorno btn--piccolo"
+                      disabled={occupato}
+                      onClick={() => setConferma(false)}
+                    >
                       {t("sito.gestisci.indietro")}
                     </button>
-                    <button type="button" className="btn btn--scuro btn--piccolo" disabled={occupato} onClick={() => void annulla()}>
+                    <button
+                      type="button"
+                      className="btn btn--scuro btn--piccolo"
+                      disabled={occupato}
+                      onClick={() => void annulla()}
+                    >
                       {t("sito.gestisci.conferma_annulla")}
                     </button>
                   </div>

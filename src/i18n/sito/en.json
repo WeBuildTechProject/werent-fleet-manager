@@ -798,5 +798,8 @@
   "sito.riga.sconto_anticipo": "Early booking discount",
   "sito.riga.sconto_werent_first": "WeRent First discount",
   "sito.riga.sconto_manuale": "Discount",
-  "sito.riga.protezione": "{nome} protection"
+  "sito.riga.protezione": "{nome} protection",
+  "sito.prenota.dettagli": "Details",
+  "sito.prenota.eta_min": "Driver aged {n} or over",
+  "sito.ricerca.apri_calendario": "Open the calendar"
 }

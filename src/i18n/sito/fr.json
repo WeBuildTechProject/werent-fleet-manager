@@ -798,5 +798,8 @@
   "sito.riga.sconto_anticipo": "Remise réservation anticipée",
   "sito.riga.sconto_werent_first": "Remise WeRent First",
   "sito.riga.sconto_manuale": "Remise",
-  "sito.riga.protezione": "Protection {nome}"
+  "sito.riga.protezione": "Protection {nome}",
+  "sito.prenota.dettagli": "Détails",
+  "sito.prenota.eta_min": "Conducteur à partir de {n} ans",
+  "sito.ricerca.apri_calendario": "Ouvrir le calendrier"
 }

@@ -798,5 +798,8 @@
   "sito.riga.sconto_anticipo": "خصم الحجز المبكر",
   "sito.riga.sconto_werent_first": "خصم WeRent First",
   "sito.riga.sconto_manuale": "خصم",
-  "sito.riga.protezione": "حماية {nome}"
+  "sito.riga.protezione": "حماية {nome}",
+  "sito.prenota.dettagli": "التفاصيل",
+  "sito.prenota.eta_min": "عمر السائق {n} سنة فأكثر",
+  "sito.ricerca.apri_calendario": "افتح التقويم"
 }

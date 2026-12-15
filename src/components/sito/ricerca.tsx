@@ -21,6 +21,7 @@ import {
 } from "@/lib/sito/prenotazione";
 import type { WBranch, WConfig } from "@/lib/werent-booking.functions";
 
+import { Calendario } from "./calendario";
 import { Icona } from "./icona";
 
 type Scheda = "auto" | "furgone" | "mensile" | "aziende";
@@ -53,6 +54,7 @@ export function Ricerca({
   const [codice, setCodice] = useState(iniziale?.codice ?? "");
   const [conCodice, setConCodice] = useState(Boolean(iniziale?.codice));
   const [problema, setProblema] = useState<ProblemaRicerca | null>(null);
+  const [calendario, setCalendario] = useState<"dal" | "al" | null>(null);
 
   const sedi = config?.branches ?? [];
   const ritiro = config && da ? sedePerCodice(config, da) : null;
@@ -62,7 +64,10 @@ export function Ricerca({
     [ritiro, dal],
   );
   const orariRiconsegna = useMemo(
-    () => (riconsegna ? orariDelGiorno({ ...riconsegna, orari: riconsegna.returnHours }, al) : tuttoIlGiorno),
+    () =>
+      riconsegna
+        ? orariDelGiorno({ ...riconsegna, orari: riconsegna.returnHours }, al)
+        : tuttoIlGiorno,
     [riconsegna, al],
   );
   // Ora non più proposta (cambio di sede o di giorno): si passa alla prima ora utile dalle 10 in poi.
@@ -70,7 +75,8 @@ export function Ricerca({
     if (orariRitiro.length && !orariRitiro.includes(oraDal)) setOraDal(primaUtile(orariRitiro));
   }, [orariRitiro, oraDal]);
   useEffect(() => {
-    if (orariRiconsegna.length && !orariRiconsegna.includes(oraAl)) setOraAl(primaUtile(orariRiconsegna));
+    if (orariRiconsegna.length && !orariRiconsegna.includes(oraAl))
+      setOraAl(primaUtile(orariRiconsegna));
   }, [orariRiconsegna, oraAl]);
   useEffect(() => {
     if (al <= dal) setAl(aggiungiGiorni(dal, 3));
@@ -98,7 +104,12 @@ export function Ricerca({
 
   const messaggio = problema ? testoProblema(problema, t, info.locale) : null;
   const errId = `${id}-errore`;
-  const linguette: { k: Scheda; href: string; testo: string; icona: "auto-l" | "furgone-l" | "mese" | "palazzo" }[] = [
+  const linguette: {
+    k: Scheda;
+    href: string;
+    testo: string;
+    icona: "auto-l" | "furgone-l" | "mese" | "palazzo";
+  }[] = [
     { k: "auto", href: percorso("/"), testo: t("tab_auto"), icona: "auto-l" },
     { k: "furgone", href: percorso("/furgoni"), testo: t("tab_furgoni"), icona: "furgone-l" },
     { k: "mensile", href: percorso("/mensile"), testo: t("tab_mensile"), icona: "mese" },
@@ -138,7 +149,10 @@ export function Ricerca({
             valore={da}
             sedi={sedi}
             onCambia={setDa}
-            errore={problema?.codice === "sede" || (problema?.codice === "stagione" && problema.sede.code === da)}
+            errore={
+              problema?.codice === "sede" ||
+              (problema?.codice === "stagione" && problema.sede.code === da)
+            }
             descritto={messaggio ? errId : undefined}
           />
           {altra ? (
@@ -161,6 +175,7 @@ export function Ricerca({
             min={oggi}
             orari={orariRitiro}
             onData={setDal}
+            onCalendario={() => setCalendario("dal")}
             onOra={setOraDal}
             etichettaOra={t("ora_ritiro")}
             errore={problema?.codice === "preavviso" || problema?.codice === "date"}
@@ -175,13 +190,18 @@ export function Ricerca({
             min={dal}
             orari={orariRiconsegna}
             onData={setAl}
+            onCalendario={() => setCalendario("al")}
             onOra={setOraAl}
             etichettaOra={t("ora_riconsegna")}
             errore={problema?.codice === "ordine"}
             descritto={messaggio ? errId : undefined}
           />
         </div>
-        <button className="btn btn--primario btn--grande ricerca__invia" type="submit" disabled={!config}>
+        <button
+          className="btn btn--primario btn--grande ricerca__invia"
+          type="submit"
+          disabled={!config}
+        >
           {tipo === "furgone" ? t("mostra_furgoni") : t("mostra_auto")}
         </button>
       </div>
@@ -217,13 +237,28 @@ export function Ricerca({
           {messaggio}
         </p>
       ) : null}
+      {calendario ? (
+        <Calendario
+          dal={dal}
+          al={al}
+          min={oggi}
+          parte={calendario}
+          onDate={(d, r) => {
+            setDal(d);
+            setAl(r);
+            setProblema(null);
+          }}
+          onChiudi={() => setCalendario(null)}
+        />
+      ) : null}
     </form>
   );
 }
 
 const tuttoIlGiorno = Array.from(
   { length: 96 },
-  (_, i) => `${String(Math.floor(i / 4)).padStart(2, "0")}:${String((i % 4) * 15).padStart(2, "0")}`,
+  (_, i) =>
+    `${String(Math.floor(i / 4)).padStart(2, "0")}:${String((i % 4) * 15).padStart(2, "0")}`,
 );
 function primaUtile(orari: string[]): string {
   return orari.find((o) => o >= "10:00") ?? orari[0]!;
@@ -312,6 +347,7 @@ function CampoData({
   orari,
   onData,
   onOra,
+  onCalendario,
   errore,
   descritto,
 }: {
@@ -325,13 +361,22 @@ function CampoData({
   orari: string[];
   onData: (v: string) => void;
   onOra: (v: string) => void;
+  onCalendario: () => void;
   errore?: boolean;
   descritto?: string | undefined;
 }) {
+  const { t } = useLingua();
   const id = useId();
   return (
     <div className={`campo-r${errore ? " errore" : ""}`}>
-      <Icona nome="cal" />
+      <button
+        type="button"
+        className="campo-r__cal"
+        onClick={onCalendario}
+        aria-label={`${t("sito.ricerca.apri_calendario")}: ${etichetta}`}
+      >
+        <Icona nome="cal" />
+      </button>
       <span className="campo-r__testo">
         <label className="campo-r__etichetta" htmlFor={`${id}-d`}>
           {etichetta}
@@ -348,7 +393,12 @@ function CampoData({
             aria-describedby={errore ? descritto : undefined}
             required
           />
-          <select name={nomeOra} value={ora} onChange={(e) => onOra(e.target.value)} aria-label={etichettaOra}>
+          <select
+            name={nomeOra}
+            value={ora}
+            onChange={(e) => onOra(e.target.value)}
+            aria-label={etichettaOra}
+          >
             {(orari.length ? orari : [ora]).map((o) => (
               <option key={o} value={o}>
                 {o}

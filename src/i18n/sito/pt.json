@@ -798,5 +798,8 @@
   "sito.riga.sconto_anticipo": "Desconto por reserva antecipada",
   "sito.riga.sconto_werent_first": "Desconto WeRent First",
   "sito.riga.sconto_manuale": "Desconto",
-  "sito.riga.protezione": "Proteção {nome}"
+  "sito.riga.protezione": "Proteção {nome}",
+  "sito.prenota.dettagli": "Detalhes",
+  "sito.prenota.eta_min": "Condutor a partir dos {n} anos",
+  "sito.ricerca.apri_calendario": "Abrir o calendário"
 }

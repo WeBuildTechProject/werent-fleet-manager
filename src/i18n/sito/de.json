@@ -798,5 +798,8 @@
   "sito.riga.sconto_anticipo": "Frühbucherrabatt",
   "sito.riga.sconto_werent_first": "WeRent First Rabatt",
   "sito.riga.sconto_manuale": "Rabatt",
-  "sito.riga.protezione": "Schutz {nome}"
+  "sito.riga.protezione": "Schutz {nome}",
+  "sito.prenota.dettagli": "Details",
+  "sito.prenota.eta_min": "Fahrer ab {n} Jahren",
+  "sito.ricerca.apri_calendario": "Kalender öffnen"
 }

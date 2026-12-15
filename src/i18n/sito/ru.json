@@ -798,5 +798,8 @@
   "sito.riga.sconto_anticipo": "Скидка за раннее бронирование",
   "sito.riga.sconto_werent_first": "Скидка WeRent First",
   "sito.riga.sconto_manuale": "Скидка",
-  "sito.riga.protezione": "Защита {nome}"
+  "sito.riga.protezione": "Защита {nome}",
+  "sito.prenota.dettagli": "Подробнее",
+  "sito.prenota.eta_min": "Водитель от {n} лет",
+  "sito.ricerca.apri_calendario": "Открыть календарь"
 }

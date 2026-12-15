@@ -50,6 +50,7 @@ import {
   massimoExtra,
   type Passo,
   type Ricerca as StatoRicerca,
+  hrefTelefono,
 } from "@/lib/sito/prenotazione";
 import { attribuzionePrenotazione, trackAddToCart, trackBeginCheckout } from "@/lib/tracking";
 import { safeCheckoutUrl } from "@/lib/werent-ui";
@@ -109,13 +110,20 @@ function Percorso({ config }: { config: WConfig | null }) {
   const viaggio = useMemo(() => viaggioDa(r, config), [r, config]);
   const tipo = r.tipo ?? "auto";
   const hrefRicerca = `${percorso(tipo === "furgone" ? "/furgoni" : "/")}?${new URLSearchParams(
-    Object.entries({ da: r.da, a: r.a, dal: r.dal, oraDal: r.oraDal, al: r.al, oraAl: r.oraAl, codice: r.codice }).filter(
-      (e): e is [string, string] => typeof e[1] === "string",
-    ),
+    Object.entries({
+      da: r.da,
+      a: r.a,
+      dal: r.dal,
+      oraDal: r.oraDal,
+      al: r.al,
+      oraAl: r.oraAl,
+      codice: r.codice,
+    }).filter((e): e is [string, string] => typeof e[1] === "string"),
   ).toString()}`;
   const href = (np: Passo, cambi: Partial<StatoRicerca> = {}) => {
     const q = new URLSearchParams();
-    for (const [k, v] of Object.entries({ ...r, ...cambi })) if (typeof v === "string" && v) q.set(k, v);
+    for (const [k, v] of Object.entries({ ...r, ...cambi }))
+      if (typeof v === "string" && v) q.set(k, v);
     return `${percorso(`/prenota/${np}`)}?${q.toString()}`;
   };
   const vai = (np: Passo, cambi: Partial<StatoRicerca> = {}, sostituisci = false) => {
@@ -133,7 +141,9 @@ function Percorso({ config }: { config: WConfig | null }) {
         </div>
       </Guscio>
     );
-  const problema = viaggio ? controllaRicerca(r, config, Date.now(), romeToIso) : ({ codice: "sede" } as const);
+  const problema = viaggio
+    ? controllaRicerca(r, config, Date.now(), romeToIso)
+    : ({ codice: "sede" } as const);
   if (!viaggio || problema)
     return (
       <Guscio prova={config.siteTest}>
@@ -225,10 +235,22 @@ function Contenuto({
   // Protezione: quella scelta, altrimenti la consigliata, altrimenti la prima che dà il gestionale.
   const protezioni = config.protections;
   const protezione =
-    protezioni.find((x) => x.id === r.prot) ?? protezioni.find((x) => x.recommended) ?? protezioni[0] ?? null;
+    protezioni.find((x) => x.id === r.prot) ??
+    protezioni.find((x) => x.recommended) ??
+    protezioni[0] ??
+    null;
 
   const preventivo = useQuery({
-    queryKey: ["sito-quote", viaggio.trip, categoria?.id, protezione?.id, extra, nascitaValida, r.codice, lingua],
+    queryKey: [
+      "sito-quote",
+      viaggio.trip,
+      categoria?.id,
+      protezione?.id,
+      extra,
+      nascitaValida,
+      r.codice,
+      lingua,
+    ],
     enabled: Boolean(categoria) && passo !== "auto",
     queryFn: async (): Promise<WFullQuote> => {
       const dati = {
@@ -260,17 +282,33 @@ function Contenuto({
     retry: 1,
   });
   const erroreQuote = preventivo.error as { code?: string; message?: string } | null;
-  const testoErroreQuote = erroreQuote ? testoErrore(erroreQuote.code ?? "error", erroreQuote.message, valoriErrore) : null;
+  const testoErroreQuote = erroreQuote
+    ? testoErrore(erroreQuote.code ?? "error", erroreQuote.message, valoriErrore)
+    : null;
   const totale = preventivo.data?.quote.totalCents ?? null;
 
+  const tel = viaggio.ritiro.phone;
   const riepilogo = (
-    <Riepilogo
-      categoria={categoria}
-      viaggio={viaggio}
-      preventivo={preventivo.data}
-      caricamento={preventivo.isFetching}
-      errore={testoErroreQuote}
-    />
+    <>
+      <Riepilogo
+        categoria={categoria}
+        viaggio={viaggio}
+        preventivo={preventivo.data}
+        caricamento={preventivo.isFetching}
+        errore={testoErroreQuote}
+      />
+      {tel ? (
+        <div className="aiuto-lato">
+          <Icona nome="tel" />
+          <p>
+            <strong>{t("rendiPagina.serve_aiuto")}</strong> {t("rendiPagina.parla_con_la_sede_al")}{" "}
+            <a href={hrefTelefono(tel)}>
+              <bdi dir="ltr">{tel}</bdi>
+            </a>
+          </p>
+        </div>
+      ) : null}
+    </>
   );
 
   return (
@@ -282,6 +320,13 @@ function Contenuto({
         hrefPasso={(p) => href(p)}
         hrefModifica={hrefRicerca}
         totale={passo === "auto" ? null : totale}
+        onContinua={
+          passo === "protezione"
+            ? () => vai("extra", { prot: protezione?.id })
+            : passo === "extra"
+              ? () => vai("dati")
+              : undefined
+        }
       />
       <div className="contenitore pagina">
         <PassoMobile passo={passo} />
@@ -350,7 +395,11 @@ function Contenuto({
             <strong>{euro(totale, info.locale)}</strong>
           </div>
           {passo === "protezione" ? (
-            <button type="button" className="btn btn--primario" onClick={() => vai("extra", { prot: protezione?.id })}>
+            <button
+              type="button"
+              className="btn btn--primario"
+              onClick={() => vai("extra", { prot: protezione?.id })}
+            >
               {t("barraPercorso.continua")}
             </button>
           ) : passo === "extra" ? (
@@ -427,7 +476,11 @@ function PassoAuto({
   return (
     <>
       <div className="pagina__titolo">
-        <h1>{tipo === "furgone" ? t("paginaAuto.i_furgoni_per_le_tue") : t("paginaAuto.le_auto_per_le_tue")}</h1>
+        <h1>
+          {tipo === "furgone"
+            ? t("paginaAuto.i_furgoni_per_le_tue")
+            : t("paginaAuto.le_auto_per_le_tue")}
+        </h1>
       </div>
       <ul className="vantaggi-riga">
         <li>
@@ -457,7 +510,11 @@ function PassoAuto({
         <Sagome />
       ) : disponibili.length === 0 ? (
         <div className="vuoto">
-          <h2>{tipo === "furgone" ? t("paginaAuto.nessun_furgone_disponibile") : t("paginaAuto.nessuna_auto_disponibile")}</h2>
+          <h2>
+            {tipo === "furgone"
+              ? t("paginaAuto.nessun_furgone_disponibile")
+              : t("paginaAuto.nessuna_auto_disponibile")}
+          </h2>
           <p>{t("paginaAuto.prova_con_date_vicine_oppure")}</p>
           <a className="btn btn--primario" href={hrefRicerca}>
             {t("paginaAuto.cambia_date")}
@@ -466,11 +523,21 @@ function PassoAuto({
       ) : (
         <>
           <div className="filtri" role="group" aria-label={t("paginaAuto.filtri")}>
-            <button type="button" className="chip" aria-pressed={!soloAutomatico} onClick={() => setSoloAutomatico(false)}>
+            <button
+              type="button"
+              className="chip"
+              aria-pressed={!soloAutomatico}
+              onClick={() => setSoloAutomatico(false)}
+            >
               {t("paginaAuto.tutte")}
             </button>
             {conAutomatico > 0 ? (
-              <button type="button" className="chip" aria-pressed={soloAutomatico} onClick={() => setSoloAutomatico(true)}>
+              <button
+                type="button"
+                className="chip"
+                aria-pressed={soloAutomatico}
+                onClick={() => setSoloAutomatico(true)}
+              >
                 {t("paginaAuto.automatico")} <span className="conta">{conAutomatico}</span>
               </button>
             ) : null}
@@ -486,7 +553,11 @@ function PassoAuto({
           {elenco.length === 0 ? (
             <div className="vuoto">
               <p>{t("paginaAuto.nessuna_auto_con_questi_filtri")}</p>
-              <button type="button" className="btn btn--contorno" onClick={() => setSoloAutomatico(false)}>
+              <button
+                type="button"
+                className="btn btn--contorno"
+                onClick={() => setSoloAutomatico(false)}
+              >
                 {t("paginaAuto.togli_i_filtri")}
               </button>
             </div>
@@ -537,27 +608,40 @@ function PassoProtezione({
       giorno: perCat?.dailyPriceCents ?? p.dailyPriceCents,
       danni: perCat?.damageDeductibleCents ?? null,
       furto: perCat?.theftDeductibleCents ?? null,
-      cauzione: perCat?.depositCents ?? p.depositByCategory[categoria.id] ?? categoria.depositCents ?? null,
+      cauzione:
+        perCat?.depositCents ?? p.depositByCategory[categoria.id] ?? categoria.depositCents ?? null,
     };
   });
   return (
     <div>
       <div className="pagina__titolo">
         <h1>{t("paginaProtezione.scegli_la_protezione")}</h1>
-        <p>{categoria.isCommercial ? t("paginaProtezione.la_franchigia_e_quanto_paghi") : t("paginaProtezione.la_franchigia_e_quanto_paghi_2")}</p>
+        <p>
+          {categoria.isCommercial
+            ? t("paginaProtezione.la_franchigia_e_quanto_paghi")
+            : t("paginaProtezione.la_franchigia_e_quanto_paghi_2")}
+        </p>
       </div>
       <fieldset style={{ border: 0, padding: 0, margin: 0 }}>
         <legend className="sr">{t("paginaProtezione.scegli_la_protezione")}</legend>
         <div className={`protezioni${voci.length > 2 ? " protezioni--molte" : ""}`}>
           {voci.map(({ p, giorno, danni, furto, cauzione }) => (
             <label key={p.id} className="prot">
-              <input type="radio" name={nome} value={p.id} checked={scelta === p.id} onChange={() => onScegli(p.id)} />
+              <input
+                type="radio"
+                name={nome}
+                value={p.id}
+                checked={scelta === p.id}
+                onChange={() => onScegli(p.id)}
+              />
               <span className="prot__testa">
                 <span className="prot__riga">
                   <span className="prot__nome">{p.name}</span>
                   <span className="prot__tondo" aria-hidden="true" />
                 </span>
-                {p.recommended ? <span className="badge-consigliata">{t("paginaProtezione.consigliata")}</span> : null}
+                {p.recommended ? (
+                  <span className="badge-consigliata">{t("paginaProtezione.consigliata")}</span>
+                ) : null}
                 <span className="prot__prezzo">
                   {giorno > 0 ? (
                     <>
@@ -634,7 +718,6 @@ function PassoProtezione({
 
 /* ------------------------------------------------------------------ passo 3: extra */
 
-
 function PassoExtra({
   config,
   extra,
@@ -649,7 +732,10 @@ function PassoExtra({
   const { t, info } = useLingua();
   const q = (id: string) => extra.find((e) => e.extraId === id)?.quantity ?? 0;
   const imposta = (id: string, n: number, max: number) =>
-    onCambia([...extra.filter((e) => e.extraId !== id), { extraId: id, quantity: Math.max(0, Math.min(max, n)) }]);
+    onCambia([
+      ...extra.filter((e) => e.extraId !== id),
+      { extraId: id, quantity: Math.max(0, Math.min(max, n)) },
+    ]);
   return (
     <div>
       <div className="pagina__titolo">
@@ -666,22 +752,43 @@ function PassoExtra({
             return (
               <li key={x.id} className={`extra-riga${n > 0 ? " extra-riga--attiva" : ""}`}>
                 <span className="extra-riga__ic" aria-hidden="true">
-                  <Icona nome={/SEGG/i.test(x.code) ? "seggiolino" : /GUID|COND|DRIV/i.test(x.code) ? "patente" : /NEVE|CATEN|SNOW/i.test(x.code) ? "neve" : "piu"} />
+                  <Icona
+                    nome={
+                      /SEGG/i.test(x.code)
+                        ? "seggiolino"
+                        : /GUID|COND|DRIV/i.test(x.code)
+                          ? "patente"
+                          : /NEVE|CATEN|SNOW/i.test(x.code)
+                            ? "neve"
+                            : "piu"
+                    }
+                  />
                 </span>
                 <span className="extra-riga__testo">
                   <strong>{x.name}</strong>
                   <span>
-                    {euro(x.priceCents, info.locale)} / {x.pricing === "giorno" ? t("extraRiga.giorno") : t("extraRiga.noleggio")}
+                    {euro(x.priceCents, info.locale)} /{" "}
+                    {x.pricing === "giorno" ? t("extraRiga.giorno") : t("extraRiga.noleggio")}
                   </span>
                 </span>
                 <span className="quantita">
-                  <button type="button" onClick={() => imposta(x.id, n - 1, max)} disabled={n === 0} aria-label={`${t("extraRiga.togli")} ${x.name}`}>
+                  <button
+                    type="button"
+                    onClick={() => imposta(x.id, n - 1, max)}
+                    disabled={n === 0}
+                    aria-label={`${t("extraRiga.togli")} ${x.name}`}
+                  >
                     <Icona nome="meno" />
                   </button>
                   <output aria-live="polite" aria-label={x.name}>
                     {n}
                   </output>
-                  <button type="button" onClick={() => imposta(x.id, n + 1, max)} disabled={n >= max} aria-label={`${t("extraRiga.aggiungi")} ${x.name}`}>
+                  <button
+                    type="button"
+                    onClick={() => imposta(x.id, n + 1, max)}
+                    disabled={n >= max}
+                    aria-label={`${t("extraRiga.aggiungi")} ${x.name}`}
+                  >
                     <Icona nome="piu" />
                   </button>
                 </span>
@@ -779,7 +886,8 @@ function PassoDati({
   }, []);
 
   const eta = /^\d{4}-\d{2}-\d{2}$/.test(nascita) ? etaAl(nascita, viaggio.trip.dateFrom) : null;
-  const etaFuori = eta != null && (eta < config.rules.driverAgeMin || eta > config.rules.driverAgeMax);
+  const etaFuori =
+    eta != null && (eta < config.rules.driverAgeMin || eta > config.rules.driverAgeMax);
   const errori = {
     firstName: !cliente.firstName.trim(),
     lastName: !cliente.lastName.trim(),
@@ -828,10 +936,16 @@ function PassoDati({
       ...attribuzionePrenotazione(),
     };
     const firma = JSON.stringify(dati);
-    if (ultimiDati.current !== null && ultimiDati.current !== firma) chiave.current = `web-${crypto.randomUUID()}`;
+    if (ultimiDati.current !== null && ultimiDati.current !== firma)
+      chiave.current = `web-${crypto.randomUUID()}`;
     ultimiDati.current = firma;
     const esito = await bookFn({
-      data: { ...dati, turnstileToken: gettone, website: trappola || null, idempotencyKey: chiave.current },
+      data: {
+        ...dati,
+        turnstileToken: gettone,
+        website: trappola || null,
+        idempotencyKey: chiave.current,
+      },
     }).catch((err: unknown) => ({
       ok: false as const,
       code: "error",
@@ -916,7 +1030,13 @@ function PassoDati({
         <div className="campi campi--2">
           {campo("firstName", t("paginaDati.nome"), "text", "given-name")}
           {campo("lastName", t("paginaDati.cognome"), "text", "family-name")}
-          {campo("email", t("sito.prenota.email"), "email", "email", t("paginaDati.qui_ti_mandiamo_la_conferma"))}
+          {campo(
+            "email",
+            t("sito.prenota.email"),
+            "email",
+            "email",
+            t("paginaDati.qui_ti_mandiamo_la_conferma"),
+          )}
           {campo("phone", t("paginaDati.cellulare"), "tel", "tel")}
           <div className="campo">
             <label htmlFor={`${id}-nascita`}>{t("sito.prenota.nascita")}</label>
@@ -931,7 +1051,10 @@ function PassoDati({
               aria-describedby={`${id}-nascita-aiuto`}
               onChange={(e) => setNascita(e.target.value)}
             />
-            <span className={etaFuori ? "campo__errore" : "campo__aiuto"} id={`${id}-nascita-aiuto`}>
+            <span
+              className={etaFuori ? "campo__errore" : "campo__aiuto"}
+              id={`${id}-nascita-aiuto`}
+            >
               {etaFuori
                 ? t("sito.errori.driver_age", valoriErrore)
                 : t("sito.prenota.nascita_aiuto", valoriErrore)}
@@ -940,7 +1063,13 @@ function PassoDati({
           {viaggio.ritiro.showFlightDetails !== false ? (
             <div className="campo">
               <label htmlFor={`${id}-volo`}>{t("paginaDati.numero_del_volo")}</label>
-              <input id={`${id}-volo`} value={volo} maxLength={20} onChange={(e) => setVolo(e.target.value)} aria-describedby={`${id}-volo-aiuto`} />
+              <input
+                id={`${id}-volo`}
+                value={volo}
+                maxLength={20}
+                onChange={(e) => setVolo(e.target.value)}
+                aria-describedby={`${id}-volo-aiuto`}
+              />
               <span className="campo__aiuto" id={`${id}-volo-aiuto`}>
                 {t("paginaDati.se_il_volo_ritarda_lo")}
               </span>
@@ -949,12 +1078,24 @@ function PassoDati({
         </div>
         <div className="campo">
           <label htmlFor={`${id}-note`}>{t("sito.prenota.note")}</label>
-          <textarea id={`${id}-note`} value={note} maxLength={1000} onChange={(e) => setNote(e.target.value)} />
+          <textarea
+            id={`${id}-note`}
+            value={note}
+            maxLength={1000}
+            onChange={(e) => setNote(e.target.value)}
+          />
         </div>
         {/* Campo trappola: invisibile alle persone, un nome che i gestori di password non compilano. */}
         <div className="trappola" aria-hidden="true">
           <label htmlFor={`${id}-sito`}>Sito</label>
-          <input id={`${id}-sito`} name="werent_hp_url" tabIndex={-1} autoComplete="off" value={trappola} onChange={(e) => setTrappola(e.target.value)} />
+          <input
+            id={`${id}-sito`}
+            name="werent_hp_url"
+            tabIndex={-1}
+            autoComplete="off"
+            value={trappola}
+            onChange={(e) => setTrappola(e.target.value)}
+          />
         </div>
       </section>
 
@@ -980,11 +1121,19 @@ function PassoDati({
               aria-describedby={`${id}-codice-esito`}
               onChange={(e) => setCodice(e.target.value)}
             />
-            <button type="button" className="btn btn--contorno" onClick={() => onCodice(codice.trim())}>
+            <button
+              type="button"
+              className="btn btn--contorno"
+              onClick={() => onCodice(codice.trim())}
+            >
               {t("sito.prenota.applica")}
             </button>
           </span>
-          <span id={`${id}-codice-esito`} className={erroreCodice ? "campo__errore" : "campo__aiuto"} aria-live="polite">
+          <span
+            id={`${id}-codice-esito`}
+            className={erroreCodice ? "campo__errore" : "campo__aiuto"}
+            aria-live="polite"
+          >
             {erroreCodice ?? (r.codice ? t("sito.prenota.codice_ok", { codice: r.codice }) : "")}
           </span>
         </div>
@@ -1003,7 +1152,12 @@ function PassoDati({
           </div>
         ) : null}
         <label className="consenso">
-          <input type="checkbox" checked={termini} onChange={(e) => setTermini(e.target.checked)} aria-invalid={mostra("termini") || undefined} />
+          <input
+            type="checkbox"
+            checked={termini}
+            onChange={(e) => setTermini(e.target.checked)}
+            aria-invalid={mostra("termini") || undefined}
+          />
           <span>
             {t("sito.prenota.accetto_termini")}{" "}
             <a href={percorso("/termini-e-condizioni")} target="_blank" rel="noreferrer">
@@ -1012,7 +1166,12 @@ function PassoDati({
           </span>
         </label>
         <label className="consenso">
-          <input type="checkbox" checked={privacy} onChange={(e) => setPrivacy(e.target.checked)} aria-invalid={mostra("privacy") || undefined} />
+          <input
+            type="checkbox"
+            checked={privacy}
+            onChange={(e) => setPrivacy(e.target.checked)}
+            aria-invalid={mostra("privacy") || undefined}
+          />
           <span>
             <a href={percorso("/privacy-policy")} target="_blank" rel="noreferrer">
               {t("sito.prenota.letto_privacy")}
@@ -1020,7 +1179,11 @@ function PassoDati({
           </span>
         </label>
         <label className="consenso">
-          <input type="checkbox" checked={marketing} onChange={(e) => setMarketing(e.target.checked)} />
+          <input
+            type="checkbox"
+            checked={marketing}
+            onChange={(e) => setMarketing(e.target.checked)}
+          />
           <span>{t("sito.prenota.marketing")}</span>
         </label>
         {siteKey ? (
@@ -1032,7 +1195,9 @@ function PassoDati({
             className="turnstile"
           />
         ) : null}
-        {mostra("turnstile") ? <p className="campo__errore">{t("sito.errori.turnstile_failed")}</p> : null}
+        {mostra("turnstile") ? (
+          <p className="campo__errore">{t("sito.errori.turnstile_failed")}</p>
+        ) : null}
         {prova && !valido ? (
           <p className="campo__errore" role="alert">
             {t("sito.prenota.controlla_campi")}
@@ -1051,7 +1216,9 @@ function PassoDati({
         >
           {occupato ? <Icona nome="orologio" className="gira" /> : <Icona nome="lucchetto" />}
           {preventivo
-            ? t("sito.prenota.prenota_e_paga", { importo: euro(preventivo.payNow.amountCents, info.locale) })
+            ? t("sito.prenota.prenota_e_paga", {
+                importo: euro(preventivo.payNow.amountCents, info.locale),
+              })
             : t("paginaDati.prenota")}
         </button>
         <p className="nota-piccola">

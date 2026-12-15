@@ -41,7 +41,11 @@ export function Errore({ children, azioni }: { children: ReactNode; azioni?: Rea
       <Icona nome="info" />
       <div style={{ display: "grid", gap: 10 }}>
         <p>{children}</p>
-        {azioni ? <div className="testa-pagina__azioni" style={{ marginTop: 0 }}>{azioni}</div> : null}
+        {azioni ? (
+          <div className="testa-pagina__azioni" style={{ marginTop: 0 }}>
+            {azioni}
+          </div>
+        ) : null}
         <p className="nota-piccola" style={{ color: "inherit" }}>
           {t("sito.prenota.serve_aiuto")}{" "}
           <a href={company.phoneHref}>
@@ -70,6 +74,7 @@ export function BarraPercorso({
   hrefPasso,
   hrefModifica,
   totale,
+  onContinua,
 }: {
   viaggio: Viaggio;
   passo: Passo;
@@ -77,6 +82,8 @@ export function BarraPercorso({
   hrefPasso: (p: Passo) => string;
   hrefModifica: string;
   totale: number | null;
+  /** «Continua» accanto al totale, come nella demo: solo dove il passo non ha campi da compilare. */
+  onContinua?: (() => void) | undefined;
 }) {
   const { t, info } = useLingua();
   const i = PASSI.indexOf(passo);
@@ -119,6 +126,11 @@ export function BarraPercorso({
               <small>{t("barraPercorso.totale")}</small>
               <strong>{euro(totale, info.locale)}</strong>
             </div>
+            {onContinua ? (
+              <button type="button" className="btn btn--primario btn--piccolo" onClick={onContinua}>
+                {t("barraPercorso.continua")}
+              </button>
+            ) : null}
           </div>
         ) : null}
       </div>
@@ -131,7 +143,8 @@ export function PassoMobile({ passo }: { passo: Passo }) {
   const { t } = useLingua();
   return (
     <p className="passo-mobile">
-      {t("sito.prenota.passo_di", { n: PASSI.indexOf(passo) + 1, tot: PASSI.length })} · {t(`passi.${passo}.1`)}
+      {t("sito.prenota.passo_di", { n: PASSI.indexOf(passo) + 1, tot: PASSI.length })} ·{" "}
+      {t(`passi.${passo}.1`)}
     </p>
   );
 }
@@ -165,12 +178,16 @@ export function SchedaAuto({
   const disponibile = Boolean(riga?.available && riga.quote);
   const automatico = categoria.transmission?.toLowerCase().startsWith("auto");
   return (
-    <article className={`auto${disponibile ? "" : " auto--esaurita"}${scelta ? " auto--scelta" : ""}`}>
+    <article
+      className={`auto${disponibile ? "" : " auto--esaurita"}${scelta ? " auto--scelta" : ""}`}
+    >
       <div className="auto__testa">
         <span className="auto__cat">{categoria.name}</span>
         <h2 className="auto__nome">
           {categoria.exampleModels ?? categoria.name}
-          {categoria.exampleModels && !/simil/i.test(categoria.exampleModels) ? <small> {t("o_simile")}</small> : null}
+          {categoria.exampleModels && !/simil/i.test(categoria.exampleModels) ? (
+            <small> {t("o_simile")}</small>
+          ) : null}
         </h2>
       </div>
       <div className="auto__foto">
@@ -196,26 +213,55 @@ export function SchedaAuto({
           </li>
         ) : null}
       </ul>
+      <details className="auto__dettagli">
+        <summary>
+          {t("sito.prenota.dettagli")}
+          <span className="sr"> {categoria.name}</span>
+        </summary>
+        {categoria.description ? <p>{categoria.description}</p> : null}
+        <ul className="elenco-spunte">
+          {categoria.doors ? <Voce testo={tp("plurale.porte", categoria.doors)} /> : null}
+          {categoria.minDriverAge ? (
+            <Voce testo={t("sito.prenota.eta_min", { n: categoria.minDriverAge })} />
+          ) : null}
+          {categoria.depositCents != null ? (
+            <Voce
+              testo={`${t("sito.prenota.cauzione")}: ${euro(categoria.depositCents, info.locale)}`}
+            />
+          ) : null}
+        </ul>
+        <p>{t("dettaglioHTML.prenoti_la_categoria_ricevi_questo")}</p>
+      </details>
       <div className="auto__prezzo">
         {disponibile && riga?.quote ? (
           <>
             <button type="button" className="btn btn--bianco btn--piccolo" onClick={onScegli}>
               {t("schedaAuto.scegli")}
-              <span className="sr">
-                {" "}
-                {categoria.name}
-              </span>
+              <span className="sr"> {categoria.name}</span>
             </button>
             <div className="auto__totale">
-              <small>{t("sito.prenota.totale_per", { giorni: tp("plurale.giorni", riga.quote.days) })}</small>
+              <small>
+                {t("sito.prenota.totale_per", { giorni: tp("plurale.giorni", riga.quote.days) })}
+              </small>
               <strong>{euro(riga.quote.totalCents, info.locale)}</strong>
             </div>
           </>
         ) : (
-          <span className="auto__motivo">{riga?.reason ? testoErrore(riga.reason) : t("sito.errori.not_available")}</span>
+          <span className="auto__motivo">
+            {riga?.reason ? testoErrore(riga.reason) : t("sito.errori.not_available")}
+          </span>
         )}
       </div>
     </article>
+  );
+}
+
+function Voce({ testo }: { testo: string }) {
+  return (
+    <li>
+      <Icona nome="check" />
+      <span>{testo}</span>
+    </li>
   );
 }
 
@@ -236,7 +282,12 @@ export function Riepilogo({
   const { t, tp, info, lingua } = useLingua();
   const iso = (d: string, o: string) => `${giornoBreve(d, info.locale)}, ${o}`;
   return (
-    <section className="riepilogo" id="riepilogo" aria-labelledby="t-riepilogo" aria-busy={caricamento}>
+    <section
+      className="riepilogo"
+      id="riepilogo"
+      aria-labelledby="t-riepilogo"
+      aria-busy={caricamento}
+    >
       {categoria ? (
         <div className="riepilogo__auto">
           <div>
@@ -336,8 +387,14 @@ export function Riquadro({
 }) {
   return (
     <section className="esito">
-      <span className={`esito__segno${segno === "ok" ? "" : ` esito__segno--${segno}`}`} aria-hidden="true">
-        <Icona nome={segno === "ok" ? "check" : segno === "attesa" ? "orologio" : "info"} {...(gira ? { className: "gira" } : {})} />
+      <span
+        className={`esito__segno${segno === "ok" ? "" : ` esito__segno--${segno}`}`}
+        aria-hidden="true"
+      >
+        <Icona
+          nome={segno === "ok" ? "check" : segno === "attesa" ? "orologio" : "info"}
+          {...(gira ? { className: "gira" } : {})}
+        />
       </span>
       {livello === "h1" ? <h1>{titolo}</h1> : <h2 className="esito__h2">{titolo}</h2>}
       {testo ? <p>{testo}</p> : null}
