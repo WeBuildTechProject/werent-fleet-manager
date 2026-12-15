@@ -37,18 +37,40 @@ da cos'altro fa il PC).
 - Il TBT simulato è salito (prima quasi zero, ora fino a 200 ms), probabilmente perché il codice sta in pochi file più grandi: con il rallentamento vero invece è sceso.
 - **INP** sul telefono con CPU quattro volte più lenta: massimo 168 ms in due giri (apertura del calendario); menu 40–112,
   ricerca con errore 48–56, scrittura nel centro aiuto 72.
-- **Passi della prenotazione aperti da freddo**: con la rete rallentata davvero restano sopra l'obiettivo (3,8–5,3 s). I prezzi
-  si chiedono al gestionale solo dopo che il codice è arrivato. Chi arriva dalla ricerca ha già il codice. Per
-  scendere ancora bisogna chiederli dal server mentre la pagina parte: cambia il punto più delicato del sito, quindi è
-  una proposta e non è stato fatto.
+- **Passi della prenotazione aperti da freddo**: nella tabella 3,8–5,3 s; risolto nel terzo giro, qui sotto.
+
+### Terzo giro, sera del 15/12/2026: prezzi dal server (ramo `prezzi-dal-server`)
+
+LCP con il rallentamento vero, tre giri per pagina e valore di mezzo (russo e arabo un giro solo):
+
+| Pagina | Prima (s) | Dopo (s) |
+|---|---|---|
+| `/prenota/auto` | 5,28 | 2,16 |
+| `/prenota/protezione` | 3,84 | 2,00 |
+| `/prenota/extra` | 3,82 | 1,99 |
+| `/prenota/dati` | 3,87 | 2,00 |
+| `/furgoni` | 2,38 | 2,14 |
+| `/accedi` | 2,27 | 2,15 |
+| `/area` | 2,10 | 2,15 |
+| `/ru` | 2,37 | 2,21 |
+| `/ar` | 2,25 | 2,19 |
+| `/` | 2,12 | 2,05 |
+
+- Nel calcolo simulato di Lighthouse accedi passa da 2,47 a 2,70–2,74 e area da 2,25 a 2,66 (uno scatto del modello, forse
+  per le poche centinaia di byte in più di pagina e stile); `/furgoni` da 2,48 a 2,43.
+- Catalogo e prezzi della prima schermata li chiede il server (`src/lib/sito/prezzi.server.ts`), al massimo in 2,5 secondi:
+  se il gestionale è più lento la pagina esce lo stesso e li chiede il browser. Pagina mai in cache, limite per visitatore,
+  ricontrollo quando si torna sulla pagina dopo un po'.
+- Il banner dei cookie esce già scritto dal server: prima era l'ultimo testo grande a comparire. Il consenso non cambia.
+- Arabo e cinese usano solo i caratteri del sistema, anche per cifre e parole latine (73 KB in meno).
 
 Cosa è cambiato:
 - la libreria dell'archivio di prima (212 KB) e la cornice di prima si caricano solo nelle pagine che le usano;
 - il nastro dell'anteprima non porta più con sé tutto il dizionario italiano (67 KB);
 - menu e foglio «in arrivo» si scaricano quando servono (il menu appena il dito o il fuoco arriva sul pulsante);
 - telaio comune in pochi file invece di una trentina (`vite.config.ts`);
-- nelle pagine di lettura il codice si scarica dopo stile, carattere e foto (`src/lib/precedenze.ts`); nella prenotazione no,
-  perché lì il contenuto lo chiede il codice;
+- nelle pagine di lettura il codice si scarica dopo stile, carattere e foto (`src/lib/precedenze.ts`), dal terzo giro anche nella
+  prenotazione;
 - carattere anticipato secondo la lingua (cirillico in russo, niente in arabo e cinese);
 - sul telefono le sezioni lontane si disegnano quando ci si avvicina;
 - `public/_headers`: caratteri un anno, foto un mese, icone un giorno, `nosniff` anche sui file.

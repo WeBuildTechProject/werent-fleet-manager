@@ -219,7 +219,9 @@ for (const larghezza of process.env.SOLO_ANTEPRIMA ? [] : LARGHEZZE) {
     await page.locator(".segnala-fatta .avviso-riga--errore").waitFor({ timeout: 20_000 });
     await foto(page, n("p8-segnalazioni-foto-mancata"));
     await page.locator(".segnala-fatta .btn--primario").click();
-    await page.locator(".segnala-fatta .avviso-riga--errore").waitFor({ state: "detached", timeout: 20_000 });
+    // L'avviso sparisce appena l'invio riparte: finito è quando «Nuova segnalazione» torna attivo.
+    await page.locator(".segnala-fatta .btn--contorno:not([disabled])").waitFor({ timeout: 20_000 });
+    atteso((await page.locator(".segnala-fatta .avviso-riga--errore").count()) === 0, `${n("segnalazioni")}: foto rimandata e non passata`);
     const sg = (await stato()).segnalazioni;
     atteso(sg.length === 1 && sg[0].foto === 2 && sg[0].urgent === true && sg[0].vehicleDrivable === false && sg[0].injuries === false, `${n("segnalazioni")}: arrivato ${JSON.stringify(sg.map((x) => [x.foto, x.urgent]))}`);
     await page.locator(".segnala-elenco li").waitFor({ timeout: 20_000 });
