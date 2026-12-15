@@ -722,6 +722,8 @@
   "sito.errori.site_test_member_write": "Questa è l'anteprima del sito: dall'anteprima l'area si guarda soltanto. Password, passkey, profilo e documenti non si cambiano.",
   "sito.errori.terms_changed": "Le condizioni del noleggio sono cambiate mentre le leggevi. Rileggi qui sopra la versione in vigore e accettala di nuovo.",
   "sito.errori.too_many_uploads": "Hai raggiunto il numero massimo di file per oggi: riprova domani oppure porta i documenti al banco.",
+  "sito.errori.account_changed": "I dati di accesso del tuo account sono appena cambiati. Riprova; se usi il codice via email, chiedine uno nuovo.",
+  "sito.errori.driver_changed": "I dati di questo conducente sono appena cambiati. Controlla il nome qui sopra e carica di nuovo la foto.",
   "sito.errori.anteprima_scaduta": "L'accesso all'anteprima è scaduto o il gestionale non risponde: ricarica la pagina.",
   "sito.checkin.gia_salvato": "Già salvato: lascia vuoto per tenerlo.",
   "sito.checkin.condizioni_al_banco": "Le condizioni del noleggio non si possono ancora accettare dal sito: le leggi e le accetti al banco, al ritiro. Qui bastano i dati dei conducenti e le foto dei documenti.",

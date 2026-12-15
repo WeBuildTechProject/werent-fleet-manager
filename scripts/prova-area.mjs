@@ -208,6 +208,12 @@ for (const larghezza of process.env.SOLO_ANTEPRIMA ? [] : LARGHEZZE) {
     await page.locator("form.carta .campo__errore").waitFor({ timeout: 20_000 });
     await pw.nth(0).fill("frase lunga di prova");
     await pw.nth(1).fill("frase lunga di prova");
+    // (gestionale 1.0.261) Account cambiato durante la chiamata: avviso e si riprova, la sessione resta.
+    await finto({ accountCambiato: "tieni" });
+    const prima = await page.locator("form.carta .campo__errore").innerText();
+    await page.locator("form.carta button[type=submit]").click();
+    await page.waitForFunction((p) => (document.querySelector("form.carta .campo__errore")?.textContent ?? p) !== p, prima, { timeout: 20_000 });
+    atteso(await cookieArea(), `${n("sicurezza")}: account_changed con la sessione buona ha fatto uscire`);
     await page.locator("form.carta button[type=submit]").click();
     await page.locator("form.carta .avviso-riga").waitFor({ timeout: 20_000 });
     await controlla(page, n("area-sicurezza"));
@@ -264,6 +270,24 @@ for (const larghezza of process.env.SOLO_ANTEPRIMA ? [] : LARGHEZZE) {
     await page.locator(".area-esci").click();
     await page.waitForURL(/accedi\?uscito=1$/, { timeout: 30_000 });
 
+    // --- (gestionale 1.0.261) Account cambiato e sessioni chiuse mentre si sceglie la password: si torna all'accesso.
+    await page.waitForLoadState("networkidle");
+    await page.locator(".scelta-modo button").nth(1).click();
+    await page.locator(".accedi__modulo input[type=email]").fill(EMAIL);
+    await page.locator(".accedi__modulo input[type=password]").fill("altra frase di prova");
+    await finto({ accountCambiato: "tieni" });
+    await page.locator(".accedi__modulo button[type=submit]").click();
+    await page.locator(".accedi__modulo .campo__errore").waitFor({ timeout: 20_000 });
+    await page.locator(".accedi__modulo button[type=submit]").click();
+    await page.waitForURL(/\/area$/, { timeout: 30_000 });
+    await vai("/area/sicurezza");
+    await pw.nth(2).waitFor({ timeout: 20_000 });
+    for (const [i, v] of ["altra frase di prova", "terza frase di prova", "terza frase di prova"].entries()) await pw.nth(i).fill(v);
+    await finto({ accountCambiato: "chiudi" });
+    await page.locator("form.carta button[type=submit]").click();
+    await page.locator('main a[href$="/accedi"]').first().waitFor({ timeout: 20_000 });
+    atteso(!(await cookieArea()), `${n("sicurezza")}: sessione chiusa dal gestionale ma cookie rimasto`);
+
     // --- Registrazione con verifica dell'email
     const NUOVA = `nuova.${l}.${larghezza}@example.test`;
     await vai("/registrati");
@@ -317,6 +341,12 @@ for (const larghezza of process.env.SOLO_ANTEPRIMA ? [] : LARGHEZZE) {
     const docs = page.locator('.checkin-doc-conducente input[type="file"]');
     await docs.first().waitFor({ state: "attached", timeout: 20_000 });
     atteso(!(await page.locator("main").innerText()).includes("PROVA12345"), `${n("checkin")}: numero della patente per intero`);
+    // (gestionale 1.0.261) Al posto del conducente c'è un'altra persona: avviso, nome nuovo, foto da ricaricare.
+    await finto({ conducenteCambiato: true });
+    await docs.nth(0).setInputFiles({ name: "f.jpg", mimeType: "image/jpeg", buffer: JPG });
+    await page.locator(".checkin-doc-conducente .campo__errore").waitFor({ timeout: 20_000 });
+    await page.locator(".checkin-doc-conducente h3", { hasText: "Altra Persona" }).waitFor({ timeout: 20_000 });
+    await foto(page, n("p11-checkin-conducente-cambiato"));
     for (let i = 0; i < 4; i++) {
       await docs.nth(i).setInputFiles({ name: "f.jpg", mimeType: "image/jpeg", buffer: JPG });
       await page.locator(".checkin-doc-conducente .doc-slot").nth(i).locator(".stato").waitFor({ timeout: 20_000 });

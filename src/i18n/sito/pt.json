@@ -722,6 +722,8 @@
   "sito.errori.site_test_member_write": "Esta é a pré-visualização do site: a partir daqui a área só pode ser consultada. A palavra-passe, as passkeys, o perfil e os documentos não se alteram.",
   "sito.errori.terms_changed": "As condições do aluguer mudaram enquanto as lias. Lê de novo acima a versão em vigor e aceita-a outra vez.",
   "sito.errori.too_many_uploads": "Atingiste o número máximo de ficheiros por hoje: tenta amanhã ou leva os documentos ao balcão.",
+  "sito.errori.account_changed": "Os dados de acesso da tua conta acabaram de mudar. Tenta novamente; se usas o código por email, pede um novo.",
+  "sito.errori.driver_changed": "Os dados deste condutor acabaram de mudar. Verifica o nome acima e carrega a foto outra vez.",
   "sito.errori.anteprima_scaduta": "O acesso à pré-visualização expirou ou o sistema de gestão não responde: recarrega a página.",
   "sito.checkin.gia_salvato": "Já guardado: deixa vazio para o manter.",
   "sito.checkin.condizioni_al_banco": "As condições do aluguer ainda não podem ser aceites no site: lês e aceitas ao balcão, no levantamento. Aqui bastam os dados dos condutores e as fotos dos documentos.",

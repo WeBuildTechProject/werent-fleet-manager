@@ -218,6 +218,7 @@ function Passkey({ disponibili }: { disponibili: boolean }) {
         setFatto(t("sito.passkey.aggiunta"));
         await aggiorna();
       } else if (r.code === "passkeys_unavailable") setSpente(true);
+      else if (r.code === "member_auth") window.location.reload();
       else setErrore(testoErrore(r.code));
     } catch (e) {
       setErrore(testoErrore(codiceEccezione(e)));

@@ -722,6 +722,8 @@
   "sito.errori.site_test_member_write": "This is the site preview: from the preview you can only view your area. Password, passkeys, profile and documents cannot be changed.",
   "sito.errori.terms_changed": "The rental terms changed while you were reading them. Read the current version above again and accept it.",
   "sito.errori.too_many_uploads": "You have reached the maximum number of files for today: try again tomorrow or bring the documents to the desk.",
+  "sito.errori.account_changed": "Your account's sign-in details have just changed. Try again; if you use the email code, ask for a new one.",
+  "sito.errori.driver_changed": "This driver's details have just changed. Check the name above and upload the photo again.",
   "sito.errori.anteprima_scaduta": "Your access to the preview has expired, or the management system is not responding: reload the page.",
   "sito.checkin.gia_salvato": "Already saved: leave blank to keep it.",
   "sito.checkin.condizioni_al_banco": "The rental terms cannot be accepted on the site yet: you will read and accept them at the desk, at pick-up. Here we only need the drivers' details and the photos of the documents.",

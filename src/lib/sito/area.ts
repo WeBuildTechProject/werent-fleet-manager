@@ -106,6 +106,9 @@ export const ERRORI_AREA = [
   "terms_changed",
   "site_test_member_write",
   "too_many_uploads",
+  // (gestionale 1.0.261) Email, password o sessioni cambiate mentre la chiamata era in corso; conducente del posto cambiato.
+  "account_changed",
+  "driver_changed",
   ANTEPRIMA_SCADUTA,
   "driver_missing",
   "driver_troppo_giovane",
@@ -182,18 +185,32 @@ const salvaSessione = createServerOnlyFn((s: unknown): boolean => {
   return true;
 });
 
-/** Chiamata con la sessione: senza cookie o con la sessione scaduta per il gestionale → `member_auth` e cookie tolto. */
+/**
+ * Chiamata con la sessione: senza cookie o con la sessione scaduta per il gestionale → `member_auth` e cookie tolto.
+ * (gestionale 1.0.261) `409 account_changed`: l'account è cambiato durante la chiamata e la sessione potrebbe essere stata
+ * chiusa. Si chiede subito al gestionale: se non vale più si torna all'accesso, altrimenti la pagina dice di riprovare.
+ */
 async function conSessione<T>(fn: (token: string) => Promise<T>): Promise<EsitoArea<T>> {
   const token = sessione();
   if (!token) return { ok: false, code: "member_auth" };
   try {
     return { ok: true, data: await fn(token) };
   } catch (e) {
-    if (e instanceof WerentApiError && e.code === "member_auth") {
+    if (e instanceof WerentApiError && (e.code === "member_auth" || (e.code === "account_changed" && (await sessioneChiusa(token))))) {
       togliSessione();
       return { ok: false, code: "member_auth" };
     }
     return daErrore(e);
+  }
+}
+
+/** Vero solo se il gestionale dice che la sessione non vale più: se non risponde la sessione resta. */
+async function sessioneChiusa(token: string): Promise<boolean> {
+  try {
+    await werentApi("GET", "/member/me", undefined, { "x-member-token": token });
+    return false;
+  } catch (e) {
+    return e instanceof WerentApiError && e.code === "member_auth";
   }
 }
 

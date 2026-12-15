@@ -129,3 +129,26 @@ it("condizioni: versione cambiata, versione giusta, non pubblicate", async () =>
   r = await api("POST", `${p}/firma`, { ...firma, termsVersion: "1.0-prova" });
   expect(r.j.signature.termsVersion).toBe("condizioni_breve@1.0-prova");
 });
+
+it("account cambiato durante la chiamata: 409 account_changed una volta, con o senza le sessioni chiuse (1.0.261)", async () => {
+  const h = await entra();
+  await config({ accountCambiato: "tieni" });
+  let r = await api("POST", "/member/password", { password: "frase lunga di prova" }, h);
+  expect([r.status, r.j.error]).toEqual([409, "account_changed"]);
+  expect((await api("GET", "/member/me", undefined, h)).status).toBe(200);
+  await config({ accountCambiato: "chiudi" });
+  r = await api("POST", "/member/password", { password: "frase lunga di prova" }, h);
+  expect([r.status, r.j.error]).toEqual([409, "account_changed"]);
+  expect((await api("GET", "/member/me", undefined, h)).j.error).toBe("member_auth");
+});
+
+it("conducente cambiato durante il caricamento: 409 driver_changed, poi la foto si ricarica (1.0.261)", async () => {
+  const { p, t } = await checkin();
+  await api("PUT", `${p}/conducenti/1`, { t, ...PERSONA });
+  await config({ conducenteCambiato: true });
+  const r = await api("POST", `${p}/documenti?t=${t}&n=1&kind=patente_fronte`, JPG);
+  expect([r.status, r.j.error]).toEqual([409, "driver_changed"]);
+  const { j } = await api("GET", `${p}?t=${t}`);
+  expect([j.drivers[0].firstName, j.drivers[0].documents]).toEqual(["Altra", []]);
+  expect((await api("POST", `${p}/documenti?t=${t}&n=1&kind=patente_fronte`, JPG)).status).toBe(201);
+});

@@ -224,7 +224,12 @@ export function CaricaDocumento({
       setFatto(true);
       dopo();
     } else if (r.code === "member_auth") window.location.reload();
-    else setErrore(testoErrore(r.code));
+    else {
+      setErrore(testoErrore(r.code));
+      // (gestionale 1.0.261) Al posto di questo conducente c'è un'altra persona: si rilegge lo stato, così nome e foto
+      // mostrati sono quelli giusti, e l'avviso dice di controllare e ricaricare la foto.
+      if (r.code === "driver_changed") dopo();
+    }
   };
   return (
     <div className="carta doc-slot">

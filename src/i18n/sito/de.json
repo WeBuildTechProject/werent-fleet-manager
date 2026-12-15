@@ -722,6 +722,8 @@
   "sito.errori.site_test_member_write": "Dies ist die Vorschau der Website: In der Vorschau kannst du deinen Bereich nur ansehen. Passwort, Passkeys, Profil und Dokumente lassen sich nicht ändern.",
   "sito.errori.terms_changed": "Die Mietbedingungen haben sich geändert, während du sie gelesen hast. Lies oben die gültige Fassung noch einmal und akzeptiere sie erneut.",
   "sito.errori.too_many_uploads": "Du hast die Höchstzahl an Dateien für heute erreicht: Versuche es morgen wieder oder bring die Dokumente zum Schalter mit.",
+  "sito.errori.account_changed": "Die Zugangsdaten deines Kontos haben sich gerade geändert. Versuche es noch einmal; wenn du den E-Mail-Code verwendest, fordere einen neuen an.",
+  "sito.errori.driver_changed": "Die Daten dieses Fahrers haben sich gerade geändert. Prüfe oben den Namen und lade das Foto noch einmal hoch.",
   "sito.errori.anteprima_scaduta": "Dein Zugang zur Vorschau ist abgelaufen oder das Verwaltungssystem antwortet nicht: Lade die Seite neu.",
   "sito.checkin.gia_salvato": "Bereits gespeichert: Leer lassen, um es zu behalten.",
   "sito.checkin.condizioni_al_banco": "Die Mietbedingungen können noch nicht auf der Website akzeptiert werden: Du liest und akzeptierst sie bei der Abholung am Schalter. Hier genügen die Fahrerdaten und die Fotos der Dokumente.",

@@ -33,6 +33,10 @@
 //        {"condizioni": false}                   check-in senza condizioni pubblicate (terms null, 409 no_legal_text)
 //        {"versioneCondizioni": "1.0-prova"}     condizioni cambiate: chi ne accetta un'altra versione ha 409 terms_changed
 //        {"caricamentiMax": 0}                   limite giornaliero dei file raggiunto (429 too_many_uploads, di partenza 20)
+//        {"accountCambiato": "tieni"}            (1.0.261) la prossima chiamata di accesso, registrazione, password o passkey
+//                                                risponde 409 account_changed; "chiudi" chiude anche le sessioni
+//        {"conducenteCambiato": true}            (1.0.261) il prossimo caricamento del check-in trova un'altra persona al posto
+//                                                n: 409 driver_changed, conducente nuovo e foto di prima tolte
 //        {"siteTest": true, "passkeyAltrove": true}  passkey del sito vero: dall'anteprima non si tolgono (409, 1.0.260)
 //        {"siteTest": true}                      registrazione senza account, check-in 409 site_test_checkin e password,
 //                                                profilo e documenti dell'area 409 site_test_member_write
@@ -343,6 +347,14 @@ createServer(async (req, res) => {
     A.codici.delete(email);
     return c;
   };
+  if (state.accountCambiato && req.method === "POST" && ["/member/codice/verifica", "/member/password/login", "/member/password/reimposta", "/member/password", "/member/registrazione/verifica", "/member/passkey/accesso", "/member/passkey/registrazione"].includes(path)) {
+    if (state.accountCambiato === "chiudi") {
+      A.sessioni.clear();
+      state.sessioniArea.clear();
+    }
+    state.accountCambiato = null;
+    return fail(res, 409, "account_changed", "I dati di accesso sono appena cambiati: riprova");
+  }
   if (path === "/member/codice" && req.method === "POST") {
     if (turnstileNo()) return fail(res, 400, "turnstile_failed", "Verifica anti-robot non riuscita");
     if (A.clienti.has(email)) mandaCodice(body?.purpose === "password" ? "password" : "accesso");
@@ -520,6 +532,13 @@ createServer(async (req, res) => {
     if (ci[4] === "documenti" && req.method === "POST") {
       const n = Number(url.searchParams.get("n"));
       if (!c.conducenti.some((d) => d.n === n)) return fail(res, 422, "driver_missing", "Prima inserisci i dati del conducente");
+      if (state.conducenteCambiato) {
+        state.conducenteCambiato = false;
+        c.conducenti = c.conducenti.map((d) => (d.n === n ? { ...d, firstName: "Altra", lastName: "Persona", licenseNumber: "PROVA54321" } : d));
+        c.documenti = c.documenti.filter((x) => x.n !== n);
+        c.firma = null;
+        return fail(res, 409, "driver_changed", "Il conducente è appena cambiato: controlla i dati e ricarica la foto");
+      }
       const r = caricaFile(url.searchParams.get("kind"));
       if (r.errore) return fail(res, ...r.errore);
       c.documenti.push({ ...r.doc, n });

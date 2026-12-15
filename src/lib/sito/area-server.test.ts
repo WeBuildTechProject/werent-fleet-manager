@@ -34,7 +34,7 @@ vi.mock("@/lib/werent-api.server", () => ({
 
 import { WerentApiError } from "@/lib/werent-api.server";
 
-import { areaEsci, areaImpostaPassword } from "./area";
+import { areaEsci, areaImpostaPassword, areaVerificaCodice } from "./area";
 
 const VECCHIA = "s.sessione-finta-vecchia-0001";
 const NUOVA = "s.sessione-finta-nuova-0002";
@@ -80,5 +80,30 @@ describe("cambio della password (B1)", () => {
     api.mockRejectedValueOnce(new WerentApiError(409, "site_test_member_write", "x"));
     expect(await areaImpostaPassword({ data })).toEqual({ ok: false, code: "site_test_member_write" });
     expect(cookie.valore).toBe(VECCHIA);
+  });
+});
+
+describe("account cambiato durante la chiamata (gestionale 1.0.261)", () => {
+  const cambiato = () => new WerentApiError(409, "account_changed", "I dati di accesso sono appena cambiati: riprova");
+  it("sessione ancora buona: si riprova, il cookie resta", async () => {
+    api.mockRejectedValueOnce(cambiato()).mockResolvedValueOnce({ name: "Cliente Di Prova" });
+    expect(await areaImpostaPassword({ data: { password: "frase lunga di prova" } })).toEqual({ ok: false, code: "account_changed" });
+    expect(api.mock.calls[1]?.slice(0, 2)).toEqual(["GET", "/member/me"]);
+    expect(cookie.valore).toBe(VECCHIA);
+  });
+  it("sessione chiusa: cookie tolto, si torna all'accesso", async () => {
+    api.mockRejectedValueOnce(cambiato()).mockRejectedValueOnce(new WerentApiError(401, "member_auth", "scaduto"));
+    expect(await areaImpostaPassword({ data: { password: "frase lunga di prova" } })).toEqual({ ok: false, code: "member_auth" });
+    expect(cookie.valore).toBeUndefined();
+  });
+  it("gestionale che non risponde alla verifica: la sessione non si butta", async () => {
+    api.mockRejectedValueOnce(cambiato()).mockRejectedValueOnce(new WerentApiError(503, "unreachable", "giù"));
+    expect(await areaImpostaPassword({ data: { password: "frase lunga di prova" } })).toEqual({ ok: false, code: "account_changed" });
+    expect(cookie.valore).toBe(VECCHIA);
+  });
+  it("all'ingresso (senza sessione): il codice arriva alla pagina", async () => {
+    cookie.valore = undefined;
+    api.mockRejectedValueOnce(cambiato());
+    expect(await areaVerificaCodice({ data: { email: "cliente.prova@example.test", code: "123456" } })).toEqual({ ok: false, code: "account_changed" });
   });
 });
