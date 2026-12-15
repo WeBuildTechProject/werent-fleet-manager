@@ -119,6 +119,14 @@
     font-size: 17px;
     padding: 0 28px;
   }
+  /* Schermi da 320 px: le scritte lunghe (russo, tedesco, con l'importo) vanno a capo invece di allargare la pagina. */
+  @media (max-width: 359px) {
+    .btn--grande {
+      white-space: normal;
+      padding: 8px 20px;
+      text-align: center;
+    }
+  }
   @media (hover: hover) {
     .btn--primario:hover {
       background: var(--primario-tocco);
