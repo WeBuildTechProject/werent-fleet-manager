@@ -99,10 +99,13 @@
     U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 
-/* Arabo e cinese: Inter per cifre e lettere latine, poi i caratteri del sistema (come nella demo) */
+/*
+ * Arabo e cinese: solo caratteri del sistema, anche per cifre e lettere latine. (15/12/2026) Con Inter in testa, per pochi
+ * numeri e nomi si scaricavano 73 KB proprio mentre arrivava la foto grande.
+ */
 html[lang="ar"] body {
-  font-family: "Inter", "Segoe UI", Tahoma, "Geeza Pro", "Noto Sans Arabic", sans-serif;
+  font-family: "Segoe UI", Tahoma, "Geeza Pro", "Noto Sans Arabic", sans-serif;
 }
 html[lang="zh-CN"] body {
-  font-family: "Inter", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+  font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", sans-serif;
 }

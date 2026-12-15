@@ -141,13 +141,15 @@ async function ritocca(buf, z) {
 }
 
 const fatti = [];
-async function scrivi(buf, dest, larghezza, altezza) {
+/** (15/12/2026) Testate sul telefono: qualità più bassa, a vista uguale (confrontate affiancate), un terzo di peso in meno. */
+const QUALITA_TEL = 42;
+async function scrivi(buf, dest, larghezza, altezza, qualita = 55) {
   const base = () => {
     const s = sharp(buf);
     return altezza ? s.resize({ width: larghezza, height: altezza, fit: "cover", position: "attention" }) : s.resize({ width: larghezza, withoutEnlargement: true });
   };
   await base().webp({ quality: 78 }).toFile(`${dest}.webp`);
-  await base().avif({ quality: 55, effort: 5 }).toFile(`${dest}.avif`);
+  await base().avif({ quality: qualita, effort: 5 }).toFile(`${dest}.avif`);
   fatti.push(path.relative(radice, dest));
 }
 
@@ -156,7 +158,7 @@ for (const [nome, [largo, tel]] of Object.entries(LARGHE)) {
   const l = await sorgente(largo, nome);
   await scrivi(l, path.join(DEST, `${nome}-1920`), 1920);
   await scrivi(l, path.join(DEST, `${nome}-1280`), 1280);
-  await scrivi(await sorgente(tel, nome), path.join(DEST, `${nome}-tel`), 900);
+  await scrivi(await sorgente(tel, nome), path.join(DEST, `${nome}-tel`), 900, undefined, QUALITA_TEL);
 }
 for (const [nome, file] of Object.entries(RIQUADRI)) {
   if (!voluta(nome)) continue;
