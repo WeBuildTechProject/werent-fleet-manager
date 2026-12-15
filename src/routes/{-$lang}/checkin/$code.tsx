@@ -12,7 +12,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { useEffect, useId, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 
 import { CaricaDocumento, LETTURA, mandaFile, useErroreArea, useUltimoValido } from "@/components/sito/area";
 import { AiutoBox } from "@/components/sito/blocchi";
@@ -129,6 +129,10 @@ function Checkin({ numero, gettone }: { numero: string; gettone: string }) {
   const qc = useQueryClient();
   const aggiorna = (st: CheckinStato) => qc.setQueryData(chiave, { ok: true, data: st });
   const rileggi = () => qc.invalidateQueries({ queryKey: chiave });
+  const ultimoLetto = () => {
+    const r = qc.getQueryData<{ ok: boolean; data?: CheckinStato }>(chiave);
+    return r?.ok ? (r.data ?? null) : null;
+  };
 
   if (q.isPending)
     return (
@@ -207,7 +211,7 @@ function Checkin({ numero, gettone }: { numero: string; gettone: string }) {
       ) : null}
       <Conducenti st={st} numero={numero} gettone={gettone} aggiorna={aggiorna} />
       <Documenti st={st} numero={numero} gettone={gettone} rileggi={() => void rileggi()} />
-      <Condizioni st={st} numero={numero} gettone={gettone} aggiorna={aggiorna} rileggi={rileggi} />
+      <Condizioni st={st} numero={numero} gettone={gettone} aggiorna={aggiorna} rileggi={rileggi} ultimoLetto={ultimoLetto} />
       <p className="avviso-riga">
         <Icona nome="patente" />
         <span>{t("sito.checkin.al_banco")}</span>
@@ -505,7 +509,7 @@ function Documenti({ st, numero, gettone, rileggi }: { st: CheckinStato; numero:
 
 /* ------------------------------------------------------------------ 3. condizioni */
 
-function Condizioni({ st, numero, gettone, aggiorna, rileggi }: { st: CheckinStato; numero: string; gettone: string; aggiorna: (s: CheckinStato) => void; rileggi: () => Promise<void> }) {
+function Condizioni({ st, numero, gettone, aggiorna, rileggi, ultimoLetto }: { st: CheckinStato; numero: string; gettone: string; aggiorna: (s: CheckinStato) => void; rileggi: () => Promise<void>; ultimoLetto: () => CheckinStato | null }) {
   const { t, info, lingua } = useLingua();
   const id = useId();
   const firma = useServerFn(checkinFirma);
@@ -517,6 +521,17 @@ function Condizioni({ st, numero, gettone, aggiorna, rileggi }: { st: CheckinSta
   const [occupato, setOccupato] = useState(false);
   const [errore, setErrore] = useState<string | null>(null);
   const terms = st.terms;
+  // Le spunte valgono solo per la versione su cui sono state messe: anche una rilettura dovuta ad altro (una foto, un
+  // conducente) può portare un testo nuovo. Il nome scritto resta.
+  const versione = terms?.version ?? null;
+  const inVista = useRef(versione);
+  useEffect(() => {
+    if (inVista.current === versione) return;
+    inVista.current = versione;
+    setAccetto(false);
+    setSpunte({});
+    setProva(false);
+  }, [versione]);
   const pronto = st.steps.dati && st.steps.documenti;
   const mancano = terms ? terms.declarations.filter((d) => d.required && !spunte[d.key]) : [];
 
@@ -535,6 +550,9 @@ function Condizioni({ st, numero, gettone, aggiorna, rileggi }: { st: CheckinSta
         setSpunte({});
         setProva(false);
         await rileggi();
+        // Rilettura non riuscita: sopra c'è ancora il testo vecchio, non si dice che è quello in vigore.
+        const letto = ultimoLetto();
+        if (r.code === "terms_changed" && (!letto || letto.terms?.version === terms.version)) return setErrore(testoErrore("unreachable"));
       }
       setErrore(testoErrore(r.code));
     } catch (e) {

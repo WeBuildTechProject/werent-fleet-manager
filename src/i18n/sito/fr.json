@@ -722,7 +722,7 @@
   "sito.errori.site_test_member_write": "Ceci est l'aperçu du site : depuis l'aperçu, votre espace est en lecture seule. Le mot de passe, le profil et les documents ne peuvent pas être modifiés.",
   "sito.errori.terms_changed": "Les conditions de location ont changé pendant votre lecture. Relisez ci-dessus la version en vigueur et acceptez-la de nouveau.",
   "sito.errori.too_many_uploads": "Vous avez atteint le nombre maximal de fichiers pour aujourd'hui : réessayez demain ou apportez les documents au comptoir.",
-  "sito.errori.anteprima_scaduta": "L'accès à l'aperçu a expiré : rechargez la page pour vous reconnecter.",
+  "sito.errori.anteprima_scaduta": "L'accès à l'aperçu a expiré ou le système de gestion ne répond pas : rechargez la page.",
   "sito.checkin.gia_salvato": "Déjà enregistré : laissez vide pour le conserver.",
   "sito.checkin.condizioni_al_banco": "Les conditions de location ne peuvent pas encore être acceptées sur le site : vous les lirez et les accepterez au comptoir, lors du retrait. Ici, les données des conducteurs et les photos des documents suffisent.",
   "sito.checkin.passo_al_banco": "Au comptoir",

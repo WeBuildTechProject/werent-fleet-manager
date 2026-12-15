@@ -722,7 +722,7 @@
   "sito.errori.site_test_member_write": "Esta es la vista previa del sitio: desde aquí el área solo se puede consultar. La contraseña, el perfil y los documentos no se cambian.",
   "sito.errori.terms_changed": "Las condiciones del alquiler han cambiado mientras las leías. Vuelve a leer arriba la versión vigente y acéptala de nuevo.",
   "sito.errori.too_many_uploads": "Has alcanzado el número máximo de archivos por hoy: inténtalo mañana o lleva los documentos al mostrador.",
-  "sito.errori.anteprima_scaduta": "El acceso a la vista previa ha caducado: recarga la página para volver a entrar.",
+  "sito.errori.anteprima_scaduta": "El acceso a la vista previa ha caducado o el sistema de gestión no responde: recarga la página.",
   "sito.checkin.gia_salvato": "Ya guardado: déjalo vacío para conservarlo.",
   "sito.checkin.condizioni_al_banco": "Las condiciones del alquiler todavía no se pueden aceptar en el sitio: las lees y las aceptas en el mostrador, en la recogida. Aquí bastan los datos de los conductores y las fotos de los documentos.",
   "sito.checkin.passo_al_banco": "En el mostrador",

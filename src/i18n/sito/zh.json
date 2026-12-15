@@ -722,7 +722,7 @@
   "sito.errori.site_test_member_write": "这是网站预览版：在预览中只能查看个人专区，不能更改密码、个人资料和证件。",
   "sito.errori.terms_changed": "您阅读期间租车条款已更新。请重新阅读上方的现行版本并再次接受。",
   "sito.errori.too_many_uploads": "您今天上传的文件数量已达上限：请明天再试，或将证件带到柜台。",
-  "sito.errori.anteprima_scaduta": "预览访问权限已过期：请刷新页面重新登录。",
+  "sito.errori.anteprima_scaduta": "预览访问权限已过期，或管理系统没有响应：请刷新页面。",
   "sito.checkin.gia_salvato": "已保存：留空即可保留。",
   "sito.checkin.condizioni_al_banco": "目前还不能在网站上接受租车条款：请在取车时到柜台阅读并接受。在这里只需填写驾驶员信息并上传证件照片。",
   "sito.checkin.passo_al_banco": "在柜台办理",
