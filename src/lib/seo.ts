@@ -29,6 +29,9 @@ const BRANCH_GEO: Record<string, { lat: number; lng: number }> = {
   linate: { lat: 45.4494, lng: 9.2769 },
 };
 
+/** Pagina di ogni sede, con il codice dell'aeroporto usato dal gestionale. */
+const PAGINA_SEDE: Record<string, string> = { cagliari: "/sedi/cag", olbia: "/sedi/olb", linate: "/sedi/lin" };
+
 export function buildOrganizationJsonLd() {
   return {
     "@context": "https://schema.org",
@@ -37,8 +40,9 @@ export function buildOrganizationJsonLd() {
     name: company.name,
     legalName: company.name,
     url: siteUrl(),
-    logo: absoluteUrl("/favicon.ico"),
-    image: absoluteUrl("/favicon.ico"),
+    // (audit del 15/12/2026) Il logo in PNG da 512 px: l'icona .ico non è tra i formati che Google accetta come logo.
+    logo: absoluteUrl("/icon-512.png"),
+    image: absoluteUrl("/icon-512.png"),
     telephone: company.phone,
     email: company.email,
     address: {
@@ -66,8 +70,9 @@ export function buildAutoRentalJsonLd() {
       "@type": "AutoRental",
       "@id": `${siteUrl()}/#autorental-${b.id}`,
       name: `We Rent — ${b.name}`,
-      url: absoluteUrl("/dove-siamo"),
-      image: absoluteUrl("/favicon.ico"),
+      // La pagina della sede: /dove-siamo ora è un 301.
+      url: absoluteUrl(PAGINA_SEDE[b.id] ?? "/sedi"),
+      image: absoluteUrl("/icon-512.png"),
       telephone: b.phone,
       priceRange: "€€",
       parentOrganization: { "@id": `${siteUrl()}/#organization` },
