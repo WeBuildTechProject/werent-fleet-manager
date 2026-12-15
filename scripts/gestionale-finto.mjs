@@ -21,6 +21,7 @@
 //        {"richiesteGiu": true}                  /richieste risponde 503 (il sito mostra l'errore con booking@)
 //        {"linkScaduto": true}                   GET /bookings/:code risponde 410 link_expired
 //        {"motivo": "Età minima 23 anni"}        frase di /search per la categoria non disponibile (come nel vero, in italiano)
+//        {"motivoCodice": ["driver_age_category", 23]}  reasonCode e reasonValue di /search (gestionale dalla 1.0.267)
 //        {"righeConCodice": true}                GET /bookings/:code manda il code delle righe (gestionale dalla 1.0.267)
 //   GET  /api/public/v1/testi-legali/:tipo       (P7, 1.0.257) testo legale di prova: { …, version, body, status }
 //   POST /api/public/v1/prenotazioni/cerca       (P6, 1.0.257) numero + email: sempre 202 {"ok": true}
@@ -119,7 +120,7 @@ const areaIniziale = () => ({
   checkin: new Map(),
 });
 
-const iniziale = () => ({ motivo: "Esaurita per queste date", righeConCodice: false, passkey: false, condizioni: true, versioneCondizioni: "0.9-prova", caricamentiMax: 20, caricati: [], codiciMandati: [], online: true, esito: "confermata", siteTest: false, turnstile: null, errori: {}, anteprimaAttivo: true, legali: true, recensioni: { summaries: [], reviews: [] }, richiesteGiu: false, linkScaduto: false, bookings: [], calls: [], ricerche: [], richieste: [], accessi: [], counter: 0, contaRichieste: 0 });
+const iniziale = () => ({ motivo: "Esaurita per queste date", motivoCodice: null, righeConCodice: false, passkey: false, condizioni: true, versioneCondizioni: "0.9-prova", caricamentiMax: 20, caricati: [], codiciMandati: [], online: true, esito: "confermata", siteTest: false, turnstile: null, errori: {}, anteprimaAttivo: true, legali: true, recensioni: { summaries: [], reviews: [] }, richiesteGiu: false, linkScaduto: false, bookings: [], calls: [], ricerche: [], richieste: [], accessi: [], counter: 0, contaRichieste: 0 });
 
 // (P8) Area riservata di prova: un solo cliente inventato, con due noleggi e una fattura inventati.
 const CLIENTE_AREA = { email: "cliente.prova@example.test", name: "Cliente Di Prova" };
@@ -564,7 +565,7 @@ createServer(async (req, res) => {
     if (prob) return fail(res, ...prob);
   }
   if (path === "/search")
-    return send(res, 200, { results: categoriesFull.map((c) => (c.id === NON_DISPONIBILE ? { categoryId: c.id, code: c.code, available: false, reason: state.motivo, quote: null, depositCents: c.depositCents } : { categoryId: c.id, code: c.code, available: true, reason: null, quote: quoteFor({ ...body, categoryId: c.id }), depositCents: c.depositCents })) });
+    return send(res, 200, { results: categoriesFull.map((c) => (c.id === NON_DISPONIBILE ? { categoryId: c.id, code: c.code, available: false, reason: state.motivo, ...(state.motivoCodice ? { reasonCode: state.motivoCodice[0], reasonValue: state.motivoCodice[1] ?? null } : {}), quote: null, depositCents: c.depositCents } : { categoryId: c.id, code: c.code, available: true, reason: null, quote: quoteFor({ ...body, categoryId: c.id }), depositCents: c.depositCents })) });
   if ((path === "/quote" || path === "/bookings") && body?.couponCode && body.couponCode.toUpperCase() !== "PROVA10") return fail(res, 422, "invalid_coupon", `Coupon ${body.couponCode} non valido o scaduto`);
   if ((path === "/quote" || path === "/bookings") && body?.categoryId === NON_DISPONIBILE) return fail(res, 409, "not_available", "Nessun veicolo disponibile");
   if (path === "/quote") {

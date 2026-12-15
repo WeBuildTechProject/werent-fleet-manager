@@ -811,5 +811,10 @@
   "sito.prenota.cauzione_dipende": "depende da proteção",
   "sito.motivo.non_disponibile": "Indisponível",
   "sito.motivo.durata_minima": "Indisponível: mínimo de {n} dias",
-  "sito.motivo.eta_minima": "Indisponível: condutor a partir dos {n} anos"
+  "sito.motivo.eta_minima": "Indisponível: condutor a partir dos {n} anos",
+  "sito.errori.branch_closed_day": "A agência está fechada nesse dia. Escolha outra data ou outra agência.",
+  "sito.errori.one_way_not_allowed": "A partir desta agência não é possível devolver na outra agência escolhida. Escolha outra devolução.",
+  "sito.errori.driver_age_category": "O condutor não tem a idade mínima para esta categoria. Escolha outra.",
+  "sito.errori.after_hours_not_available": "A agência está fechada a essa hora. Escolha outra hora ou outra agência.",
+  "sito.errori.after_hours_slot": "A agência está fechada a essa hora. Escolha outra hora ou outra agência."
 }

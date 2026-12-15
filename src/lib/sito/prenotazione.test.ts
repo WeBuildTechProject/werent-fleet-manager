@@ -152,10 +152,26 @@ describe("categorie, errori, sedi", () => {
     expect(m("Non prenotabile online per queste date: contattaci")).toEqual({ chiave: "sito.errori.price_unavailable" });
     expect(m("Riconsegna a Olbia non consentita per ritiri a Elmas")).toEqual({ chiave: "sito.motivo.non_disponibile" });
     expect(m(null)).toEqual({ chiave: "sito.motivo.non_disponibile" });
-    // Codice della 1.0.267: vale prima della frase; uno che non si conosce lascia parlare la frase.
-    expect(m("Testo nuovo", "driver_age")).toEqual({ chiave: "sito.motivo.eta_minima", valori: { n: 21 } });
-    expect(m("Testo nuovo", "not_available")).toEqual({ chiave: "sito.errori.not_available" });
-    expect(m("Età minima 23 anni", "codice_mai_visto")).toEqual({ chiave: "sito.motivo.eta_minima", valori: { n: 23 } });
+  });
+  it("auto non disponibile: codici della 1.0.267, con un testo in tutte le 9 lingue", async () => {
+    const m = (reasonCode: string, reasonValue: number | null = null, reason = "Testo nuovo") => motivoNonDisponibile({ reason, reasonCode, reasonValue }, 21);
+    expect(m("driver_age_category", 23)).toEqual({ chiave: "sito.motivo.eta_minima", valori: { n: 23 } });
+    expect(m("driver_age_category")).toEqual({ chiave: "sito.motivo.eta_minima", valori: { n: 21 } });
+    expect(m("min_duration", 3)).toEqual({ chiave: "sito.motivo.durata_minima", valori: { n: 3 } });
+    expect(m("min_duration")).toEqual({ chiave: "sito.motivo.non_disponibile" });
+    // Il codice vale più della frase; uno sconosciuto vuol dire «contattaci» (API-SITO).
+    expect(m("not_available", null, "Età minima 23 anni")).toEqual({ chiave: "sito.errori.not_available" });
+    expect(m("codice_mai_visto")).toEqual({ chiave: "sito.errori.price_unavailable" });
+    const codici = ["not_available", "price_unavailable", "branch_closed_season", "branch_closed_day", "after_hours_not_available", "after_hours_slot", "one_way_not_allowed"];
+    for (const c of codici) {
+      expect(m(c)).toEqual({ chiave: `sito.errori.${c}` });
+      expect(chiaveErrore(c)).toBe(`sito.errori.${c}`);
+    }
+    for (const l of ["it", "en", "de", "es", "fr", "pt", "ru", "ar", "zh"]) {
+      const d = (await import(`../../i18n/sito/${l}.json`)).default as Record<string, string>;
+      for (const k of [...codici.map((c) => `sito.errori.${c}`), "sito.errori.driver_age_category", "sito.motivo.non_disponibile"]) expect(d[k], `${l} ${k}`).toBeTruthy();
+      for (const k of ["sito.motivo.eta_minima", "sito.motivo.durata_minima"]) expect(d[k], `${l} ${k}`).toContain("{n}");
+    }
   });
   it("indirizzo della sede e numero WhatsApp", () => {
     expect(slugSede("Cagliari Elmas Aeroporto")).toBe("cagliari-elmas-aeroporto");

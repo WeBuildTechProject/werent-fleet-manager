@@ -164,6 +164,8 @@ export type WSearchRow = {
   reason: string | null;
   /** Codice del motivo: arriva dalla 1.0.267 del gestionale, prima non c'è. */
   reasonCode?: string | null;
+  /** Il numero del motivo: età minima o giorni minimi (1.0.267). */
+  reasonValue?: number | null;
   quote: WQuote | null;
   depositCents: number | null;
 };

@@ -811,5 +811,10 @@
   "sito.prenota.cauzione_dipende": "يعتمد على الحماية المختارة",
   "sito.motivo.non_disponibile": "غير متاح",
   "sito.motivo.durata_minima": "غير متاح: الحد الأدنى بالأيام {n}",
-  "sito.motivo.eta_minima": "غير متاح: عمر السائق {n} سنة فأكثر"
+  "sito.motivo.eta_minima": "غير متاح: عمر السائق {n} سنة فأكثر",
+  "sito.errori.branch_closed_day": "الفرع مغلق في ذلك اليوم. اختر تاريخًا آخر أو فرعًا آخر.",
+  "sito.errori.one_way_not_allowed": "عند الاستلام من هذا الفرع لا يمكن الإرجاع إلى الفرع الآخر المختار. اختر فرعًا آخر للإرجاع.",
+  "sito.errori.driver_age_category": "السائق دون الحد الأدنى للسن لهذه الفئة. اختر فئة أخرى.",
+  "sito.errori.after_hours_not_available": "الفرع مغلق في ذلك الوقت. اختر وقتًا آخر أو فرعًا آخر.",
+  "sito.errori.after_hours_slot": "الفرع مغلق في ذلك الوقت. اختر وقتًا آخر أو فرعًا آخر."
 }

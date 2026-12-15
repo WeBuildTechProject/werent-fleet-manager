@@ -203,6 +203,11 @@ for (const lingua of LINGUE) {
     await page.locator("form button[type=submit]").click();
     await page.waitForSelector(".avviso-riga--errore");
     await foto("7-errore-pagamento");
+    // Motivo con il codice della 1.0.267: l'età minima, nella lingua della pagina.
+    await finto({ errori: {}, motivo: "Età minima 23 anni", motivoCodice: ["driver_age_category", 23] });
+    await page.goto(`${SITE}${pref(lingua)}/prenota/auto?${ricerca}`, { waitUntil: "networkidle" });
+    const perEta = (await page.locator(".auto--esaurita .auto__motivo").first().textContent())?.trim() ?? "";
+    if (!perEta.includes("23") || (lingua !== "it" && /Età minima/.test(perEta))) problemi.push(`${tag} auto: motivo dell'età «${perEta}»`);
     await finto({ errori: { "/search": ["too_soon", 422] } });
     await page.goto(`${SITE}${pref(lingua)}/prenota/auto?${ricerca}`, { waitUntil: "networkidle" });
     await page.waitForSelector(".avviso-riga--errore");

@@ -811,5 +811,10 @@
   "sito.prenota.cauzione_dipende": "depende de la protección",
   "sito.motivo.non_disponibile": "No disponible",
   "sito.motivo.durata_minima": "No disponible: mínimo {n} días",
-  "sito.motivo.eta_minima": "No disponible: conductor desde {n} años"
+  "sito.motivo.eta_minima": "No disponible: conductor desde {n} años",
+  "sito.errori.branch_closed_day": "La sede está cerrada ese día. Elige otra fecha u otra sede.",
+  "sito.errori.one_way_not_allowed": "Desde esta sede no se puede devolver en la otra sede elegida. Elige otra devolución.",
+  "sito.errori.driver_age_category": "El conductor no tiene la edad mínima para esta categoría. Elige otra.",
+  "sito.errori.after_hours_not_available": "La sede está cerrada a esa hora. Elige otra hora u otra sede.",
+  "sito.errori.after_hours_slot": "La sede está cerrada a esa hora. Elige otra hora u otra sede."
 }

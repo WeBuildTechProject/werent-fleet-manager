@@ -265,6 +265,11 @@ export const ERRORI_CON_TESTO = [
   "unreachable",
   "invalid_category",
   "hold_expired",
+  "driver_age_category",
+  "branch_closed_day",
+  "after_hours_not_available",
+  "after_hours_slot",
+  "one_way_not_allowed",
 ] as const;
 
 /* ------------------------------------------------------------------ extra */
@@ -316,25 +321,30 @@ export function hrefTelefono(telefono: string): string {
 
 /* ------------------------------------------------------------------ motivo di un'auto non disponibile */
 
+/** Codici di `/search` (API-SITO, «Perché una categoria non è disponibile») con un testo senza valori da riempire. */
+const MOTIVI_SENZA_VALORI = ["not_available", "price_unavailable", "branch_closed_season", "branch_closed_day", "after_hours_not_available", "after_hours_slot", "one_way_not_allowed"];
+
 /**
- * (revisione del 15/12/2026) Testo di un'auto che in quella ricerca non si può prenotare. `/search` manda in `reason` una
- * frase italiana («Età minima 23 anni»), non un codice: si riconoscono quelle del gestionale, le altre diventano un «Non
- * disponibile» senza dire perché (mai «esaurita» se il motivo è l'età). Con `reasonCode` (1.0.267) vale prima il codice,
- * se ha un testo nostro.
+ * (revisione del 15/12/2026) Testo di un'auto che in quella ricerca non si può prenotare. Dalla 1.0.267 vale il codice
+ * `reasonCode`, con il numero in `reasonValue`. Prima c'è solo `reason`, una frase italiana («Età minima 23 anni»): si
+ * riconoscono quelle del gestionale, le altre diventano un «Non disponibile» senza dire perché (mai «esaurita» se il
+ * motivo è un altro). Un codice che non si conosce vuol dire «contattaci», come chiede il contratto.
  */
 export function motivoNonDisponibile(
-  riga: Pick<WSearchRow, "reason" | "reasonCode"> | undefined,
+  riga: Pick<WSearchRow, "reason" | "reasonCode" | "reasonValue"> | undefined,
   minDriverAge?: number | null,
 ): { chiave: string; valori?: Record<string, number> } {
   const frase = riga?.reason ?? "";
   const codice = riga?.reasonCode ?? "";
-  const eta = Number(/^Età minima (\d+) anni/i.exec(frase)?.[1] ?? minDriverAge ?? 0);
-  if (/^Età minima/i.test(frase) || codice === "driver_age")
-    return eta > 0 ? { chiave: "sito.motivo.eta_minima", valori: { n: eta } } : { chiave: "sito.motivo.non_disponibile" };
+  const conNumero = (chiave: string, ...valori: unknown[]) => {
+    const n = valori.map(Number).find((x) => Number.isFinite(x) && x > 0);
+    return n ? { chiave, valori: { n } } : { chiave: "sito.motivo.non_disponibile" };
+  };
+  const eta = /^Età minima (\d+) anni/i.exec(frase);
+  if (codice ? codice === "driver_age_category" : eta) return conNumero("sito.motivo.eta_minima", riga?.reasonValue, eta?.[1], minDriverAge);
   const giorni = /^Durata minima (\d+) giorni/i.exec(frase);
-  if (giorni) return { chiave: "sito.motivo.durata_minima", valori: { n: Number(giorni[1]) } };
-  // Testi lunghi o con valori da riempire (età, ore) non vanno bene sulla scheda: solo questi.
-  for (const c of [codice, frase]) if (["not_available", "price_unavailable", "branch_closed_season"].includes(c)) return { chiave: `sito.errori.${c}` };
+  if (codice ? codice === "min_duration" : giorni) return conNumero("sito.motivo.durata_minima", riga?.reasonValue, giorni?.[1]);
+  if (codice) return { chiave: `sito.errori.${MOTIVI_SENZA_VALORI.includes(codice) ? codice : "price_unavailable"}` };
   if (/^Esaurita/i.test(frase)) return { chiave: "sito.errori.not_available" };
   if (/^Non prenotabile online/i.test(frase)) return { chiave: "sito.errori.price_unavailable" };
   return { chiave: "sito.motivo.non_disponibile" };

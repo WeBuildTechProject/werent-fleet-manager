@@ -811,5 +811,10 @@
   "sito.prenota.cauzione_dipende": "dipende dalla protezione",
   "sito.motivo.non_disponibile": "Non disponibile",
   "sito.motivo.durata_minima": "Non disponibile: durata minima {n} giorni",
-  "sito.motivo.eta_minima": "Non disponibile: conducente da {n} anni"
+  "sito.motivo.eta_minima": "Non disponibile: conducente da {n} anni",
+  "sito.errori.branch_closed_day": "La sede è chiusa in quel giorno. Scegli un'altra data o un'altra sede.",
+  "sito.errori.one_way_not_allowed": "Da questa sede non si può riconsegnare nell'altra sede scelta. Scegli un'altra riconsegna.",
+  "sito.errori.driver_age_category": "Il conducente non ha l'età minima per questa categoria. Scegline un'altra.",
+  "sito.errori.after_hours_not_available": "La sede è chiusa a quell'ora. Scegli un altro orario o un'altra sede.",
+  "sito.errori.after_hours_slot": "La sede è chiusa a quell'ora. Scegli un altro orario o un'altra sede."
 }

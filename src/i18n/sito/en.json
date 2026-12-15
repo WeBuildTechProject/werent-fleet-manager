@@ -811,5 +811,10 @@
   "sito.prenota.cauzione_dipende": "depends on the protection",
   "sito.motivo.non_disponibile": "Not available",
   "sito.motivo.durata_minima": "Not available: minimum {n} days",
-  "sito.motivo.eta_minima": "Not available: driver must be {n} or over"
+  "sito.motivo.eta_minima": "Not available: driver must be {n} or over",
+  "sito.errori.branch_closed_day": "The branch is closed on that day. Choose another date or another branch.",
+  "sito.errori.one_way_not_allowed": "Cars picked up here can't be returned to the other branch you chose. Choose another return branch.",
+  "sito.errori.driver_age_category": "The driver is below the minimum age for this category. Choose another one.",
+  "sito.errori.after_hours_not_available": "The branch is closed at that time. Choose another time or another branch.",
+  "sito.errori.after_hours_slot": "The branch is closed at that time. Choose another time or another branch."
 }

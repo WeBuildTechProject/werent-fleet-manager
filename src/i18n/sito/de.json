@@ -811,5 +811,10 @@
   "sito.prenota.cauzione_dipende": "hängt vom gewählten Schutz ab",
   "sito.motivo.non_disponibile": "Nicht verfügbar",
   "sito.motivo.durata_minima": "Nicht verfügbar: Mindestmietdauer {n} Tage",
-  "sito.motivo.eta_minima": "Nicht verfügbar: Fahrer ab {n} Jahren"
+  "sito.motivo.eta_minima": "Nicht verfügbar: Fahrer ab {n} Jahren",
+  "sito.errori.branch_closed_day": "Die Station ist an diesem Tag geschlossen. Wählen Sie ein anderes Datum oder eine andere Station.",
+  "sito.errori.one_way_not_allowed": "Bei Abholung an dieser Station ist die Rückgabe an der gewählten anderen Station nicht möglich. Wählen Sie eine andere Rückgabestation.",
+  "sito.errori.driver_age_category": "Der Fahrer hat das Mindestalter für diese Kategorie nicht. Wählen Sie eine andere.",
+  "sito.errori.after_hours_not_available": "Die Station ist zu dieser Uhrzeit geschlossen. Wählen Sie eine andere Uhrzeit oder eine andere Station.",
+  "sito.errori.after_hours_slot": "Die Station ist zu dieser Uhrzeit geschlossen. Wählen Sie eine andere Uhrzeit oder eine andere Station."
 }

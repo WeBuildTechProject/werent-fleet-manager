@@ -811,5 +811,10 @@
   "sito.prenota.cauzione_dipende": "зависит от выбранной защиты",
   "sito.motivo.non_disponibile": "Недоступно",
   "sito.motivo.durata_minima": "Недоступно: минимальный срок в днях — {n}",
-  "sito.motivo.eta_minima": "Недоступно: водитель от {n} лет"
+  "sito.motivo.eta_minima": "Недоступно: водитель от {n} лет",
+  "sito.errori.branch_closed_day": "В этот день офис закрыт. Выберите другую дату или другой офис.",
+  "sito.errori.one_way_not_allowed": "При получении в этом офисе вернуть автомобиль в выбранный другой офис нельзя. Выберите другое место возврата.",
+  "sito.errori.driver_age_category": "Водитель не достиг минимального возраста для этой категории. Выберите другую.",
+  "sito.errori.after_hours_not_available": "В это время офис закрыт. Выберите другое время или другой офис.",
+  "sito.errori.after_hours_slot": "В это время офис закрыт. Выберите другое время или другой офис."
 }

@@ -811,5 +811,10 @@
   "sito.prenota.cauzione_dipende": "取决于所选保障",
   "sito.motivo.non_disponibile": "不可预订",
   "sito.motivo.durata_minima": "不可预订：至少租 {n} 天",
-  "sito.motivo.eta_minima": "不可预订：驾驶人须年满 {n} 岁"
+  "sito.motivo.eta_minima": "不可预订：驾驶人须年满 {n} 岁",
+  "sito.errori.branch_closed_day": "该门店当天不营业。请选择其他日期或其他门店。",
+  "sito.errori.one_way_not_allowed": "在此门店取车，无法在所选的另一门店还车。请选择其他还车门店。",
+  "sito.errori.driver_age_category": "驾驶人未达到该车型类别的最低年龄。请选择其他类别。",
+  "sito.errori.after_hours_not_available": "该门店在该时间不营业。请选择其他时间或其他门店。",
+  "sito.errori.after_hours_slot": "该门店在该时间不营业。请选择其他时间或其他门店。"
 }
