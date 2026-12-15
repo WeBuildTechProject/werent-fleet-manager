@@ -690,3 +690,10 @@
     justify-items: start;
   }
 }
+@layer components {
+  /* Il numero di telefono non va mai a capo a metà. */
+  .segnala-sedi bdi,
+  .aiuto-lato bdi {
+    white-space: nowrap;
+  }
+}

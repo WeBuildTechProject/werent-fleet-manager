@@ -30,7 +30,11 @@ function Contenuto() {
   const { t, percorso } = useLingua();
   return (
     <main id="contenuto" tabIndex={-1}>
-      <TestaArea scheda="segnalazioni" titolo={t("sito.area.scheda.segnalazioni")} sotto={t("sito.area.segnalazioni_sotto")} />
+      <TestaArea
+        scheda="segnalazioni"
+        titolo={t("sito.area.scheda.segnalazioni")}
+        sotto={t("sito.area.segnalazioni_sotto")}
+      />
       <div className="contenitore area-corpo">
         <ConSessione>
           <section className="carta" aria-labelledby="t-urgenza">
@@ -60,13 +64,15 @@ function Contenuto() {
                 <li key={b.id}>
                   <a className="btn btn--contorno" href={b.phoneHref}>
                     <Icona nome="tel" />
-                    {b.name} <bdi dir="ltr">{b.phone}</bdi>
+                    {b.breve} <bdi dir="ltr">{b.phone}</bdi>
                   </a>
                 </li>
               ))}
             </ul>
             <p>
-              <a href={percorso("/aiuto/danni")}>{t("segnalazioniHTML.danni_e_incidenti_le_regole")}</a>
+              <a href={percorso("/aiuto/danni")}>
+                {t("segnalazioniHTML.danni_e_incidenti_le_regole")}
+              </a>
             </p>
           </section>
         </ConSessione>
