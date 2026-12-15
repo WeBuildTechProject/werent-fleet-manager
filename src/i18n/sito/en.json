@@ -779,7 +779,7 @@
   "sito.chi_siamo.f_categorie": "car and van categories",
   "sito.chi_siamo.f_lingue": "languages on this website",
   "sito.gestisci_cerca.canc_t": "Payment and cancellation",
-  "sito.gestisci_cerca.canc_p": "Pay what's left or cancel: you see any fee and refund before confirming.",
+  "sito.gestisci_cerca.canc_p": "Any balance is paid at pick-up. If you cancel, you see any fee and refund before confirming.",
   "sito.gestisci_cerca.account_t": "Do you have a WeRent account?",
   "sito.gestisci_cerca.checkin_sotto": "Driver details and documents before you arrive. Enter your number and email: we send you your booking link, and you start check-in from there.",
   "sito.gestisci_cerca.checkin_descrizione": "Check in online for your WeRent rental: driver details and documents before pick-up.",
@@ -807,5 +807,9 @@
   "sito.area.scheda.segnalazioni": "Reports",
   "sito.area.segnalazioni_sotto": "Breakdown, accident or theft: what to do first and who to call.",
   "sito.area.segnala_chiama_t": "Call your rental branch",
-  "sito.area.segnala_chiama": "For now, reports cannot be sent from the website: call the branch, which will open the case with you."
+  "sito.area.segnala_chiama": "For now, reports cannot be sent from the website: call the branch, which will open the case with you.",
+  "sito.prenota.cauzione_dipende": "depends on the protection",
+  "sito.motivo.non_disponibile": "Not available",
+  "sito.motivo.durata_minima": "Not available: minimum {n} days",
+  "sito.motivo.eta_minima": "Not available: driver must be {n} or over"
 }

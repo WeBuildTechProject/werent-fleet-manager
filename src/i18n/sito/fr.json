@@ -779,7 +779,7 @@
   "sito.chi_siamo.f_categorie": "catégories de voitures et d'utilitaires",
   "sito.chi_siamo.f_lingue": "langues sur ce site",
   "sito.gestisci_cerca.canc_t": "Paiement et annulation",
-  "sito.gestisci_cerca.canc_p": "Vous payez le solde ou annulez : les frais et le remboursement s'affichent avant de confirmer.",
+  "sito.gestisci_cerca.canc_p": "S'il reste un solde, vous le payez à la prise en charge. Si vous annulez, les frais et le remboursement s'affichent avant de confirmer.",
   "sito.gestisci_cerca.account_t": "Vous avez un compte WeRent ?",
   "sito.gestisci_cerca.checkin_sotto": "Données du conducteur et documents avant d'arriver. Saisissez numéro et e-mail : nous vous envoyons le lien de la réservation, d'où vous commencez le check-in.",
   "sito.gestisci_cerca.checkin_descrizione": "Faites le check-in en ligne de votre location WeRent : données du conducteur et documents avant la prise en charge.",
@@ -807,5 +807,9 @@
   "sito.area.scheda.segnalazioni": "Signalements",
   "sito.area.segnalazioni_sotto": "Panne, accident ou vol : que faire d'abord et qui appeler.",
   "sito.area.segnala_chiama_t": "Appelez votre agence de location",
-  "sito.area.segnala_chiama": "Pour le moment, les signalements ne s'envoient pas depuis le site : appelez l'agence, qui ouvrira le dossier avec vous."
+  "sito.area.segnala_chiama": "Pour le moment, les signalements ne s'envoient pas depuis le site : appelez l'agence, qui ouvrira le dossier avec vous.",
+  "sito.prenota.cauzione_dipende": "dépend de la protection",
+  "sito.motivo.non_disponibile": "Non disponible",
+  "sito.motivo.durata_minima": "Non disponible : {n} jours minimum",
+  "sito.motivo.eta_minima": "Non disponible : conducteur à partir de {n} ans"
 }

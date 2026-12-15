@@ -779,7 +779,7 @@
   "sito.chi_siamo.f_categorie": "categorie di auto e furgoni",
   "sito.chi_siamo.f_lingue": "lingue su questo sito",
   "sito.gestisci_cerca.canc_t": "Pagamento e cancellazione",
-  "sito.gestisci_cerca.canc_p": "Paghi quello che resta o cancelli: penale e rimborso li vedi prima di confermare.",
+  "sito.gestisci_cerca.canc_p": "Se resta un saldo, lo paghi al ritiro. Se cancelli, penale e rimborso li vedi prima di confermare.",
   "sito.gestisci_cerca.account_t": "Hai un account WeRent?",
   "sito.gestisci_cerca.checkin_sotto": "Dati del conducente e documenti prima di arrivare. Scrivi numero ed email: ti mandiamo il link della prenotazione, da lì inizi il check-in.",
   "sito.gestisci_cerca.checkin_descrizione": "Fai il check-in online del tuo noleggio WeRent: dati del conducente e documenti prima del ritiro.",
@@ -807,5 +807,9 @@
   "sito.area.scheda.segnalazioni": "Segnalazioni",
   "sito.area.segnalazioni_sotto": "Guasto, incidente o furto: cosa fare subito e chi chiamare.",
   "sito.area.segnala_chiama_t": "Chiama la sede del noleggio",
-  "sito.area.segnala_chiama": "Per ora le segnalazioni non si inviano dal sito: chiama la sede, che apre la pratica con te."
+  "sito.area.segnala_chiama": "Per ora le segnalazioni non si inviano dal sito: chiama la sede, che apre la pratica con te.",
+  "sito.prenota.cauzione_dipende": "dipende dalla protezione",
+  "sito.motivo.non_disponibile": "Non disponibile",
+  "sito.motivo.durata_minima": "Non disponibile: durata minima {n} giorni",
+  "sito.motivo.eta_minima": "Non disponibile: conducente da {n} anni"
 }

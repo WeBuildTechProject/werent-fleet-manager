@@ -25,6 +25,13 @@ describe("frasi commerciali con numeri non confermati dal gestionale", () => {
     }
   });
 
+  it("età minima e posti del minibus: numeri del gestionale, mai nei testi fissi della domanda e della scheda", () => {
+    for (const c of LINGUE) {
+      const d = JSON.parse(leggi(`i18n/${c}.json`)) as Record<string, string>;
+      for (const k of ["q5", "paginaAziende.minibus_9_posti"]) expect(d[k], `${c} ${k}`).toMatch(/^[^0-9]+$/);
+    }
+  });
+
   it("le altre lingue non hanno chiavi che l'italiano non ha (le frasi tolte sono tolte ovunque)", () => {
     const it_ = JSON.parse(leggi("i18n/it.json")) as Record<string, unknown>;
     for (const c of LINGUE.slice(1)) {

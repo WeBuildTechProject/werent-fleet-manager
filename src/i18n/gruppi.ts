@@ -182,6 +182,7 @@ export const CHIAVI_APP = [...CHIAVI_BLOCCHI, "paginaApp.", "sito.app.", "mockTe
 /** Percorso di prenotazione (P5). */
 export const CHIAVI_PRENOTA = [
   ...CHIAVI_RICERCA,
+  "sito.motivo.",
   "passi.",
   "barraPercorso.",
   "barraBasso.",

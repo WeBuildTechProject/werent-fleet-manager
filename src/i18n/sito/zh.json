@@ -779,7 +779,7 @@
   "sito.chi_siamo.f_categorie": "种轿车和货车类别",
   "sito.chi_siamo.f_lingue": "种网站语言",
   "sito.gestisci_cerca.canc_t": "付款与取消",
-  "sito.gestisci_cerca.canc_p": "支付余款或取消预订：确认前可查看违约金和退款金额。",
+  "sito.gestisci_cerca.canc_p": "如有余款，取车时支付。如需取消，确认前可查看违约金和退款金额。",
   "sito.gestisci_cerca.account_t": "已有 WeRent 账户？",
   "sito.gestisci_cerca.checkin_sotto": "到店前提交驾驶人资料和证件。输入预订号和邮箱，我们会发送预订链接，您可从该链接开始登记。",
   "sito.gestisci_cerca.checkin_descrizione": "在线办理 WeRent 租车登记：取车前提交驾驶人资料和证件。",
@@ -807,5 +807,9 @@
   "sito.area.scheda.segnalazioni": "报告",
   "sito.area.segnalazioni_sotto": "故障、事故或被盗：首先该做什么、联系谁。",
   "sito.area.segnala_chiama_t": "致电您的租车门店",
-  "sito.area.segnala_chiama": "目前无法通过网站提交报告：请致电门店，由门店与您一起建立处理记录。"
+  "sito.area.segnala_chiama": "目前无法通过网站提交报告：请致电门店，由门店与您一起建立处理记录。",
+  "sito.prenota.cauzione_dipende": "取决于所选保障",
+  "sito.motivo.non_disponibile": "不可预订",
+  "sito.motivo.durata_minima": "不可预订：至少租 {n} 天",
+  "sito.motivo.eta_minima": "不可预订：驾驶人须年满 {n} 岁"
 }

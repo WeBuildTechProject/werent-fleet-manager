@@ -779,7 +779,7 @@
   "sito.chi_siamo.f_categorie": "категорий автомобилей и фургонов",
   "sito.chi_siamo.f_lingue": "языков на этом сайте",
   "sito.gestisci_cerca.canc_t": "Оплата и отмена",
-  "sito.gestisci_cerca.canc_p": "Доплатите остаток или отмените: штраф и возврат видны до подтверждения.",
+  "sito.gestisci_cerca.canc_p": "Остаток, если он есть, оплачивается при получении. При отмене штраф и возврат видны до подтверждения.",
   "sito.gestisci_cerca.account_t": "У вас есть аккаунт WeRent?",
   "sito.gestisci_cerca.checkin_sotto": "Данные водителя и документы до приезда. Укажите номер и email: мы пришлём ссылку на бронирование, с неё начинается регистрация.",
   "sito.gestisci_cerca.checkin_descrizione": "Онлайн-регистрация на аренду WeRent: данные водителя и документы до получения.",
@@ -807,5 +807,9 @@
   "sito.area.scheda.segnalazioni": "Сообщения о происшествиях",
   "sito.area.segnalazioni_sotto": "Поломка, авария или угон: что делать сразу и кому звонить.",
   "sito.area.segnala_chiama_t": "Позвоните в офис проката",
-  "sito.area.segnala_chiama": "Пока обращения нельзя отправить через сайт: позвоните в офис, и сотрудник оформит его вместе с вами."
+  "sito.area.segnala_chiama": "Пока обращения нельзя отправить через сайт: позвоните в офис, и сотрудник оформит его вместе с вами.",
+  "sito.prenota.cauzione_dipende": "зависит от выбранной защиты",
+  "sito.motivo.non_disponibile": "Недоступно",
+  "sito.motivo.durata_minima": "Недоступно: минимальный срок в днях — {n}",
+  "sito.motivo.eta_minima": "Недоступно: водитель от {n} лет"
 }

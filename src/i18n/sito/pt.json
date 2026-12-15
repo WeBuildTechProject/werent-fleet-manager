@@ -779,7 +779,7 @@
   "sito.chi_siamo.f_categorie": "categorias de carros e carrinhas",
   "sito.chi_siamo.f_lingue": "línguas neste site",
   "sito.gestisci_cerca.canc_t": "Pagamento e cancelamento",
-  "sito.gestisci_cerca.canc_p": "Paga o que falta ou cancela: vê a penalização e o reembolso antes de confirmar.",
+  "sito.gestisci_cerca.canc_p": "Se houver um saldo, paga-o no levantamento. Se cancelar, vê a penalização e o reembolso antes de confirmar.",
   "sito.gestisci_cerca.account_t": "Tem uma conta WeRent?",
   "sito.gestisci_cerca.checkin_sotto": "Dados do condutor e documentos antes de chegar. Indique número e email: enviamos-lhe o link da reserva e daí começa o check-in.",
   "sito.gestisci_cerca.checkin_descrizione": "Faça o check-in online do seu aluguer WeRent: dados do condutor e documentos antes do levantamento.",
@@ -807,5 +807,9 @@
   "sito.area.scheda.segnalazioni": "Comunicações",
   "sito.area.segnalazioni_sotto": "Avaria, acidente ou furto: o que fazer primeiro e a quem ligar.",
   "sito.area.segnala_chiama_t": "Ligue para a sede do aluguer",
-  "sito.area.segnala_chiama": "Por agora, as participações não se enviam pelo site: ligue para a sede, que abre o processo consigo."
+  "sito.area.segnala_chiama": "Por agora, as participações não se enviam pelo site: ligue para a sede, que abre o processo consigo.",
+  "sito.prenota.cauzione_dipende": "depende da proteção",
+  "sito.motivo.non_disponibile": "Indisponível",
+  "sito.motivo.durata_minima": "Indisponível: mínimo de {n} dias",
+  "sito.motivo.eta_minima": "Indisponível: condutor a partir dos {n} anos"
 }

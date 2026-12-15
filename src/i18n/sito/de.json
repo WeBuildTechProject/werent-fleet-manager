@@ -779,7 +779,7 @@
   "sito.chi_siamo.f_categorie": "Auto- und Transporterkategorien",
   "sito.chi_siamo.f_lingue": "Sprachen auf dieser Website",
   "sito.gestisci_cerca.canc_t": "Zahlung und Stornierung",
-  "sito.gestisci_cerca.canc_p": "Restbetrag zahlen oder stornieren: Gebühr und Erstattung sehen Sie vor der Bestätigung.",
+  "sito.gestisci_cerca.canc_p": "Einen offenen Restbetrag zahlen Sie bei der Abholung. Bei einer Stornierung sehen Sie Gebühr und Erstattung vor der Bestätigung.",
   "sito.gestisci_cerca.account_t": "Haben Sie ein WeRent-Konto?",
   "sito.gestisci_cerca.checkin_sotto": "Fahrerdaten und Dokumente vor der Ankunft. Geben Sie Nummer und E-Mail ein: Wir senden Ihnen den Link zur Buchung, dort starten Sie den Check-in.",
   "sito.gestisci_cerca.checkin_descrizione": "Online-Check-in für Ihre WeRent-Miete: Fahrerdaten und Dokumente vor der Abholung.",
@@ -807,5 +807,9 @@
   "sito.area.scheda.segnalazioni": "Meldungen",
   "sito.area.segnalazioni_sotto": "Panne, Unfall oder Diebstahl: was zuerst zu tun ist und wen Sie anrufen.",
   "sito.area.segnala_chiama_t": "Rufen Sie Ihre Mietstation an",
-  "sito.area.segnala_chiama": "Meldungen können derzeit nicht über die Website gesendet werden: Rufen Sie die Station an, die den Vorgang mit Ihnen aufnimmt."
+  "sito.area.segnala_chiama": "Meldungen können derzeit nicht über die Website gesendet werden: Rufen Sie die Station an, die den Vorgang mit Ihnen aufnimmt.",
+  "sito.prenota.cauzione_dipende": "hängt vom gewählten Schutz ab",
+  "sito.motivo.non_disponibile": "Nicht verfügbar",
+  "sito.motivo.durata_minima": "Nicht verfügbar: Mindestmietdauer {n} Tage",
+  "sito.motivo.eta_minima": "Nicht verfügbar: Fahrer ab {n} Jahren"
 }

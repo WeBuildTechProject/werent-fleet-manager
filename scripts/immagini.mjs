@@ -80,7 +80,6 @@ const RIQUADRI = {
   "az-trasferte": "area-altri-business-riquadro",
   "az-mezzo-furgone": "az-mezzo-ducato-1000",
   "az-mezzo-minibus": "az-mezzo-spacetourer-1000",
-  "az-mezzo-auto": "az-mezzo-x6-1000",
   "pt-host": "pt-host-tel",
   "pt-agenzia": "pt-agenzia-tel",
   "pt-officina": "pt-officina-tel",

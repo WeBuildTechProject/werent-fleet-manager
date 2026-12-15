@@ -779,7 +779,7 @@
   "sito.chi_siamo.f_categorie": "فئات من السيارات والشاحنات الصغيرة",
   "sito.chi_siamo.f_lingue": "لغات في هذا الموقع",
   "sito.gestisci_cerca.canc_t": "الدفع والإلغاء",
-  "sito.gestisci_cerca.canc_p": "ادفع المتبقي أو ألغِ: ترى الغرامة والمبلغ المسترد قبل التأكيد.",
+  "sito.gestisci_cerca.canc_p": "إن بقي مبلغ، تدفعه عند الاستلام. وإذا ألغيت، ترى الغرامة والمبلغ المسترد قبل التأكيد.",
   "sito.gestisci_cerca.account_t": "هل لديك حساب WeRent؟",
   "sito.gestisci_cerca.checkin_sotto": "بيانات السائق والمستندات قبل وصولك. اكتب الرقم والبريد الإلكتروني: نرسل إليك رابط الحجز ومنه تبدأ تسجيل الوصول.",
   "sito.gestisci_cerca.checkin_descrizione": "سجّل وصولك عبر الإنترنت لإيجار WeRent: بيانات السائق والمستندات قبل الاستلام.",
@@ -807,5 +807,9 @@
   "sito.area.scheda.segnalazioni": "البلاغات",
   "sito.area.segnalazioni_sotto": "عطل أو حادث أو سرقة: ماذا تفعل أولاً وبمن تتصل.",
   "sito.area.segnala_chiama_t": "اتصل بفرع الإيجار",
-  "sito.area.segnala_chiama": "لا يمكن حالياً إرسال البلاغات من الموقع: اتصل بالفرع وسيفتح الملف معك."
+  "sito.area.segnala_chiama": "لا يمكن حالياً إرسال البلاغات من الموقع: اتصل بالفرع وسيفتح الملف معك.",
+  "sito.prenota.cauzione_dipende": "يعتمد على الحماية المختارة",
+  "sito.motivo.non_disponibile": "غير متاح",
+  "sito.motivo.durata_minima": "غير متاح: الحد الأدنى بالأيام {n}",
+  "sito.motivo.eta_minima": "غير متاح: عمر السائق {n} سنة فأكثر"
 }

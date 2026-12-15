@@ -276,7 +276,8 @@ export function Perche({
   );
 }
 
-export type SchedaFoto = { foto: string; titolo: string; testo: string; href?: string; vai?: string };
+/** `inStudio`: la foto è una di quelle delle categorie (/img/auto), non un'ambientazione. */
+export type SchedaFoto = { foto: string; inStudio?: boolean; titolo: string; testo: string; href?: string; vai?: string };
 
 /** Schede con la foto sopra e il testo sotto (soluzioni per le aziende, categorie dei partner, flotta). */
 export function SchedeFoto({ voci, scure }: { voci: readonly SchedaFoto[]; scure?: boolean }) {
@@ -286,7 +287,7 @@ export function SchedeFoto({ voci, scure }: { voci: readonly SchedaFoto[]; scure
         const dentro = (
           <>
             <span className="schede-foto__foto" aria-hidden="true">
-              <FotoRiquadro nome={v.foto} />
+              {v.inStudio ? <FotoAuto nome={v.foto} alt="" /> : <FotoRiquadro nome={v.foto} />}
             </span>
             <span className="schede-foto__testo">
               <strong>{v.titolo}</strong>

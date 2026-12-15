@@ -110,7 +110,9 @@ function Contenuto({ config }: { config: WConfig | null }) {
           scure
           voci={[
             {
-              foto: "az-mezzo-auto",
+              // (revisione del 15/12/2026) Una compatta della nostra flotta: il SUV sportivo di prima prometteva altro.
+              foto: "mese-c3",
+              inStudio: true,
               titolo: t("paginaAziende.auto_e_suv"),
               testo: t("paginaAziende.per_i_viaggi_di_lavoro"),
               href: percorso("/"),
