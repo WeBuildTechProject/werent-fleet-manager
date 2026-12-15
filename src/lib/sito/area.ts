@@ -122,6 +122,7 @@ export const ERRORI_AREA = [
   "too_many_reports",
   "too_many_photos",
   "report_closed",
+  "idempotency_mismatch",
   "unreachable",
 ] as const;
 export type CodiceErrore = (typeof ERRORI_AREA)[number] | "generico";

@@ -166,12 +166,15 @@ export function SchedaAuto({
   onScegli,
   scelta,
   pigra,
+  ferma = false,
 }: {
   categoria: WCategory;
   riga: WSearchRow | undefined;
   onScegli: () => void;
   scelta: boolean;
   pigra: boolean;
+  /** Prezzi non ricontrollati: si vedono ma non si scelgono. */
+  ferma?: boolean;
 }) {
   const { t, tp, info } = useLingua();
   const disponibile = Boolean(riga?.available && riga.quote);
@@ -236,7 +239,7 @@ export function SchedaAuto({
       <div className="auto__prezzo">
         {disponibile && riga?.quote ? (
           <>
-            <button type="button" className="btn btn--bianco btn--piccolo" onClick={onScegli}>
+            <button type="button" className="btn btn--bianco btn--piccolo" disabled={ferma} onClick={onScegli}>
               {t("schedaAuto.scegli")}
               <span className="sr"> {categoria.name}</span>
             </button>

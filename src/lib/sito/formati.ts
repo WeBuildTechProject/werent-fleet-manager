@@ -29,6 +29,11 @@ export function istante(iso: string, locale: string): string {
   }).format(new Date(iso));
 }
 
+/** Istante ISO → «1 marzo 2027 alle ore 10:00» all'ora di Roma: per dire una data senza ambiguità. */
+export function istanteLungo(iso: string, locale: string): string {
+  return new Intl.DateTimeFormat(locale, { day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Rome" }).format(new Date(iso));
+}
+
 export function soloOra(iso: string, locale: string): string {
   return new Intl.DateTimeFormat(locale, {
     hour: "2-digit",

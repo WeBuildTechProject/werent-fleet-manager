@@ -215,20 +215,46 @@ for (const larghezza of process.env.SOLO_ANTEPRIMA ? [] : LARGHEZZE) {
     await seg.locator('input[type="file"]').setInputFiles([{ name: "uno.jpg", mimeType: "image/jpeg", buffer: JPG }, { name: "due.pdf", mimeType: "application/pdf", buffer: PDF }]);
     await controlla(page, n("segnalazioni-modulo"));
     await foto(page, n("p8-segnalazioni-modulo"));
+    // Oltre l'ottava foto lo dice, con il numero di quelle non aggiunte; tolte le prove restano le due di prima.
+    await seg.locator('input[type="file"]').setInputFiles(Array.from({ length: 8 }, (_, i) => ({ name: `in-piu-${i}.jpg`, mimeType: "image/jpeg", buffer: JPG })));
+    const troppe = await seg.locator(".segnala-foto .campo__errore").innerText();
+    atteso(/8/.test(troppe) && /2/.test(troppe) && (await seg.locator(".segnala-foto li").count()) === 8, `${n("segnalazioni")}: foto in più non dette («${troppe}»)`);
+    for (let i = 0; i < 6; i++) await seg.locator(".segnala-foto li button").last().click();
+    // Accesso scaduto a metà: niente ricarica, testo e foto restano, 112 in vista; si rientra in un'altra scheda.
+    const sessionePrima = (await ctx.cookies()).filter((b) => b.name === "__Host-werent_area");
+    await finto({ errori: { "/member/segnalazioni": ["member_auth", 401] } });
     await seg.locator('button[type="submit"]').click();
-    await page.locator(".segnala-fatta .avviso-riga--errore").waitFor({ timeout: 20_000 });
+    await seg.locator('.avviso-riga--errore a[href$="/accedi"][target="_blank"]').waitFor({ timeout: 20_000 });
+    atteso(
+      (await seg.locator('textarea[name="testo"]').inputValue()).startsWith("Testo inventato") && (await seg.locator(".segnala-foto li").count()) === 2 && (await seg.locator('.avviso-riga--errore a[href="tel:112"]').isVisible()),
+      `${n("segnalazioni")}: con l'accesso scaduto si perde qualcosa o manca il 112`,
+    );
+    await controlla(page, n("segnalazioni-accesso-scaduto"));
+    await foto(page, n("p8-segnalazioni-accesso-scaduto"));
+    // Anche sul telefono più stretto (o con lo zoom) i telefoni stanno nella pagina.
+    const misura = page.viewportSize();
+    await page.setViewportSize({ width: 320, height: 800 });
+    await controlla(page, n("segnalazioni-accesso-scaduto-320"));
+    await foto(page, n("p8-segnalazioni-320"));
+    await page.setViewportSize(misura);
+    await ctx.addCookies(sessionePrima);
+    // La chiave già usata con altri dati (422) si cambia e si rimanda da soli, una volta.
+    await finto({ errori: {}, mismatch: 1 });
+    await seg.locator('button[type="submit"]').click();
+    await page.locator(".segnala-fatta ul").waitFor({ timeout: 20_000 });
+    atteso((await page.locator('.segnala-urgente a[href^="tel:"]').count()) >= 4, `${n("segnalazioni")}: urgente senza i telefoni`);
     await foto(page, n("p8-segnalazioni-foto-mancata"));
-    await page.locator(".segnala-fatta .btn--primario").click();
+    await page.locator(".segnala-fatta button.btn--primario").click();
     // L'avviso sparisce appena l'invio riparte: finito è quando «Nuova segnalazione» torna attivo.
-    await page.locator(".segnala-fatta .btn--contorno:not([disabled])").waitFor({ timeout: 20_000 });
-    atteso((await page.locator(".segnala-fatta .avviso-riga--errore").count()) === 0, `${n("segnalazioni")}: foto rimandata e non passata`);
+    await page.locator(".segnala-fatta button.btn--contorno:not([disabled])").waitFor({ timeout: 20_000 });
+    atteso((await page.locator(".segnala-fatta .avviso-riga--errore ul").count()) === 0, `${n("segnalazioni")}: foto rimandata e non passata`);
     const sg = (await stato()).segnalazioni;
     atteso(sg.length === 1 && sg[0].foto === 2 && sg[0].urgent === true && sg[0].vehicleDrivable === false && sg[0].injuries === false, `${n("segnalazioni")}: arrivato ${JSON.stringify(sg.map((x) => [x.foto, x.urgent]))}`);
     await page.locator(".segnala-elenco li").waitFor({ timeout: 20_000 });
     await controlla(page, n("segnalazioni-fatta"));
     await foto(page, n("p8-segnalazioni-fatta"));
     // Rifiutata dal gestionale: il 112 torna accanto all'errore e quello che è scritto resta.
-    await page.locator(".segnala-fatta .btn--contorno").click();
+    await page.locator(".segnala-fatta button.btn--contorno").click();
     await finto({ errori: { "/member/segnalazioni": ["too_many_reports", 429] } });
     await seg.locator('select[name="tipo"]').selectOption("altro");
     await seg.locator('textarea[name="testo"]').fill("Seconda prova inventata.");
@@ -238,7 +264,26 @@ for (const larghezza of process.env.SOLO_ANTEPRIMA ? [] : LARGHEZZE) {
     // Da un'altra origine le foto non passano.
     const fuori = await ctx.request.post(`${SITE}/api/sito/area/segnalazioni?code=RS-2026-000001`, { headers: { origin: "https://altro.example", "content-type": "image/jpeg" }, data: JPG });
     atteso(fuori.status() === 403, `${n("segnalazioni")}: origine estranea accettata (${fuori.status()})`);
+    // Senza accesso e con il gestionale spento 112 e telefoni ci sono lo stesso.
+    await ctx.clearCookies({ name: "__Host-werent_area" });
+    for (const errori of [{}, { "/config": ["spento", 503], "/member/me": ["spento", 503] }]) {
+      await finto({ errori });
+      await page.waitForTimeout(1_200);
+      await vai("/area/segnalazioni");
+      atteso((await page.locator('.segnala-urgenza a[href="tel:112"]').isVisible()) && (await page.locator('.segnala-sedi a[href^="tel:"]').count()) === 3, `${n("segnalazioni")}: 112 o telefoni nascosti (${Object.keys(errori).length ? "gestionale spento" : "senza accesso"})`);
+    }
+    await ctx.addCookies(sessionePrima);
     await finto({ errori: {} });
+    await page.waitForTimeout(1_200);
+
+    // Prenotata altrove: le date si cambiano là, senza telefono della sede.
+    const paginaBroker = "/prenotazione/WR-PROVA-900001?t=gettone-di-gestione-area-0001";
+    await finto({ cambioBlocco: "broker" });
+    await vai(paginaBroker);
+    const bloccoBroker = page.locator('section[aria-labelledby="t-cambio"]');
+    await bloccoBroker.waitFor({ timeout: 20_000 });
+    atteso((await bloccoBroker.locator("a, button").count()) === 0, `${n("cambio")}: prenotazione di un broker con telefono o pulsante`);
+    await finto({ cambioBlocco: null });
 
     // Cambio date (1.0.264): prezzo indicativo, poi la richiesta; la prenotazione resta com'è.
     const paginaCambio = "/prenotazione/WR-PROVA-900001?t=gettone-di-gestione-area-0001";
@@ -253,8 +298,17 @@ for (const larghezza of process.env.SOLO_ANTEPRIMA ? [] : LARGHEZZE) {
     await controlla(page, n("cambio-date"));
     await foto(page, n("p8-cambio-date"));
     await cambio.locator('textarea[name="messaggio"]').fill("Messaggio inventato");
+    // La richiesta passa ma la prenotazione non si rilegge: il numero si vede lo stesso e la pagina resta.
+    await finto({ errori: { "/bookings/WR-PROVA-900001": ["spento", 503] }, mismatch: 1 });
     await cambio.locator(".btn--primario").click();
     await cambio.locator(".avviso-riga[role=status]").waitFor({ timeout: 20_000 });
+    await page.waitForTimeout(6_000); // i nuovi tentativi della rilettura finiscono
+    atteso(/RS-2026-\d{6}/.test(await cambio.innerText()) && (await page.locator(".riepilogo").count()) === 1, `${n("cambio")}: numero o pagina persi con la rilettura non riuscita`);
+    atteso((await cambio.getByRole("button").count()) === 0, `${n("cambio")}: si propone una seconda richiesta`);
+    await finto({ errori: {} });
+    await vai(paginaCambio);
+    await cambio.locator(".avviso-riga[role=status]").waitFor({ timeout: 20_000 });
+    atteso(((await cambio.innerText()).match(/2027/g) ?? []).length === 4, `${n("cambio")}: date chieste e date vere non scritte per intero`);
     const cb = (await stato()).cambi;
     atteso(cb.length === 1 && cb[0][1].returnAt === "2027-03-07T09:00:00.000Z" && cb[0][1].message === "Messaggio inventato", `${n("cambio")}: richiesta ${JSON.stringify(cb)}`);
     atteso((await cambio.locator("form").count()) === 0, `${n("cambio")}: modulo ancora aperto con una richiesta in corso`);

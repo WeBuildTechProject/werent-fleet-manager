@@ -60,7 +60,10 @@ export function CanoniMensili({ sedi }: { sedi: WBranch[] }) {
           <ul className="canoni">
             {q.data.categories.map((c) => (
               <li key={c.categoryId} className="carta">
-                <h3>{c.exampleModels ?? c.name}</h3>
+                <h3>
+                  {c.exampleModels ?? c.name}
+                  {c.exampleModels && !/simil/i.test(c.exampleModels) ? <small> {t("o_simile")}</small> : null}
+                </h3>
                 {c.exampleModels ? <p className="nota-piccola">{c.name}</p> : null}
                 <ul className="canoni__fasce">
                   {c.prices.map((p) => (

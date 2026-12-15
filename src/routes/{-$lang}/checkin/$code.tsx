@@ -35,6 +35,7 @@ import {
   passoAttivo,
   type CheckinConducente,
   type CheckinStato,
+  perCheChiuso,
 } from "@/lib/sito/checkin";
 import { codiceEccezione } from "@/lib/sito/chiamate";
 import { dataLunga, istante } from "@/lib/sito/formati";
@@ -158,8 +159,8 @@ function Checkin({ numero, gettone }: { numero: string; gettone: string }) {
     );
   }
   const passo = passoAttivo(st);
-  // Il motivo della chiusura arriva in italiano dal gestionale: nelle altre lingue un testo generico.
-  const chiuso = lingua === "it" && st.closedReason ? st.closedReason : t("sito.errori.checkin_closed");
+  const perche = perCheChiuso(st, lingua);
+  const chiuso = "testo" in perche ? perche.testo : t(perche.chiave);
   // Senza condizioni pubblicate l'accettazione non si fa dal sito.
   const firmaAlBanco = !st.terms && !st.signature;
 

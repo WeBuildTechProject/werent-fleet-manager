@@ -174,6 +174,8 @@ export type WSearchRow = {
   reasonCode?: string | null;
   /** Il numero del motivo: età minima o giorni minimi (1.0.267). */
   reasonValue?: number | null;
+  /** Se il motivo della sede riguarda il ritiro o la riconsegna (1.0.268). */
+  reasonLeg?: string | null;
   quote: WQuote | null;
   depositCents: number | null;
 };

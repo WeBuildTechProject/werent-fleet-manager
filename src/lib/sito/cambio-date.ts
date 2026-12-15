@@ -20,6 +20,23 @@ export type WCambioPreventivo = {
   problem: { code: string; message: string } | null;
 };
 
+export type WRichiestaCambio = { code: string; status: string; pickupAt: string; returnAt: string };
+
+/** Richiesta da mostrare: quella appena mandata finché la prenotazione riletta non porta la stessa. */
+export function richiestaDaMostrare(dellaPrenotazione: WRichiestaCambio | null | undefined, inviata: WRichiestaCambio | null): WRichiestaCambio | null {
+  return inviata && dellaPrenotazione?.code !== inviata.code ? inviata : (dellaPrenotazione ?? null);
+}
+
+/** Testo del perché non si può (`change.reason`), e se dire di chiamare la sede. */
+export function percheNo(motivo: string | null): { chiave: string; telefono: boolean } | null {
+  if (motivo === "richiesta_aperta" || motivo === "stato") return null; // lo dicono già la richiesta o la prenotazione
+  // Le date di una prenotazione fatta altrove le cambia solo chi l'ha venduta: la sede non può, inutile farla chiamare.
+  if (motivo === "broker") return { chiave: "sito.cambio.broker", telefono: false };
+  if (motivo === "site_test") return { chiave: "sito.errori.site_test_change", telefono: false };
+  if (motivo === "iniziata" || motivo === "consegnata") return { chiave: "sito.cambio.iniziato", telefono: true };
+  return { chiave: "sito.errori.change_not_possible", telefono: true };
+}
+
 const giorno = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const ora = z.string().regex(/^\d{2}:\d{2}$/);
 const base = z.object({
@@ -50,13 +67,15 @@ export const cambioRichiedi = createServerFn({ method: "POST" })
   .handler(async ({ data }) =>
     wrap(async () => {
       guard("cambio", 10, 15 * 60_000);
-      const r = await werentApi<{ code: string }>(
+      const c = corpo(data);
+      const r = await werentApi<{ code: string; request?: Partial<WRichiestaCambio> | null }>(
         "POST",
         indirizzo(data.code),
-        { ...corpo(data), ...(data.message ? { message: data.message } : {}) },
+        { ...c, ...(data.message ? { message: data.message } : {}) },
         { "idempotency-key": data.chiave },
       );
-      return { code: r.code };
+      // Numero e date bastano per dire «ricevuta» subito, anche se poi la prenotazione non si rilegge.
+      return { code: r.code, status: r.request?.status ?? "ricevuta", pickupAt: r.request?.pickupAt ?? c.pickupAt, returnAt: r.request?.returnAt ?? c.returnAt };
     }),
   );
 

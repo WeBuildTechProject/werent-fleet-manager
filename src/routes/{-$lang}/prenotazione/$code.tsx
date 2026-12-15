@@ -124,8 +124,9 @@ function Prenotazione() {
   if (gettone.length < 10)
     return guscio(<Riquadro segno="errore" titolo={t("sito.gestisci.link_non_valido")} />);
   if (q.isLoading) return guscio(<div className="sagoma" style={{ minHeight: 320 }} />);
-  if (q.error || !b) {
-    const x = q.error as { code?: string; message?: string } | null;
+  const x = q.error as { code?: string; message?: string } | null;
+  // Una rilettura andata male non toglie la pagina: resta l'ultima prenotazione letta, con l'errore sopra.
+  if (!b) {
     // (1.0.257) Link «a tempo» di Gestisci prenotazione scaduto (30 minuti): se ne chiede uno nuovo.
     if (x?.code === "link_expired")
       return guscio(
@@ -186,6 +187,19 @@ function Prenotazione() {
       <div className="pagina__titolo" style={{ marginBottom: 0 }}>
         <h1>{t("sito.gestisci.titolo")}</h1>
       </div>
+      {x ? (
+        <Errore
+          azioni={
+            x.code === "link_expired" ? (
+              <a className="btn btn--contorno btn--piccolo" href={percorso("/gestisci")}>
+                {t("sito.errori.link_expired_btn")}
+              </a>
+            ) : undefined
+          }
+        >
+          {testoErrore(x.code ?? "error", x.message)}
+        </Errore>
+      ) : null}
       {attesa && esito === "ok" ? (
         <Riquadro
           livello="h2"

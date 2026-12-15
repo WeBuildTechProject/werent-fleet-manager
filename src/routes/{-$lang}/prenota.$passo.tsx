@@ -547,7 +547,24 @@ function PassoAuto({
           {t("sito.prenota.pagamento_sicuro")}
         </li>
       </ul>
-      {errore ? (
+      {errore && ricerca.data ? (
+        // Ricontrollo non riuscito: l'elenco resta da guardare, ma non si sceglie su prezzi non verificati.
+        <Errore
+          azioni={
+            <>
+              <button type="button" className="btn btn--primario btn--piccolo" disabled={ricerca.isFetching} onClick={() => void ricerca.refetch()}>
+                {t("sito.prenota.riprova")}
+              </button>
+              <a className="btn btn--contorno btn--piccolo" href={hrefRicerca}>
+                {t("paginaAuto.cambia_date")}
+              </a>
+            </>
+          }
+        >
+          {t("sito.prenota.non_ricontrollati")}
+        </Errore>
+      ) : null}
+      {errore && !ricerca.data ? (
         <Errore
           azioni={
             <a className="btn btn--primario btn--piccolo" href={hrefRicerca}>
@@ -624,6 +641,7 @@ function PassoAuto({
                     categoria={c}
                     riga={righe.get(c.id)}
                     scelta={c.id === scelta}
+                    ferma={Boolean(errore)}
                     pigra={i > 2}
                     onScegli={() => onScegli(c, righe.get(c.id)?.quote?.totalCents ?? null)}
                   />

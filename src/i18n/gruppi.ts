@@ -159,6 +159,7 @@ export const CHIAVI_MENSILE = [
   "mensileSezioniHTML.scegli_l_auto_o_il",
   "sito.mensile.",
   "sito.canoni.",
+  "o_simile",
   "sito.aiuto_art.mensile-come.",
   "sito.aiuto_art.mensile-incluso.",
   "sito.aiuto_art.mensile-chiudere.",

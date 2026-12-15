@@ -116,6 +116,17 @@ const torna = async (ms) => {
 };
 verifica((await torna(20_000)) === 1, "ritorno dopo 20 secondi: prezzi ancora buoni, nessuna richiesta");
 verifica((await torna(3_600_000)) === 2, "ritorno dopo un'ora: i prezzi si ricontrollano");
+// Il ricontrollo non riesce: l'elenco resta con l'avviso, la scelta è ferma; «Riprova» rimette tutto a posto.
+await fetch(`${FINTO}/__prova/config`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ errori: { "/search": ["spento", 503] } }) });
+await torna(7_200_000);
+const avviso = f.page.locator("main .avviso-riga--errore button");
+await avviso.waitFor({ timeout: 15_000 });
+const scelte = f.page.locator(".auto__prezzo button");
+verifica((await scelte.count()) > 0 && (await f.page.locator(".auto__prezzo button:not([disabled])").count()) === 0, "ricontrollo non riuscito: elenco a vista, scelta ferma");
+await fetch(`${FINTO}/__prova/config`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ errori: {} }) });
+await avviso.click();
+await avviso.waitFor({ state: "detached", timeout: 15_000 });
+verifica((await f.page.locator(".auto__prezzo button:not([disabled])").count()) > 0, "«Riprova»: si torna a scegliere");
 await f.ctx.close();
 
 await browser.close();

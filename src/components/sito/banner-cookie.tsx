@@ -10,10 +10,10 @@
 import { useEffect, useId, useState } from "react";
 
 import { useLingua } from "@/i18n/contesto";
-import { useConsent } from "@/lib/tracking";
+import { ACCETTA_TUTTO, SOLO_NECESSARI, useConsent } from "@/lib/tracking";
 
 export function BannerCookie() {
-  const { bannerOpen, letto, consent, save } = useConsent();
+  const { bannerOpen, letto, conScelte, consent, save } = useConsent();
   const { t, percorso } = useLingua();
   const id = useId();
   const [scelte, setScelte] = useState(false);
@@ -25,7 +25,8 @@ export function BannerCookie() {
     if (!bannerOpen) return;
     setMisura(consent?.analytics ?? false);
     setPubblicita(consent?.marketing ?? false);
-  }, [bannerOpen, consent]);
+    if (conScelte) setScelte(true);
+  }, [bannerOpen, consent, conScelte]);
 
   if (letto && !bannerOpen) return null;
   return (
@@ -60,15 +61,15 @@ export function BannerCookie() {
               {t("sito.cookie.salva")}
             </button>
           ) : (
-            <button type="button" className="btn btn--contorno" onClick={() => setScelte(true)}>
+            <button type="button" className="btn btn--contorno" data-scelta="altro" onClick={() => setScelte(true)}>
               {t("sito.cookie.personalizza")}
             </button>
           )}
           {/* Rifiutare è facile quanto accettare: stesso aspetto dei due pulsanti (linee guida del Garante sui cookie). */}
-          <button type="button" className="btn btn--primario" onClick={() => save({ necessary: true, analytics: false, marketing: false })}>
+          <button type="button" className="btn btn--primario" data-scelta="necessari" onClick={() => save(SOLO_NECESSARI)}>
             {t("sito.cookie.solo_necessari")}
           </button>
-          <button type="button" className="btn btn--primario" onClick={() => save({ necessary: true, analytics: true, marketing: true })}>
+          <button type="button" className="btn btn--primario" data-scelta="tutti" onClick={() => save(ACCETTA_TUTTO)}>
             {t("sito.cookie.accetta")}
           </button>
         </div>

@@ -8,7 +8,8 @@ import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 
 import { useLingua } from "@/i18n/contesto";
 import { codiceEccezione } from "@/lib/sito/chiamate";
-import { chiaveInvio, type Invio } from "@/lib/sito/chiave-invio";
+import { branches } from "@/lib/company";
+import { inviaConChiave, type Invio } from "@/lib/sito/chiave-invio";
 import { ACCEPT_FILE } from "@/lib/sito/file";
 import { istante } from "@/lib/sito/formati";
 import { hrefTelefono } from "@/lib/sito/prenotazione";
@@ -20,6 +21,7 @@ import {
   areaSegnalazioni,
   chiedeFeriti,
   chiedeGuida,
+  fotoEscluse,
   noleggioProposto,
   segnalabili,
   type Segnalazione,
@@ -28,6 +30,38 @@ import {
 
 import { AvvisoErrore, LETTURA, mandaFile, useErroreArea, useNoleggi, useUltimoValido } from "./area";
 import { Icona } from "./icona";
+
+/** 112 e telefoni delle sedi, da premere: accanto a un'urgenza o a un errore non si cerca il numero nella pagina. */
+function Telefoni() {
+  return (
+    <p className="segnala-telefoni">
+      <a className="segnala-urgenza__112" href="tel:112">
+        <bdi dir="ltr">112</bdi>
+      </a>
+      {branches.map((b) => (
+        <a key={b.id} className="btn btn--contorno" href={b.phoneHref}>
+          <Icona nome="tel" />
+          {b.breve} <bdi dir="ltr">{b.phone}</bdi>
+        </a>
+      ))}
+    </p>
+  );
+}
+
+/** Accesso scaduto a metà: si rientra in un'altra scheda, così testo e foto di questa pagina restano. */
+function Rientra() {
+  const { t, percorso } = useLingua();
+  return (
+    <>
+      <p>{t("sito.segnala.rientra")}</p>
+      <p>
+        <a className="btn btn--contorno" href={percorso("/accedi")} target="_blank" rel="noopener">
+          {t("sito.area.vai_accedi")}
+        </a>
+      </p>
+    </>
+  );
+}
 
 /** Foto scelta, con un numero suo: due foto del telefono possono avere lo stesso nome. */
 type Foto = { n: number; file: File };
@@ -124,6 +158,7 @@ function Modulo({ dopo }: { dopo: () => void }) {
   const [quando, setQuando] = useState("");
   const [telefono, setTelefono] = useState("");
   const [foto, setFoto] = useState<Foto[]>([]);
+  const [escluse, setEscluse] = useState(0);
   const [prova, setProva] = useState(false);
   const [occupato, setOccupato] = useState(false);
   const [errore, setErrore] = useState<string | null>(null);
@@ -178,16 +213,14 @@ function Modulo({ dopo }: { dopo: () => void }) {
       phone: telefono.trim() || null,
       lang: lingua,
     };
-    invio.current = chiaveInvio(invio.current, dati);
     try {
-      const r = await manda({ data: { chiave: invio.current.chiave, dati } });
+      const r = await inviaConChiave(invio, dati, (chiave) => manda({ data: { chiave, dati } }));
       if (r.ok) {
         invio.current = null;
         setFatta(r.data);
         dopo();
         await mandaFoto(r.data.code, foto);
-      } else if (r.code === "member_auth") window.location.reload();
-      else setErrore(r.code);
+      } else setErrore(r.code); // anche l'accesso scaduto: ricaricare la pagina farebbe perdere testo e foto
     } catch (err) {
       setErrore(codiceEccezione(err));
     } finally {
@@ -204,6 +237,7 @@ function Modulo({ dopo }: { dopo: () => void }) {
     setDove("");
     setQuando("");
     setFoto([]);
+    setEscluse(0);
     setMancate([]);
     setProva(false);
   };
@@ -217,9 +251,15 @@ function Modulo({ dopo }: { dopo: () => void }) {
         </h2>
         <p>{t("sito.segnala.inviata", { codice: fatta.code })}</p>
         {fatta.urgent ? (
-          <p>
-            <strong>{t("sito.segnala.urgente")}.</strong> {t("sito.segnala.urgente_p")}
-          </p>
+          <div className="avviso-riga avviso-riga--errore segnala-urgente">
+            <Icona nome="tel" />
+            <div>
+              <p>
+                <strong>{t("sito.segnala.urgente_p")}</strong>
+              </p>
+              <Telefoni />
+            </div>
+          </div>
         ) : null}
         <div aria-live="polite">
           {occupato ? <p className="nota-piccola">{t("sito.segnala.invio")}</p> : null}
@@ -235,6 +275,7 @@ function Modulo({ dopo }: { dopo: () => void }) {
                     </li>
                   ))}
                 </ul>
+                {mancate.some((f) => f.errore === "member_auth") ? <Rientra /> : null}
               </div>
             </div>
           ) : null}
@@ -335,7 +376,10 @@ function Modulo({ dopo }: { dopo: () => void }) {
               {foto.map((f) => (
                 <li key={f.n}>
                   <bdi>{f.file.name}</bdi>
-                  <button type="button" className="link-bottone" onClick={() => setFoto((x) => x.filter((y) => y.n !== f.n))}>
+                  <button type="button" className="link-bottone" onClick={() => {
+                    setFoto((x) => x.filter((y) => y.n !== f.n));
+                    setEscluse(0);
+                  }}>
                     <Icona nome="x" />
                     <span className="sr">{t("sito.segnala.foto_togli", { nome: f.file.name })}</span>
                   </button>
@@ -353,10 +397,14 @@ function Modulo({ dopo }: { dopo: () => void }) {
             aria-label={t("sito.segnala.foto_aggiungi")}
             onChange={(e) => {
               const nuove = [...(e.target.files ?? [])].map((file) => ({ n: ++contaFoto.current, file }));
-              setFoto((x) => [...x, ...nuove].slice(0, MAX_FOTO));
+              setFoto([...foto, ...nuove].slice(0, MAX_FOTO));
+              setEscluse(fotoEscluse(foto.length, nuove.length));
               e.target.value = "";
             }}
           />
+          <div aria-live="polite">
+            {escluse ? <p className="campo__errore">{t("sito.segnala.foto_troppe", { n: MAX_FOTO, m: escluse })}</p> : null}
+          </div>
           <button type="button" className="btn btn--contorno" disabled={foto.length >= MAX_FOTO} aria-describedby={`${id}-foto`} onClick={() => campoFoto.current?.click()}>
             <Icona nome="foto" />
             {t("sito.segnala.foto_aggiungi")}
@@ -371,14 +419,9 @@ function Modulo({ dopo }: { dopo: () => void }) {
           <div className="avviso-riga avviso-riga--errore" role="alert">
             <Icona nome="info" />
             <div>
-              <p>{testoErrore(errore)}</p>
-              <p>
-                {t("sito.segnala.errore_chiama")}{" "}
-                <a href="tel:112">
-                  <bdi dir="ltr">112</bdi>
-                </a>{" "}
-                · <a href="#t-chiama">{t("sito.area.segnala_chiama_t")}</a>
-              </p>
+              {errore === "member_auth" ? <Rientra /> : <p>{testoErrore(errore)}</p>}
+              <p>{t("sito.segnala.errore_chiama")}</p>
+              <Telefoni />
             </div>
           </div>
         ) : null}

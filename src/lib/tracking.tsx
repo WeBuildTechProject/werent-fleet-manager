@@ -32,7 +32,22 @@ const CONSENT_KEY = "werent.consent";
  * Nella testa della pagina, prima che si veda qualcosa: chi ha già scelto sui cookie non vede comparire il banner che ora
  * arriva già scritto dal server (src/components/sito/banner-cookie.tsx). Legge la stessa memoria di `readConsent`.
  */
-export const SCRIPT_CONSENSO = `try{if(JSON.parse(localStorage.getItem("${CONSENT_KEY}")))document.documentElement.dataset.consenso="dato"}catch(e){}`;
+export const SCRIPT_CONSENSO =
+  `try{if(JSON.parse(localStorage.getItem("${CONSENT_KEY}")))document.documentElement.dataset.consenso="dato"}catch(e){}` +
+  // (revisione del 15/12/2026) Un pulsante premuto prima che il codice sia pronto si annota e basta, uguale per tutti: il
+  // banner sparisce e la scelta si applica all'avvio (`ConsentProvider`). Fino ad allora nessun tag e nessuna memoria.
+  `document.addEventListener("click",function(e){var b=e.target.closest&&e.target.closest(".banner-cookie--prima [data-scelta]");if(b){window.__consenso=b.dataset.scelta;if(window.__consenso!=="altro")document.documentElement.dataset.consenso="dato"}},true);`;
+
+export const SOLO_NECESSARI: Consent = { necessary: true, analytics: false, marketing: false };
+export const ACCETTA_TUTTO: Consent = { necessary: true, analytics: true, marketing: true };
+
+/** Pulsante premuto prima dell'avvio: si legge una volta sola. «altro» è «Personalizza». */
+export function sceltaAnticipata(): "necessari" | "tutti" | "altro" | null {
+  const w = window as unknown as { __consenso?: string };
+  const s = w.__consenso;
+  delete w.__consenso;
+  return s === "necessari" || s === "tutti" || s === "altro" ? s : null;
+}
 const UTM_KEY = "werent.utm";
 
 export type Consent = { necessary: true; analytics: boolean; marketing: boolean };
@@ -158,6 +173,8 @@ type ConsentContext = {
   bannerOpen: boolean;
   /** Falso nel server e fino a quando il browser non ha letto la scelta già fatta. */
   letto: boolean;
+  /** «Personalizza» premuto prima dell'avvio: il banner si apre già con le scelte. */
+  conScelte: boolean;
 };
 
 const Ctx = createContext<ConsentContext>({
@@ -166,21 +183,27 @@ const Ctx = createContext<ConsentContext>({
   reopen: () => {},
   bannerOpen: false,
   letto: false,
+  conScelte: false,
 });
 
 export function ConsentProvider({ children }: { children: ReactNode }) {
   const [consent, setConsent] = useState<Consent | null>(null);
   const [bannerOpen, setBannerOpen] = useState(false);
   const [letto, setLetto] = useState(false);
+  const [conScelte, setConScelte] = useState(false);
 
   useEffect(() => {
     // Tag Google su tutte le pagine, con consenso predefinito negato (Consent Mode v2).
     loadGoogleTag();
     const stored = readConsent();
+    const anticipata = sceltaAnticipata();
     if (stored) {
       setConsent(stored);
       applyConsent(stored);
+    } else if (anticipata === "necessari" || anticipata === "tutti") {
+      save(anticipata === "tutti" ? ACCETTA_TUTTO : SOLO_NECESSARI);
     } else {
+      setConScelte(anticipata === "altro");
       setBannerOpen(true);
     }
     setLetto(true);
@@ -202,7 +225,7 @@ export function ConsentProvider({ children }: { children: ReactNode }) {
 
   const reopen = useCallback(() => setBannerOpen(true), []);
 
-  return <Ctx.Provider value={{ consent, save, reopen, bannerOpen, letto }}>{children}</Ctx.Provider>;
+  return <Ctx.Provider value={{ consent, save, reopen, bannerOpen, letto, conScelte }}>{children}</Ctx.Provider>;
 }
 
 export function useConsent() {

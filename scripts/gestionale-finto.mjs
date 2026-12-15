@@ -26,6 +26,10 @@
 //        {"linkScaduto": true}                   GET /bookings/:code risponde 410 link_expired
 //        {"motivo": "Età minima 23 anni"}        frase di /search per la categoria non disponibile (come nel vero, in italiano)
 //        {"motivoCodice": ["driver_age_category", 23]}  reasonCode e reasonValue di /search (gestionale dalla 1.0.267)
+//                                                 terzo valore "pickup"/"return": reasonLeg (dalla 1.0.268)
+//        {"chiusoCodice": "iniziata"}            GET /checkin/:code chiuso con closedReasonCode (dalla 1.0.268)
+//        {"mismatch": 1}                         i prossimi n invii con chiave rispondono 422 idempotency_mismatch
+//        {"cambioBlocco": "broker"}              change.reason di GET /bookings/:code
 //        {"righeConCodice": true}                GET /bookings/:code manda il code delle righe (gestionale dalla 1.0.267)
 //   GET  /api/public/v1/testi-legali/:tipo       (P7, 1.0.257) testo legale di prova: { …, version, body, status }
 //   POST /api/public/v1/prenotazioni/cerca       (P6, 1.0.257) numero + email: sempre 202 {"ok": true}
@@ -483,6 +487,10 @@ createServer(async (req, res) => {
       const chiave = String(req.headers["idempotency-key"] ?? "");
       if (!["guasto", "incidente", "danno", "multa", "altro"].includes(b.type) || String(b.message ?? "").length < 5 || (["guasto", "incidente"].includes(b.type) && typeof b.vehicleDrivable !== "boolean") || (b.type === "incidente" && typeof b.injuries !== "boolean")) return fail(res, 422, "invalid_data", "Dati non validi");
       if (!/^[A-Za-z0-9_-]{8,80}$/.test(chiave)) return fail(res, 422, "idempotency_key_required", "Idempotency-Key mancante");
+      if (state.mismatch > 0) {
+        state.mismatch--;
+        return fail(res, 422, "idempotency_mismatch", "Stessa chiave con dati diversi");
+      }
       const prima = state.segnalazioni.find((x) => x.chiave === chiave);
       if (prima) return prima.firma === JSON.stringify(b) ? send(res, 200, { report: vistaSegnalazione(prima), emergency: emergenza }) : fail(res, 422, "idempotency_mismatch", "Stessa chiave con dati diversi");
       if (!noleggiArea("it").some((n) => n.code === b.reservationCode)) return fail(res, 404, "not_found", "Noleggio non trovato");
@@ -546,7 +554,7 @@ createServer(async (req, res) => {
     const vista = (altro = {}) => {
       const st = passi();
       const cat = categories.find((x) => x.id === b.categoryId);
-      return { code: ci[1], status: "confermata", pickupAt: b.pickupAt, returnAt: b.returnAt, pickupBranchName: branches.find((x) => x.id === b.pickupBranchId)?.name ?? null, categoryCode: cat?.code ?? null, categoryName: cat?.name ?? null, open: aperto, closedReason: aperto ? null : "L'ora del ritiro è passata: completa il check-in al banco", maxDrivers: 4, steps: st, completed: st.dati && st.documenti && st.firma, verified: false, drivers: c.conducenti.map((d) => ({ n: d.n, firstName: d.firstName, lastName: d.lastName, birthDate: d.birthDate, licenseNumber: maschera(d.licenseNumber), licenseCountry: d.licenseCountry, licenseExpiresOn: d.licenseExpiresOn, idDocumentType: d.idDocumentType, idDocumentNumber: maschera(d.idDocumentNumber), idDocumentExpiresOn: d.idDocumentExpiresOn, saved: FACOLTATIVI.filter((k) => d[k]), documents: c.documenti.filter((x) => x.n === d.n).map(({ n: _n, ...x }) => x) })), terms: state.condizioni ? { code: "condizioni_breve", version: state.versioneCondizioni, title: "Condizioni generali di prova", status: "pubblicato", body: TESTI_LEGALI.condizioni, declarations: DICHIARAZIONI } : null, signature: c.firma, contractSignedAtDesk: true, ...altro };
+      return { code: ci[1], status: "confermata", pickupAt: b.pickupAt, returnAt: b.returnAt, pickupBranchName: branches.find((x) => x.id === b.pickupBranchId)?.name ?? null, categoryCode: cat?.code ?? null, categoryName: cat?.name ?? null, open: aperto, closedReason: aperto ? null : "L'ora del ritiro è passata: completa il check-in al banco", ...(state.chiusoCodice ? { closedReasonCode: aperto ? null : state.chiusoCodice } : {}), maxDrivers: 4, steps: st, completed: st.dati && st.documenti && st.firma, verified: false, drivers: c.conducenti.map((d) => ({ n: d.n, firstName: d.firstName, lastName: d.lastName, birthDate: d.birthDate, licenseNumber: maschera(d.licenseNumber), licenseCountry: d.licenseCountry, licenseExpiresOn: d.licenseExpiresOn, idDocumentType: d.idDocumentType, idDocumentNumber: maschera(d.idDocumentNumber), idDocumentExpiresOn: d.idDocumentExpiresOn, saved: FACOLTATIVI.filter((k) => d[k]), documents: c.documenti.filter((x) => x.n === d.n).map(({ n: _n, ...x }) => x) })), terms: state.condizioni ? { code: "condizioni_breve", version: state.versioneCondizioni, title: "Condizioni generali di prova", status: "pubblicato", body: TESTI_LEGALI.condizioni, declarations: DICHIARAZIONI } : null, signature: c.firma, contractSignedAtDesk: true, ...altro };
     };
     if (!ci[2] && !ci[4] && req.method === "GET") return send(res, 200, vista());
     if (!aperto) return fail(res, 409, "checkin_closed", "Il check-in online è chiuso");
@@ -616,7 +624,7 @@ createServer(async (req, res) => {
     if (prob) return fail(res, ...prob);
   }
   if (path === "/search")
-    return send(res, 200, { results: categoriesFull.map((c) => (c.id === NON_DISPONIBILE ? { categoryId: c.id, code: c.code, available: false, reason: state.motivo, ...(state.motivoCodice ? { reasonCode: state.motivoCodice[0], reasonValue: state.motivoCodice[1] ?? null } : {}), quote: null, depositCents: c.depositCents } : { categoryId: c.id, code: c.code, available: true, reason: null, quote: quoteFor({ ...body, categoryId: c.id }), depositCents: c.depositCents })) });
+    return send(res, 200, { results: categoriesFull.map((c) => (c.id === NON_DISPONIBILE ? { categoryId: c.id, code: c.code, available: false, reason: state.motivo, ...(state.motivoCodice ? { reasonCode: state.motivoCodice[0], reasonValue: state.motivoCodice[1] ?? null, ...(state.motivoCodice[2] ? { reasonLeg: state.motivoCodice[2] } : {}) } : {}), quote: null, depositCents: c.depositCents } : { categoryId: c.id, code: c.code, available: true, reason: null, quote: quoteFor({ ...body, categoryId: c.id }), depositCents: c.depositCents })) });
   if ((path === "/quote" || path === "/bookings") && body?.couponCode && body.couponCode.toUpperCase() !== "PROVA10") return fail(res, 422, "invalid_coupon", `Coupon ${body.couponCode} non valido o scaduto`);
   if ((path === "/quote" || path === "/bookings") && body?.categoryId === NON_DISPONIBILE) return fail(res, 409, "not_available", "Nessun veicolo disponibile");
   if (path === "/quote") {
@@ -685,6 +693,10 @@ createServer(async (req, res) => {
       const esito = { available: !state.cambioPieno, currentTotalCents: h.totalCents, quote: nuova, differenceCents: nuova ? nuova.totalCents - h.totalCents : null, problem: state.cambioProblema ? { code: state.cambioProblema, message: "Il prezzo lo conferma la sede" } : null, indicative: true };
       if (!invia) return send(res, 200, esito);
       if (!/^[A-Za-z0-9_-]{8,80}$/.test(chiave)) return fail(res, 422, "idempotency_key_required", "Idempotency-Key mancante");
+      if (state.mismatch > 0) {
+        state.mismatch--;
+        return fail(res, 422, "idempotency_mismatch", "Stessa chiave con dati diversi");
+      }
       const r = ripetuta ? richiesta : { code: `RS-2026-${String(++state.contaRichieste).padStart(6, "0")}`, status: "ricevuta", pickupAt: body.pickupAt, returnAt: body.returnAt, createdAt: new Date().toISOString(), chiave, message: body.message ?? null };
       state.cambi.set(h.code, r);
       return send(res, ripetuta ? 200 : 201, { ok: true, code: r.code, request: r, ...esito });

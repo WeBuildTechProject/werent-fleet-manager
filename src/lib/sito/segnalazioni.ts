@@ -18,6 +18,8 @@ export const TIPI_SEGNALAZIONE = ["guasto", "incidente", "danno", "multa", "altr
 export type TipoSegnalazione = (typeof TIPI_SEGNALAZIONE)[number];
 export const STATI_SEGNALAZIONE = ["ricevuta", "in_gestione", "chiusa"] as const;
 export const MAX_FOTO = 8;
+/** Quante delle foto appena scelte non entrano nel massimo. */
+export const fotoEscluse = (giaScelte: number, nuove: number) => Math.max(0, giaScelte + nuove - MAX_FOTO);
 export const RE_CODICE_SEGNALAZIONE = /^RS-[A-Za-z0-9-]{3,37}$/;
 
 /** Domande che decidono l'urgenza: obbligatorie per il gestionale, il sito le fa solo quando servono. */

@@ -68,7 +68,7 @@ confermati, niente dati aziendali inventati, recensioni solo vere.
 | Area: segnalazioni | presente | Modulo con foto quando il gestionale (1.0.264) ha la funzione accesa; altrimenti cosa fare e chi chiamare |
 | Area: elimina account | mancante | Serve una decisione privacy e una API |
 | Gestisci prenotazione | presente | Si chiede il link per email. Aggiunto «Cosa puoi fare» |
-| Gestisci: cambio di date | mancante | Serve una API. Si chiede alla sede |
+| Gestisci: cambio di date | presente | Prezzo indicativo e richiesta alla sede quando il gestionale (1.0.264) ha la funzione; la prenotazione cambia solo se la sede conferma. Con uno più vecchio si chiede alla sede |
 | Check-in: ingresso `/checkin` | diverso per scelta | Numero ed email invece di numero e cognome: il gestionale non ha l'altra ricerca |
 | Check-in: conducenti, documenti, condizioni | presente | |
 | Check-in: carta per la cauzione | mancante | Non c'è nel gestionale; è anche una decisione di costo e di sicurezza dei dati |

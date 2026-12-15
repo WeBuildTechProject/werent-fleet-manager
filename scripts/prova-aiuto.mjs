@@ -110,6 +110,29 @@ for (const lingua of LINGUE) {
     const consenso = await page.evaluate(() => localStorage.getItem("werent.consent"));
     if (!consenso || /"analytics":true/.test(consenso)) problemi.push(`${tag}: consenso salvato male: ${consenso}`);
 
+    // 1b. Pulsante premuto prima che il codice arrivi: il banner sparisce subito, la scelta si salva all'avvio.
+    for (const [scelta, atteso] of [["tutti", true], ["necessari", false]]) {
+      await page.evaluate(() => localStorage.clear());
+      let via;
+      const fermo = new Promise((f) => (via = f));
+      const codice = (u) => !/\.css$/.test(u.pathname) && /\.(js|mjs|ts|tsx)$|\/@|\/node_modules\//.test(u.pathname);
+      const ferma = async (r) => {
+        await fermo;
+        await r.continue().catch(() => {});
+      };
+      await page.route(codice, ferma);
+      await page.goto(`${SITE}${pref(lingua)}/aiuto`, { waitUntil: "commit" });
+      await page.locator(`.banner-cookie--prima [data-scelta="${scelta}"]`).click();
+      const prima = await page.evaluate(() => [document.querySelector(".banner-cookie")?.checkVisibility() ?? false, localStorage.getItem("werent.consent"), !!window.dataLayer]);
+      via();
+      await page.waitForFunction(() => localStorage.getItem("werent.consent"), null, { timeout: 30_000 }).catch(() => {});
+      const dopo = JSON.parse((await page.evaluate(() => localStorage.getItem("werent.consent"))) ?? "null");
+      await page.waitForTimeout(300);
+      if (prima[0] || prima[1] || prima[2] || dopo?.analytics !== atteso || dopo?.marketing !== atteso || (await page.locator(".banner-cookie").count())) problemi.push(`${tag}: banner, «${scelta}» premuto presto: prima ${JSON.stringify(prima)}, dopo ${JSON.stringify(dopo)}`);
+      await page.unroute(codice, ferma);
+    }
+    await page.evaluate(() => localStorage.setItem("werent.consent", JSON.stringify({ necessary: true, analytics: false, marketing: false })));
+
     // 2. Pagine.
     for (const v of PAGINE) {
       const res = await page.goto(`${SITE}${pref(lingua)}${v}`, { waitUntil: "networkidle" });

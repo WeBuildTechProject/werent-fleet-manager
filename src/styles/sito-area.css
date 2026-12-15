@@ -696,6 +696,7 @@
   .segnala-foto,
   .cambio {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 16px;
   }
   .segnala-modulo > .btn {
@@ -771,6 +772,49 @@
   }
   .segnala-soccorso .btn {
     margin-block-start: 0;
+  }
+  .segnala-telefoni {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-block-start: 8px;
+  }
+  .segnala-telefoni .btn {
+    margin: 0;
+    padding-inline: 14px;
+    background: #fff;
+  }
+  /* Schermi stretti: il numero resta intero e va sotto il nome della sede, dentro il pulsante. */
+  .segnala-telefoni .btn,
+  .segnala-sedi .btn {
+    max-width: 100%;
+    flex-wrap: wrap;
+    white-space: normal;
+  }
+  .segnala-telefoni bdi,
+  .segnala-sedi bdi {
+    white-space: nowrap;
+  }
+  .segnala-telefoni .segnala-urgenza__112 {
+    min-width: 64px;
+    text-decoration: none;
+  }
+  .segnala-urgente strong {
+    color: inherit;
+  }
+  .segnala-urgente {
+    margin-block: 12px;
+  }
+  .segnala-modulo .avviso-riga > div,
+  .segnala-fatta .avviso-riga > div {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    min-width: 0;
+    gap: 8px;
+  }
+  .segnala-modulo .avviso-riga p,
+  .segnala-fatta .avviso-riga p {
+    color: inherit;
   }
   .segnala-fatta:focus {
     outline: none;

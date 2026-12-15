@@ -41,6 +41,8 @@ export type CheckinStato = {
   categoryName: string | null;
   open: boolean;
   closedReason: string | null;
+  /** (gestionale 1.0.268) Codice da tradurre; prima c'è solo la frase italiana. */
+  closedReasonCode: string | null;
   maxDrivers: number;
   steps: { dati: boolean; documenti: boolean; firma: boolean };
   completed: boolean;
@@ -54,6 +56,12 @@ export type CheckinStato = {
 
 /** Tipi di documento d'identità del gestionale (labels.ts, ID_DOCUMENT_TYPES): si mandano così, la pagina li traduce. */
 export const TIPI_DOCUMENTO_IDENTITA = ["Carta d'identità", "Carta d'identità elettronica", "Passaporto", "Patente di guida", "Permesso di soggiorno"] as const;
+
+/** Testo del check-in chiuso: dal codice; senza (gestionale prima della 1.0.268) la frase italiana o il testo generale. */
+export function perCheChiuso(st: Pick<CheckinStato, "closedReason" | "closedReasonCode">, lingua: string): { chiave: string } | { testo: string } {
+  if (["stato", "consegnata", "iniziata"].includes(st.closedReasonCode ?? "")) return { chiave: `sito.checkin.chiuso.${st.closedReasonCode}` };
+  return lingua === "it" && st.closedReason ? { testo: st.closedReason } : { chiave: "sito.errori.checkin_closed" };
+}
 
 const s = (v: unknown) => (typeof v === "string" ? v : null);
 export function pulisciCheckin(r: Record<string, unknown>): CheckinStato {
@@ -70,6 +78,7 @@ export function pulisciCheckin(r: Record<string, unknown>): CheckinStato {
     categoryName: s(r["categoryName"]),
     open: r["open"] === true,
     closedReason: s(r["closedReason"]),
+    closedReasonCode: s(r["closedReasonCode"]),
     maxDrivers: typeof r["maxDrivers"] === "number" ? Math.max(1, Math.min(9, Math.floor(r["maxDrivers"]))) : 1,
     steps: { dati: st["dati"] === true, documenti: st["documenti"] === true, firma: st["firma"] === true },
     completed: r["completed"] === true,

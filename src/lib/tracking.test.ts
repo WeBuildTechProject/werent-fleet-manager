@@ -50,3 +50,24 @@ describe("tag Google e anteprima", () => {
     expect(finta.aggiunti[0]).toMatch(/^https:\/\/www\.googletagmanager\.com\/gtag\/js\?id=/);
   });
 });
+
+describe("pulsante del banner premuto prima che il codice sia pronto", () => {
+  const prova = async (scelta: string | null, dentro = true) => {
+    const { SCRIPT_CONSENSO, sceltaAnticipata } = await import("./tracking");
+    const finestra: Record<string, unknown> = {};
+    const dati: Record<string, string> = {};
+    let clic: (e: unknown) => void = () => {};
+    vi.stubGlobal("window", finestra);
+    const doc = { documentElement: { dataset: dati }, addEventListener: (_: string, f: typeof clic) => (clic = f) };
+    new Function("window", "document", "localStorage", SCRIPT_CONSENSO)(finestra, doc, { getItem: () => null });
+    if (scelta) clic({ target: { closest: () => (dentro ? { dataset: { scelta } } : null) } });
+    return { anticipata: sceltaAnticipata(), nascosto: dati["consenso"] === "dato", seconda: sceltaAnticipata(), tag: "dataLayer" in finestra };
+  };
+  it("«Accetta» e «Solo necessari» trattati allo stesso modo; nessun tag; si legge una volta sola", async () => {
+    expect(await prova("tutti")).toEqual({ anticipata: "tutti", nascosto: true, seconda: null, tag: false });
+    expect(await prova("necessari")).toEqual({ anticipata: "necessari", nascosto: true, seconda: null, tag: false });
+    expect(await prova("altro")).toEqual({ anticipata: "altro", nascosto: false, seconda: null, tag: false });
+    expect(await prova("tutti", false)).toEqual({ anticipata: null, nascosto: false, seconda: null, tag: false });
+    expect((await prova(null)).anticipata).toBeNull();
+  });
+});

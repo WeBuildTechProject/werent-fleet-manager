@@ -280,6 +280,7 @@ export const ERRORI_CON_TESTO = [
   "one_way_not_allowed",
   // (gestionale 1.0.264) Richiesta di cambio date.
   "no_change",
+  "idempotency_mismatch",
   "change_not_possible",
   "site_test_change",
   "too_many_attempts",
@@ -344,7 +345,7 @@ const MOTIVI_SENZA_VALORI = ["not_available", "price_unavailable", "branch_close
  * motivo è un altro). Un codice che non si conosce vuol dire «contattaci», come chiede il contratto.
  */
 export function motivoNonDisponibile(
-  riga: Pick<WSearchRow, "reason" | "reasonCode" | "reasonValue"> | undefined,
+  riga: Pick<WSearchRow, "reason" | "reasonCode" | "reasonValue" | "reasonLeg"> | undefined,
   minDriverAge?: number | null,
 ): { chiave: string; valori?: Record<string, number> } {
   const frase = riga?.reason ?? "";
@@ -357,6 +358,10 @@ export function motivoNonDisponibile(
   if (codice ? codice === "driver_age_category" : eta) return conNumero("sito.motivo.eta_minima", riga?.reasonValue, eta?.[1], minDriverAge);
   const giorni = /^Durata minima (\d+) giorni/i.exec(frase);
   if (codice ? codice === "min_duration" : giorni) return conNumero("sito.motivo.durata_minima", riga?.reasonValue, giorni?.[1]);
+  // (1.0.268) Ritiro o riconsegna, per i motivi che possono riguardare l'uno o l'altra; senza, il testo generale.
+  const tratta = riga?.reasonLeg === "pickup" || riga?.reasonLeg === "return" ? riga.reasonLeg : null;
+  if (tratta && codice === "branch_closed_season") return { chiave: `sito.motivo.stagione.${tratta}` };
+  if (tratta && (codice === "after_hours_not_available" || codice === "after_hours_slot")) return { chiave: `sito.motivo.orario.${tratta}` };
   if (codice) return { chiave: `sito.errori.${MOTIVI_SENZA_VALORI.includes(codice) ? codice : "price_unavailable"}` };
   if (/^Esaurita/i.test(frase)) return { chiave: "sito.errori.not_available" };
   if (/^Non prenotabile online/i.test(frase)) return { chiave: "sito.errori.price_unavailable" };
