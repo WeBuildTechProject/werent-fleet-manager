@@ -1,4 +1,4 @@
-import { createServerFn } from "@tanstack/react-start";
+import { createServerFn, createServerOnlyFn } from "@tanstack/react-start";
 import { z } from "zod";
 
 import { CODICI_LINGUA } from "@/i18n/lingue";
@@ -13,7 +13,7 @@ import { romeToIso, WerentApiError, werentApi } from "@/lib/werent-api.server";
 
 export type Result<T> = { ok: true; data: T } | { ok: false; code: string; message: string };
 
-async function wrap<T>(fn: () => Promise<T>): Promise<Result<T>> {
+async function avvolgi<T>(fn: () => Promise<T>): Promise<Result<T>> {
   try {
     return { ok: true, data: await fn() };
   } catch (e) {
@@ -28,6 +28,12 @@ async function wrap<T>(fn: () => Promise<T>): Promise<Result<T>> {
     };
   }
 }
+
+/**
+ * Le funzioni del server usate anche da altri file si esportano con `createServerOnlyFn`: il codice del browser non porta
+ * con sé né loro né i file `.server` che usano (in sviluppo la pagina non partiva).
+ */
+export const wrap = createServerOnlyFn(avvolgi) as typeof avvolgi;
 
 /* ------------------------------------------------------------------ tipi (come li restituisce il gestionale) */
 
@@ -138,6 +144,8 @@ export type WConfig = {
   turnstileSiteKey?: string | null;
   /** (1.0.256) Chiave di prova (anteprima): le prenotazioni sono «prova sito», codice PROVA-…, nessuna auto bloccata. */
   siteTest?: boolean;
+  /** (1.0.264) Funzioni accese nel gestionale. Manca in quelli più vecchi: allora è tutto spento. */
+  features?: { reports?: boolean; monthlyPrices?: boolean };
 };
 export type WLine = {
   kind: string;
@@ -245,6 +253,13 @@ export type WBookingView = {
   };
   cancelReason: string | null;
   siteTest?: boolean;
+  /** (1.0.264) Cambio date: se il campo non c'è il gestionale non ha la funzione. */
+  change?: {
+    possible: boolean;
+    reason: string | null;
+    message: string | null;
+    request: { code: string; status: string; pickupAt: string; returnAt: string; createdAt: string } | null;
+  } | null;
 };
 
 /* ------------------------------------------------------------------ input */
@@ -316,7 +331,7 @@ export const werentConfig = createServerFn({ method: "GET" })
   .handler(async ({ data }) => wrap(() => configDalGestionale(data.lang)));
 
 /** Troppe richieste dallo stesso indirizzo: stesso errore del gestionale (429), messaggio per il cliente. */
-function guard(scope: string, max: number, windowMs: number) {
+export const guard = createServerOnlyFn((scope: string, max: number, windowMs: number) => {
   if (!allow(scope, clientIp(), max, windowMs))
     throw new WerentApiError(
       429,
@@ -325,7 +340,7 @@ function guard(scope: string, max: number, windowMs: number) {
         ? "Troppi tentativi in poco tempo: attendi qualche minuto e riprova, oppure contattaci"
         : "Troppe richieste in poco tempo: attendi un minuto e riprova",
     );
-}
+});
 // (revisione del 27/11) Il gestionale conta le richieste di TUTTO il sito insieme (120 al minuto per ricerca e preventivo,
 // 60 per l'esito): un solo visitatore non deve poterne consumare la gran parte.
 const MINUTE = 60_000;

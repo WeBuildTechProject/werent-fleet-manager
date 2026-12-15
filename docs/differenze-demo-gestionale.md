@@ -47,9 +47,16 @@ l'accesso con Google.
 Dal confronto della notte del 15/12/2026 (`docs/confronto-demo-sito.md`) mancano anche, per pagine che la demo ha e il
 sito oggi dichiara «in preparazione» o manda alla sede:
 
-- **Segnalazioni** dall'area cliente (`/area/segnalazioni` dice cosa fare e chi chiamare, senza modulo).
-- **Listino del mensile**, **area aziende**, **area partner**, **iscrizione a First**, **cambio di date**, check-in con
-  **numero e cognome**.
+- **Area aziende**, **area partner**, **iscrizione a First**, check-in con **numero e cognome**.
+
+Funzioni della 1.0.264 del gestionale (API-SITO §3sexies). Il sito è pronto ma non ne dipende: con un gestionale più vecchio
+o con gli interruttori spenti resta com'era.
+
+| Funzione | Quando si vede | Altrimenti |
+|---|---|---|
+| Segnalazione con foto (`/area/segnalazioni`) | `GET /config` → `features.reports` vero | Cosa fare subito e telefoni delle sedi |
+| Richiesta di cambio date (pagina della prenotazione) | `GET /bookings/:code` ha il campo `change` | La sezione non c'è |
+| Canoni del mensile (`/mensile`) | `features.monthlyPrices` vero | Solo la richiesta di preventivo |
 
 ## Testi della demo tolti o riscritti
 

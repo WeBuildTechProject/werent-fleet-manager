@@ -1,39 +1,41 @@
 /**
- * Area cliente, «Segnalazioni» (scheda della demo, notte del 15/12/2026). Il gestionale non ha ancora una API per aprire
- * e seguire una pratica dall'area cliente: la pagina lo dice e dà quello che serve davvero in quel momento, cioè cosa
- * fare subito e il telefono della sede. Nessun modulo finto. Quando l'API ci sarà, qui torna il modulo della demo.
+ * Area cliente, «Segnalazioni» (scheda della demo, notte del 15/12/2026). In cima c'è sempre quello che serve subito: il
+ * 112 e cosa non fare; in fondo i telefoni delle sedi. In mezzo, solo se il gestionale ha la funzione accesa
+ * (`features.reports`, 1.0.264), il modulo con le foto e lo stato delle segnalazioni. Se è spenta o il gestionale è più
+ * vecchio la pagina resta informativa: nessun modulo finto.
  */
 import { createFileRoute } from "@tanstack/react-router";
 
 import { ConSessione, TestaArea } from "@/components/sito/area";
 import { Icona } from "@/components/sito/icona";
+import { Segnalazioni } from "@/components/sito/segnalazioni";
 import { LinguaProvider, useLingua } from "@/i18n/contesto";
-import { CHIAVI_AREA } from "@/i18n/gruppi";
+import { CHIAVI_AREA, CHIAVI_SEGNALAZIONI_IN_PIU } from "@/i18n/gruppi";
 import { branches } from "@/lib/company";
 import { paginaPrivata } from "@/lib/sito/pagina";
 
 export const Route = createFileRoute("/{-$lang}/area/segnalazioni")({
-  ...paginaPrivata("/area/segnalazioni", "sito.area.scheda.segnalazioni", CHIAVI_AREA),
+  ...paginaPrivata("/area/segnalazioni", "sito.area.scheda.segnalazioni", [...CHIAVI_AREA, ...CHIAVI_SEGNALAZIONI_IN_PIU], true),
   component: Pagina,
 });
 
 function Pagina() {
-  const { lingua, testi } = Route.useLoaderData();
+  const { lingua, testi, config } = Route.useLoaderData();
   return (
     <LinguaProvider lingua={lingua} testi={testi}>
-      <Contenuto />
+      <Contenuto attive={config?.features?.reports === true} />
     </LinguaProvider>
   );
 }
 
-function Contenuto() {
+function Contenuto({ attive }: { attive: boolean }) {
   const { t, percorso } = useLingua();
   return (
     <main id="contenuto" tabIndex={-1}>
       <TestaArea
         scheda="segnalazioni"
         titolo={t("sito.area.scheda.segnalazioni")}
-        sotto={t("sito.area.segnalazioni_sotto")}
+        sotto={t(attive ? "sito.segnala.sotto" : "sito.area.segnalazioni_sotto")}
       />
       <div className="contenitore area-corpo">
         <ConSessione>
@@ -54,11 +56,12 @@ function Contenuto() {
               </li>
             </ul>
           </section>
+          {attive ? <Segnalazioni /> : null}
           <section className="carta" aria-labelledby="t-chiama">
             <h2 id="t-chiama" className="area-h2">
               {t("sito.area.segnala_chiama_t")}
             </h2>
-            <p>{t("sito.area.segnala_chiama")}</p>
+            <p>{t(attive ? "sito.segnala.chiama" : "sito.area.segnala_chiama")}</p>
             <ul className="segnala-sedi">
               {branches.map((b) => (
                 <li key={b.id}>

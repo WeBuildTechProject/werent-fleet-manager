@@ -9,6 +9,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useState } from "react";
 
+import { CambioDate } from "@/components/sito/cambio-date";
 import { FotoAuto } from "@/components/sito/foto";
 import { Icona } from "@/components/sito/icona";
 import {
@@ -349,6 +350,8 @@ function Prenotazione() {
           </div>
         </section>
       ) : null}
+
+      <CambioDate b={b} gettone={gettone} rileggi={() => void qc.invalidateQueries({ queryKey: chiave })} />
 
       <section className="blocco" aria-labelledby="t-ritiro">
         <h2 id="t-ritiro" style={{ margin: 0, fontSize: 21 }}>

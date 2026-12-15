@@ -158,6 +158,7 @@ export const CHIAVI_MENSILE = [
   "mottoTesti.noleggio_mensile_di_qualita_a",
   "mensileSezioniHTML.scegli_l_auto_o_il",
   "sito.mensile.",
+  "sito.canoni.",
   "sito.aiuto_art.mensile-come.",
   "sito.aiuto_art.mensile-incluso.",
   "sito.aiuto_art.mensile-chiudere.",
@@ -214,6 +215,9 @@ export const CHIAVI_ESITO = [
   "sito.riga.",
   "plurale.giorni.",
   "sito.gestisci.",
+  "sito.cambio.",
+  "ora_ritiro",
+  "ora_riconsegna",
   "sito.errori.",
   "sito.prova.",
   "sito.prenota.",
@@ -287,6 +291,9 @@ export const CHIAVI_GESTISCI = [
   "sito.prenota.serve_aiuto",
   "m_centro",
 ] as const;
+
+/** (gestionale 1.0.264) Modulo delle segnalazioni: solo nella sua scheda, le altre pagine dell'area restano leggere. */
+export const CHIAVI_SEGNALAZIONI_IN_PIU = ["segnalazioniHTML.", "sito.segnala.", "sito.richiesta.controlla"] as const;
 
 /** Area cliente, accesso, registrazione e check-in online (P8, P11): pagine private, testi solo del sito. */
 export const CHIAVI_AREA = [

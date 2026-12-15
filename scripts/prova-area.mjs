@@ -191,12 +191,94 @@ for (const larghezza of process.env.SOLO_ANTEPRIMA ? [] : LARGHEZZE) {
     atteso(estranea.status() === 403, `${n("documenti")}: origine estranea accettata (${estranea.status()})`);
 
     // --- Sicurezza: password scelta, passkey «presto disponibili»
-    // Segnalazioni: nessun modulo finto, solo cosa fare e i telefoni (l'API non c'è ancora).
+    // Segnalazioni con la funzione spenta o un gestionale prima della 1.0.264: nessun modulo, solo cosa fare e i telefoni.
     await vai("/area/segnalazioni");
     await page.locator(".segnala-urgenza").waitFor({ timeout: 20_000 });
     await controlla(page, n("area-segnalazioni"));
     atteso((await page.locator("main form").count()) === 0, `${n("area-segnalazioni")}: c'è un modulo`);
     await foto(page, n("p8-area-segnalazioni"));
+    // Funzione accesa (1.0.264): 112 sopra il modulo, domande dell'urgenza, foto mandate dopo e una che si rimanda.
+    await finto({ funzioni: { reports: true, monthlyPrices: true }, fotoGiu: 1 });
+    await page.waitForTimeout(1_200);
+    await vai("/area/segnalazioni");
+    const seg = page.locator(".segnala-modulo");
+    await seg.waitFor({ timeout: 20_000 });
+    const alto = async (q) => (await page.locator(q).first().boundingBox()).y;
+    atteso((await alto(".segnala-urgenza__112")) < (await alto(".segnala-modulo")), `${n("segnalazioni")}: il 112 non è prima del modulo`);
+    await seg.locator('button[type="submit"]').click();
+    atteso((await seg.locator("[aria-invalid=true]").count()) >= 3 && (await stato()).segnalazioni.length === 0, `${n("segnalazioni")}: modulo vuoto partito`);
+    await seg.locator('select[name="noleggio"]').selectOption("WR-PROVA-900001");
+    await seg.locator('select[name="tipo"]').selectOption("incidente");
+    await seg.locator('input[name="feriti"]').nth(1).check();
+    await seg.locator('input[name="guida"]').nth(1).check();
+    await seg.locator('textarea[name="testo"]').fill("Testo inventato per la prova del sito.");
+    await seg.locator('input[type="file"]').setInputFiles([{ name: "uno.jpg", mimeType: "image/jpeg", buffer: JPG }, { name: "due.pdf", mimeType: "application/pdf", buffer: PDF }]);
+    await controlla(page, n("segnalazioni-modulo"));
+    await foto(page, n("p8-segnalazioni-modulo"));
+    await seg.locator('button[type="submit"]').click();
+    await page.locator(".segnala-fatta .avviso-riga--errore").waitFor({ timeout: 20_000 });
+    await foto(page, n("p8-segnalazioni-foto-mancata"));
+    await page.locator(".segnala-fatta .btn--primario").click();
+    await page.locator(".segnala-fatta .avviso-riga--errore").waitFor({ state: "detached", timeout: 20_000 });
+    const sg = (await stato()).segnalazioni;
+    atteso(sg.length === 1 && sg[0].foto === 2 && sg[0].urgent === true && sg[0].vehicleDrivable === false && sg[0].injuries === false, `${n("segnalazioni")}: arrivato ${JSON.stringify(sg.map((x) => [x.foto, x.urgent]))}`);
+    await page.locator(".segnala-elenco li").waitFor({ timeout: 20_000 });
+    await controlla(page, n("segnalazioni-fatta"));
+    await foto(page, n("p8-segnalazioni-fatta"));
+    // Rifiutata dal gestionale: il 112 torna accanto all'errore e quello che è scritto resta.
+    await page.locator(".segnala-fatta .btn--contorno").click();
+    await finto({ errori: { "/member/segnalazioni": ["too_many_reports", 429] } });
+    await seg.locator('select[name="tipo"]').selectOption("altro");
+    await seg.locator('textarea[name="testo"]').fill("Seconda prova inventata.");
+    await seg.locator('button[type="submit"]').click();
+    await seg.locator('.avviso-riga--errore a[href="tel:112"]').waitFor({ timeout: 20_000 });
+    atteso((await seg.locator('textarea[name="testo"]').inputValue()) === "Seconda prova inventata.", `${n("segnalazioni")}: testo perso dopo l'errore`);
+    // Da un'altra origine le foto non passano.
+    const fuori = await ctx.request.post(`${SITE}/api/sito/area/segnalazioni?code=RS-2026-000001`, { headers: { origin: "https://altro.example", "content-type": "image/jpeg" }, data: JPG });
+    atteso(fuori.status() === 403, `${n("segnalazioni")}: origine estranea accettata (${fuori.status()})`);
+    await finto({ errori: {} });
+
+    // Cambio date (1.0.264): prezzo indicativo, poi la richiesta; la prenotazione resta com'è.
+    const paginaCambio = "/prenotazione/WR-PROVA-900001?t=gettone-di-gestione-area-0001";
+    await vai(paginaCambio);
+    const cambio = page.locator('section[aria-labelledby="t-cambio"]');
+    await cambio.getByRole("button").click();
+    await cambio.locator('button[type="submit"]').click();
+    await cambio.locator(".avviso-riga--errore").waitFor({ timeout: 20_000 }); // date uguali a quelle di adesso
+    await cambio.locator('input[name="al"]').fill("2027-03-07");
+    await cambio.locator('button[type="submit"]').click();
+    await cambio.locator(".righe").waitFor({ timeout: 20_000 });
+    await controlla(page, n("cambio-date"));
+    await foto(page, n("p8-cambio-date"));
+    await cambio.locator('textarea[name="messaggio"]').fill("Messaggio inventato");
+    await cambio.locator(".btn--primario").click();
+    await cambio.locator(".avviso-riga[role=status]").waitFor({ timeout: 20_000 });
+    const cb = (await stato()).cambi;
+    atteso(cb.length === 1 && cb[0][1].returnAt === "2027-03-07T09:00:00.000Z" && cb[0][1].message === "Messaggio inventato", `${n("cambio")}: richiesta ${JSON.stringify(cb)}`);
+    atteso((await cambio.locator("form").count()) === 0, `${n("cambio")}: modulo ancora aperto con una richiesta in corso`);
+    await controlla(page, n("cambio-date-inviato"));
+    await foto(page, n("p8-cambio-date-inviato"));
+
+    // Canoni del mensile accesi: sede con listino, poi una senza.
+    await vai("/mensile");
+    await page.locator(".canoni > li").first().waitFor({ timeout: 20_000 });
+    await controlla(page, n("mensile-canoni"));
+    await foto(page, n("p8-mensile-canoni"));
+    await page.locator(".canoni-scelta select").selectOption({ index: 1 });
+    await page.locator(".canoni").waitFor({ state: "detached", timeout: 20_000 });
+
+    // Tutto spento: niente canoni e niente modulo. Gestionale più vecchio: nella prenotazione niente cambio date.
+    await finto({ funzioni: { reports: false, monthlyPrices: false } });
+    await page.waitForTimeout(1_200);
+    await vai("/mensile");
+    atteso((await page.locator("#t-canoni").count()) === 0, `${n("mensile")}: canoni con la funzione spenta`);
+    await vai("/area/segnalazioni");
+    await page.locator(".segnala-urgenza").waitFor({ timeout: 20_000 });
+    atteso((await page.locator("main form").count()) === 0, `${n("segnalazioni")}: modulo con la funzione spenta`);
+    await finto({ funzioni: null });
+    await vai(paginaCambio);
+    await page.locator(".riepilogo").waitFor({ timeout: 20_000 });
+    atteso((await page.locator("#t-cambio").count()) === 0, `${n("cambio")}: si vede con un gestionale che non ce l'ha`);
 
     await vai("/area/sicurezza");
     const pw = page.locator('form.carta input[type="password"]');

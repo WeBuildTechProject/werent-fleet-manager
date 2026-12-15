@@ -1,12 +1,14 @@
 /**
- * Noleggio mensile (pacchetto P4): vetrina con «richiedi un preventivo». Il gestionale non ha ancora il mensile
- * online: niente durate, pacchetti di km o prezzi scritti qui (la demo diceva «da 1 a 12 mesi», «1.500–5.000 km»).
+ * Noleggio mensile (pacchetto P4): vetrina con «richiedi un preventivo». Niente durate, pacchetti di km o prezzi scritti
+ * qui (la demo diceva «da 1 a 12 mesi», «1.500–5.000 km»): i canoni si vedono solo se li manda il gestionale
+ * (`features.monthlyPrices`, 1.0.264).
  * (P12) La richiesta di preventivo va al gestionale (`POST /richieste`, tipo «mensile», src/lib/sito/richieste.ts).
  */
 import { createFileRoute } from "@tanstack/react-router";
 
 import { Motto, Sezione, TestaPagina } from "@/components/sito/blocchi";
 import { precaricaFotoLarga } from "@/components/sito/foto";
+import { CanoniMensili } from "@/components/sito/canoni-mensili";
 import { Icona } from "@/components/sito/icona";
 import { LinguaProvider, useLingua } from "@/i18n/contesto";
 import { CHIAVI_MENSILE } from "@/i18n/gruppi";
@@ -79,6 +81,7 @@ function Contenuto({ config, recensioni }: { config: WConfig | null; recensioni:
           <FlottaCategorie categorie={config.categories} href="#t-richiesta" />
         </Sezione>
       ) : null}
+      {config?.features?.monthlyPrices === true ? <CanoniMensili sedi={config.branches} /> : null}
       <Sezione id="t-come" titolo={t("sito.mensile.come_t")}>
         <ol className="passi-numerati">
           <li>

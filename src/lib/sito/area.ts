@@ -116,6 +116,12 @@ export const ERRORI_AREA = [
   "driver_patente_scaduta",
   "driver_documento_scaduto",
   "invalid_driver",
+  // (gestionale 1.0.264) Segnalazioni con foto.
+  "reports_unavailable",
+  "customer_email_missing",
+  "too_many_reports",
+  "too_many_photos",
+  "report_closed",
   "unreachable",
 ] as const;
 export type CodiceErrore = (typeof ERRORI_AREA)[number] | "generico";
@@ -190,7 +196,7 @@ const salvaSessione = createServerOnlyFn((s: unknown): boolean => {
  * (gestionale 1.0.261) `409 account_changed`: l'account è cambiato durante la chiamata e la sessione potrebbe essere stata
  * chiusa. Si chiede subito al gestionale: se non vale più si torna all'accesso, altrimenti la pagina dice di riprovare.
  */
-async function conSessione<T>(fn: (token: string) => Promise<T>): Promise<EsitoArea<T>> {
+async function conToken<T>(fn: (token: string) => Promise<T>): Promise<EsitoArea<T>> {
   const token = sessione();
   if (!token) return { ok: false, code: "member_auth" };
   try {
@@ -203,6 +209,8 @@ async function conSessione<T>(fn: (token: string) => Promise<T>): Promise<EsitoA
     return daErrore(e);
   }
 }
+
+export const conSessione = createServerOnlyFn(conToken) as typeof conToken;
 
 /** Vero solo se il gestionale dice che la sessione non vale più: se non risponde la sessione resta. */
 async function sessioneChiusa(token: string): Promise<boolean> {
@@ -246,7 +254,7 @@ export function passwordDebole(password: string, email?: string | null): boolean
 }
 
 /** Limite del sito per visitatore, oltre a quelli del gestionale (per visitatore e per email). */
-const troppe = (scopo: string, max: number) => !allow(`area-${scopo}`, clientIp(), max, 15 * 60_000);
+export const troppe = createServerOnlyFn((scopo: string, max: number) => !allow(`area-${scopo}`, clientIp(), max, 15 * 60_000));
 
 /* ------------------------------------------------------------------ 1. codice via email */
 

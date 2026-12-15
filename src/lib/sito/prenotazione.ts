@@ -278,6 +278,11 @@ export const ERRORI_CON_TESTO = [
   "after_hours_not_available",
   "after_hours_slot",
   "one_way_not_allowed",
+  // (gestionale 1.0.264) Richiesta di cambio date.
+  "no_change",
+  "change_not_possible",
+  "site_test_change",
+  "too_many_attempts",
 ] as const;
 
 /* ------------------------------------------------------------------ extra */

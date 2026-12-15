@@ -17,6 +17,9 @@
 //        {"errori": {"/bookings": ["sandbox_live_payments", 503]}}  errore fisso su una chiamata
 //        {"ritardo": {"/search": 4000}}       risposta in ritardo (millisecondi) su una chiamata
 //        {"anteprimaAttivo": false}              /anteprima/verifica risponde {"attivo": false}
+//        {"funzioni": {"reports": true, "monthlyPrices": true}}  gestionale dalla 1.0.264 con le due funzioni accese
+//                                                (false = spente); senza, come uno più vecchio: niente features né change
+//        {"cambioProblema": "price_by_office"}   cambio date senza prezzo; {"cambioPieno": true} nessun posto
 //        {"legali": false}                       /testi-legali/:tipo risponde 404 (il sito usa i testi di riserva)
 //        {"recensioni": {"summaries": [...], "reviews": [...]}}  recensioni pubblicate (di partenza nessuna)
 //        {"richiesteGiu": true}                  /richieste risponde 503 (il sito mostra l'errore con booking@)
@@ -121,7 +124,7 @@ const areaIniziale = () => ({
   checkin: new Map(),
 });
 
-const iniziale = () => ({ ritardo: {}, motivo: "Esaurita per queste date", motivoCodice: null, righeConCodice: false, passkey: false, condizioni: true, versioneCondizioni: "0.9-prova", caricamentiMax: 20, caricati: [], codiciMandati: [], online: true, esito: "confermata", siteTest: false, turnstile: null, errori: {}, anteprimaAttivo: true, legali: true, recensioni: { summaries: [], reviews: [] }, richiesteGiu: false, linkScaduto: false, bookings: [], calls: [], ricerche: [], richieste: [], accessi: [], counter: 0, contaRichieste: 0 });
+const iniziale = () => ({ funzioni: null, soccorso: null, segnalazioni: [], cambi: new Map(), cambioProblema: null, cambioPieno: false, ritardo: {}, motivo: "Esaurita per queste date", motivoCodice: null, righeConCodice: false, passkey: false, condizioni: true, versioneCondizioni: "0.9-prova", caricamentiMax: 20, caricati: [], codiciMandati: [], online: true, esito: "confermata", siteTest: false, turnstile: null, errori: {}, anteprimaAttivo: true, legali: true, recensioni: { summaries: [], reviews: [] }, richiesteGiu: false, linkScaduto: false, bookings: [], calls: [], ricerche: [], richieste: [], accessi: [], counter: 0, contaRichieste: 0 });
 
 // (P8) Area riservata di prova: un solo cliente inventato, con due noleggi e una fattura inventati.
 const CLIENTE_AREA = { email: "cliente.prova@example.test", name: "Cliente Di Prova" };
@@ -220,7 +223,7 @@ createServer(async (req, res) => {
     const v = state.area.codici.get(url.searchParams.get("email"));
     return v ? send(res, 200, { code: v.code, purpose: v.purpose }) : fail(res, 404, "not_found", "Nessun codice");
   }
-  if (p === "/__prova/stato") return send(res, 200, { caricati: state.caricati, codiciMandati: state.codiciMandati, checkin: [...state.area.checkin.entries()].map(([k, v]) => [k, { ...v, documenti: v.documenti.length }]), profili: [...state.area.profili.entries()], online: state.online, siteTest: state.siteTest, bookings: state.bookings, calls: state.calls, ricerche: state.ricerche, richieste: state.richieste, accessi: state.accessi, holds: [...state.holds.values()] });
+  if (p === "/__prova/stato") return send(res, 200, { caricati: state.caricati, codiciMandati: state.codiciMandati, checkin: [...state.area.checkin.entries()].map(([k, v]) => [k, { ...v, documenti: v.documenti.length }]), profili: [...state.area.profili.entries()], online: state.online, siteTest: state.siteTest, bookings: state.bookings, calls: state.calls, ricerche: state.ricerche, richieste: state.richieste, accessi: state.accessi, holds: [...state.holds.values()], segnalazioni: state.segnalazioni.map(({ impronte, ...r }) => ({ ...r, foto: impronte.length })), cambi: [...state.cambi.entries()] });
   if (p === "/__prova/link-accesso") {
     const v = [...state.linkArea.entries()].reverse().find(([, e]) => e === url.searchParams.get("email"));
     return v ? send(res, 200, { url: `${SITE}/area-riservata?accesso=${encodeURIComponent(v[0])}` }) : fail(res, 404, "not_found", "Nessun link");
@@ -469,6 +472,41 @@ createServer(async (req, res) => {
       A.documenti.push({ ...r.doc, chi });
       return send(res, 201, r.doc);
     }
+    // (1.0.264, §3sexies) Segnalazioni con foto.
+    const emergenza = { number: "112", text: "In caso di feriti chiama il 112.", roadsidePhone: state.soccorso };
+    const vistaSegnalazione = ({ chiave: _k, firma: _f, impronte, ...r }) => ({ ...r, photos: impronte.length });
+    if (path === "/member/segnalazioni" && state.funzioni) {
+      if (req.method === "GET") return send(res, 200, { enabled: state.funzioni.reports === true, emergency: emergenza, reports: [...state.segnalazioni].reverse().map(vistaSegnalazione) });
+      if (state.siteTest) return soloLettura();
+      if (!state.funzioni.reports) return fail(res, 503, "reports_unavailable", "Segnalazioni non attive");
+      const b = body ?? {};
+      const chiave = String(req.headers["idempotency-key"] ?? "");
+      if (!["guasto", "incidente", "danno", "multa", "altro"].includes(b.type) || String(b.message ?? "").length < 5 || (["guasto", "incidente"].includes(b.type) && typeof b.vehicleDrivable !== "boolean") || (b.type === "incidente" && typeof b.injuries !== "boolean")) return fail(res, 422, "invalid_data", "Dati non validi");
+      if (!/^[A-Za-z0-9_-]{8,80}$/.test(chiave)) return fail(res, 422, "idempotency_key_required", "Idempotency-Key mancante");
+      const prima = state.segnalazioni.find((x) => x.chiave === chiave);
+      if (prima) return prima.firma === JSON.stringify(b) ? send(res, 200, { report: vistaSegnalazione(prima), emergency: emergenza }) : fail(res, 422, "idempotency_mismatch", "Stessa chiave con dati diversi");
+      if (!noleggiArea("it").some((n) => n.code === b.reservationCode)) return fail(res, 404, "not_found", "Noleggio non trovato");
+      const r = { code: `RS-2026-${String(++state.contaRichieste).padStart(6, "0")}`, type: b.type, reservationCode: b.reservationCode, status: "ricevuta", urgent: b.vehicleDrivable === false || b.injuries === true, message: b.message, vehicleDrivable: b.vehicleDrivable ?? null, injuries: b.injuries ?? null, location: b.location ?? null, occurredAt: b.occurredAt ?? null, createdAt: new Date().toISOString(), impronte: [], chiave, firma: JSON.stringify(b) };
+      state.segnalazioni.push(r);
+      return send(res, 201, { report: vistaSegnalazione(r), emergency: emergenza });
+    }
+    const fotoDi = /^\/member\/segnalazioni\/([A-Z0-9-]+)\/foto$/.exec(path);
+    if (fotoDi && state.funzioni && req.method === "POST") {
+      if (!state.funzioni.reports) return fail(res, 503, "reports_unavailable", "Segnalazioni non attive");
+      const r = state.segnalazioni.find((x) => x.code === fotoDi[1]);
+      if (!r) return fail(res, 404, "not_found", "Segnalazione non trovata");
+      if (!binario || !/^(ffd8ff|89504e47|25504446)/.test(grezzo.subarray(0, 4).toString("hex"))) return fail(res, 415, "invalid_file_type", "Formato non ammesso");
+      if (state.fotoGiu > 0) {
+        state.fotoGiu--;
+        return fail(res, 503, "unavailable", "Servizio non disponibile");
+      }
+      const impronta = grezzo.toString("base64");
+      if (!r.impronte.includes(impronta)) {
+        if (r.impronte.length >= 8) return fail(res, 409, "too_many_photos", "Troppe foto");
+        r.impronte.push(impronta);
+      }
+      return send(res, 201, { report: vistaSegnalazione(r) });
+    }
     if (path === "/member/logout" && req.method === "POST") {
       state.sessioniArea.clear();
       A.sessioni.clear();
@@ -561,7 +599,18 @@ createServer(async (req, res) => {
   }
 
   if (path === "/config")
-    return send(res, 200, { branches, categories, extras, protections, oneWay: [], rules: { ...rules, onlineBooking: { enabled: state.online, live: false, mode: "test" } }, turnstileSiteKey: state.turnstile, siteTest: state.siteTest, lang: url.searchParams.get("lang") ?? "it" });
+    return send(res, 200, { branches, categories, extras, protections, oneWay: [], rules: { ...rules, onlineBooking: { enabled: state.online, live: false, mode: "test" } }, turnstileSiteKey: state.turnstile, siteTest: state.siteTest, ...(state.funzioni ? { features: { reports: state.funzioni.reports === true, monthlyPrices: state.funzioni.monthlyPrices === true } } : {}), lang: url.searchParams.get("lang") ?? "it" });
+  // (1.0.264, §3sexies) Canoni del mensile: importi inventati; la seconda categoria senza i dati facoltativi, OLB senza listino.
+  if (path === "/mensile" && state.funzioni) {
+    const sede = branches.find((x) => x.id === url.searchParams.get("branchId"));
+    if (!sede) return fail(res, 422, "invalid_branch", "Sede non disponibile");
+    const enabled = state.funzioni.monthlyPrices === true;
+    const riga = (c, altro) => ({ categoryId: c.id, code: c.code, name: c.name, exampleModels: c.exampleModels, isCommercial: c.isCommercial, minDays: 30, maxDays: null, ...altro });
+    return send(res, 200, { enabled, branchId: sede.id, startDate: url.searchParams.get("startDate"), categories: enabled && sede.code === "CAG" ? [
+      riga(categories[0], { kmIncludedPerMonth: 2000, extraKmCents: 15, prices: [{ minDays: 30, maxDays: 89, monthlyPriceCents: 61000 }, { minDays: 90, maxDays: null, monthlyPriceCents: 54900 }] }),
+      riga(categories[1], { kmIncludedPerMonth: null, extraKmCents: null, prices: [{ minDays: 30, maxDays: null, monthlyPriceCents: 72000 }] }),
+    ] : [] });
+  }
   if (["/search", "/quote", "/bookings"].includes(path) && req.method === "POST") {
     const prob = problemaViaggio(body ?? {});
     if (prob) return fail(res, ...prob);
@@ -602,7 +651,7 @@ createServer(async (req, res) => {
     return send(res, 200, { hold: holdView(h) });
   }
   // «La mia prenotazione» dal link di gestione (forma di GET /bookings/:code del gestionale).
-  const manage = /^\/bookings\/([A-Za-z0-9-]+)(\/cancel)?$/.exec(path);
+  const manage = /^\/bookings\/([A-Za-z0-9-]+)(\/cancel|\/modifica(?:\/preventivo)?)?$/.exec(path);
   if (manage && state.linkScaduto) return fail(res, 410, "link_expired", "Il link è scaduto: chiedine uno nuovo dalla pagina «Gestisci prenotazione»");
   if (manage) {
     const area = manage[1] === CODICE_AREA ? { code: CODICE_AREA, body: PRENOTAZIONE_AREA, totalCents: 24000, payNowCents: 24000, siteTest: false } : null;
@@ -616,7 +665,30 @@ createServer(async (req, res) => {
     };
     const c = categories.find((x) => x.id === b.categoryId) ?? categories[0];
     const q = quoteFor(b);
-    if (manage[2] && req.method === "POST") h.annullata = true;
+    if (manage[2] === "/cancel" && req.method === "POST") h.annullata = true;
+    // (1.0.264, §3sexies) Cambio date: solo una richiesta, la prenotazione resta com'è.
+    const richiesta = state.cambi.get(h.code);
+    const blocco = h.siteTest ? "site_test" : h.annullata ? "stato" : richiesta ? "richiesta_aperta" : (state.cambioBlocco ?? null);
+    if (manage[2]?.startsWith("/modifica")) {
+      if (!state.funzioni) return fail(res, 404, "not_found", "Risorsa inesistente");
+      const chiave = String(req.headers["idempotency-key"] ?? "");
+      const invia = manage[2] === "/modifica";
+      const ripetuta = invia && richiesta?.chiave === chiave;
+      if (!ripetuta) {
+        if (blocco === "site_test") return fail(res, 409, "site_test_change", "Prenotazione di prova");
+        if (blocco && (invia || blocco !== "richiesta_aperta")) return fail(res, 409, "change_not_possible", "Cambio date non possibile");
+        const prob = problemaViaggio({ ...b, pickupAt: body.pickupAt, returnAt: body.returnAt });
+        if (prob) return fail(res, ...prob);
+        if (+new Date(body.pickupAt) === +new Date(b.pickupAt) && +new Date(body.returnAt) === +new Date(b.returnAt)) return fail(res, 422, "no_change", "Le date sono uguali a quelle di adesso");
+      }
+      const nuova = state.cambioProblema ? null : quoteFor({ ...b, pickupAt: body.pickupAt, returnAt: body.returnAt });
+      const esito = { available: !state.cambioPieno, currentTotalCents: h.totalCents, quote: nuova, differenceCents: nuova ? nuova.totalCents - h.totalCents : null, problem: state.cambioProblema ? { code: state.cambioProblema, message: "Il prezzo lo conferma la sede" } : null, indicative: true };
+      if (!invia) return send(res, 200, esito);
+      if (!/^[A-Za-z0-9_-]{8,80}$/.test(chiave)) return fail(res, 422, "idempotency_key_required", "Idempotency-Key mancante");
+      const r = ripetuta ? richiesta : { code: `RS-2026-${String(++state.contaRichieste).padStart(6, "0")}`, status: "ricevuta", pickupAt: body.pickupAt, returnAt: body.returnAt, createdAt: new Date().toISOString(), chiave, message: body.message ?? null };
+      state.cambi.set(h.code, r);
+      return send(res, ripetuta ? 200 : 201, { ok: true, code: r.code, request: r, ...esito });
+    }
     const view = {
       code: h.code, state: h.annullata ? "annullata" : "confermata", status: h.annullata ? "annullata" : "confermata",
       customer: { firstName: b.customer?.firstName ?? null, lastName: b.customer?.lastName ?? null, email: b.customer?.email ?? null },
@@ -628,6 +700,7 @@ createServer(async (req, res) => {
       payment: null, paymentDueBy: null,
       cancellation: { possible: !h.annullata, free: true, penaltyCents: 0, refundCents: h.payNowCents, noticeHours: rules.cancellationNoticeHours }, cancelReason: h.annullata ? "Annullata dal cliente" : null,
       siteTest: h.siteTest,
+      ...(state.funzioni ? { change: { possible: !blocco, reason: blocco, message: blocco ? "Frase di prova del gestionale" : null, request: richiesta ? { code: richiesta.code, status: richiesta.status, pickupAt: richiesta.pickupAt, returnAt: richiesta.returnAt, createdAt: richiesta.createdAt } : null } } : {}),
     };
     if (manage[2]) return send(res, 200, { penaltyCents: 0, refundedCents: h.payNowCents, notRefundedCents: 0, booking: view });
     return send(res, 200, view);

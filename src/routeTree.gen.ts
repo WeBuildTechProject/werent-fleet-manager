@@ -76,6 +76,7 @@ import { Route as ApiPublicCronCargosRouteImport } from './routes/api/public/cro
 import { Route as ApiPublicCronNotificationsRouteImport } from './routes/api/public/cron/notifications'
 import { Route as ApiPublicStripeWebhookRouteImport } from './routes/api/public/stripe/webhook'
 import { Route as ApiSitoAreaDocumentiRouteImport } from './routes/api/sito/area/documenti'
+import { Route as ApiSitoAreaSegnalazioniRouteImport } from './routes/api/sito/area/segnalazioni'
 import { Route as LovableEmailAuthPreviewRouteImport } from './routes/lovable/email/auth/preview'
 import { Route as LovableEmailAuthWebhookRouteImport } from './routes/lovable/email/auth/webhook'
 import { Route as LovableEmailTransactionalPreviewRouteImport } from './routes/lovable/email/transactional/preview'
@@ -463,6 +464,11 @@ const ApiSitoAreaDocumentiRoute = ApiSitoAreaDocumentiRouteImport.update({
   path: '/api/sito/area/documenti',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiSitoAreaSegnalazioniRoute = ApiSitoAreaSegnalazioniRouteImport.update({
+  id: '/api/sito/area/segnalazioni',
+  path: '/api/sito/area/segnalazioni',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const LovableEmailAuthPreviewRoute = LovableEmailAuthPreviewRouteImport.update({
   id: '/lovable/email/auth/preview',
   path: '/lovable/email/auth/preview',
@@ -563,6 +569,7 @@ export interface FileRoutesByFullPath {
   '/api/public/cron/notifications': typeof ApiPublicCronNotificationsRoute
   '/api/public/stripe/webhook': typeof ApiPublicStripeWebhookRoute
   '/api/sito/area/documenti': typeof ApiSitoAreaDocumentiRoute
+  '/api/sito/area/segnalazioni': typeof ApiSitoAreaSegnalazioniRoute
   '/lovable/email/auth/preview': typeof LovableEmailAuthPreviewRoute
   '/lovable/email/auth/webhook': typeof LovableEmailAuthWebhookRoute
   '/lovable/email/transactional/preview': typeof LovableEmailTransactionalPreviewRoute
@@ -635,6 +642,7 @@ export interface FileRoutesByTo {
   '/api/public/cron/notifications': typeof ApiPublicCronNotificationsRoute
   '/api/public/stripe/webhook': typeof ApiPublicStripeWebhookRoute
   '/api/sito/area/documenti': typeof ApiSitoAreaDocumentiRoute
+  '/api/sito/area/segnalazioni': typeof ApiSitoAreaSegnalazioniRoute
   '/lovable/email/auth/preview': typeof LovableEmailAuthPreviewRoute
   '/lovable/email/auth/webhook': typeof LovableEmailAuthWebhookRoute
   '/lovable/email/transactional/preview': typeof LovableEmailTransactionalPreviewRoute
@@ -711,6 +719,7 @@ export interface FileRoutesById {
   '/api/public/cron/notifications': typeof ApiPublicCronNotificationsRoute
   '/api/public/stripe/webhook': typeof ApiPublicStripeWebhookRoute
   '/api/sito/area/documenti': typeof ApiSitoAreaDocumentiRoute
+  '/api/sito/area/segnalazioni': typeof ApiSitoAreaSegnalazioniRoute
   '/lovable/email/auth/preview': typeof LovableEmailAuthPreviewRoute
   '/lovable/email/auth/webhook': typeof LovableEmailAuthWebhookRoute
   '/lovable/email/transactional/preview': typeof LovableEmailTransactionalPreviewRoute
@@ -787,6 +796,7 @@ export interface FileRouteTypes {
     | '/api/public/cron/notifications'
     | '/api/public/stripe/webhook'
     | '/api/sito/area/documenti'
+    | '/api/sito/area/segnalazioni'
     | '/lovable/email/auth/preview'
     | '/lovable/email/auth/webhook'
     | '/lovable/email/transactional/preview'
@@ -859,6 +869,7 @@ export interface FileRouteTypes {
     | '/api/public/cron/notifications'
     | '/api/public/stripe/webhook'
     | '/api/sito/area/documenti'
+    | '/api/sito/area/segnalazioni'
     | '/lovable/email/auth/preview'
     | '/lovable/email/auth/webhook'
     | '/lovable/email/transactional/preview'
@@ -934,6 +945,7 @@ export interface FileRouteTypes {
     | '/api/public/cron/notifications'
     | '/api/public/stripe/webhook'
     | '/api/sito/area/documenti'
+    | '/api/sito/area/segnalazioni'
     | '/lovable/email/auth/preview'
     | '/lovable/email/auth/webhook'
     | '/lovable/email/transactional/preview'
@@ -961,6 +973,7 @@ export interface RootRouteChildren {
   ApiPublicCronNotificationsRoute: typeof ApiPublicCronNotificationsRoute
   ApiPublicStripeWebhookRoute: typeof ApiPublicStripeWebhookRoute
   ApiSitoAreaDocumentiRoute: typeof ApiSitoAreaDocumentiRoute
+  ApiSitoAreaSegnalazioniRoute: typeof ApiSitoAreaSegnalazioniRoute
   LovableEmailAuthPreviewRoute: typeof LovableEmailAuthPreviewRoute
   LovableEmailAuthWebhookRoute: typeof LovableEmailAuthWebhookRoute
   LovableEmailTransactionalPreviewRoute: typeof LovableEmailTransactionalPreviewRoute
@@ -1439,6 +1452,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiSitoAreaDocumentiRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/sito/area/segnalazioni': {
+      id: '/api/sito/area/segnalazioni'
+      path: '/api/sito/area/segnalazioni'
+      fullPath: '/api/sito/area/segnalazioni'
+      preLoaderRoute: typeof ApiSitoAreaSegnalazioniRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/lovable/email/auth/preview': {
       id: '/lovable/email/auth/preview'
       path: '/lovable/email/auth/preview'
@@ -1659,6 +1679,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicCronNotificationsRoute: ApiPublicCronNotificationsRoute,
   ApiPublicStripeWebhookRoute: ApiPublicStripeWebhookRoute,
   ApiSitoAreaDocumentiRoute: ApiSitoAreaDocumentiRoute,
+  ApiSitoAreaSegnalazioniRoute: ApiSitoAreaSegnalazioniRoute,
   LovableEmailAuthPreviewRoute: LovableEmailAuthPreviewRoute,
   LovableEmailAuthWebhookRoute: LovableEmailAuthWebhookRoute,
   LovableEmailTransactionalPreviewRoute: LovableEmailTransactionalPreviewRoute,

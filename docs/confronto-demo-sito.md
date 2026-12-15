@@ -29,7 +29,7 @@ confermati, niente dati aziendali inventati, recensioni solo vere.
 | Home: «Business −15 %», «24 ore», «48 ore», km illimitati | diverso per scelta | Numeri e promesse non confermati dal gestionale |
 | Furgoni: testata, categorie, usi con foto, vantaggi, domande | presente | Categorie e patenti dal gestionale; niente misure inventate |
 | Mensile: testata, per chi è, come funziona, domande | presente | |
-| Mensile: pacchetti chilometri, canoni e prenotazione online | mancante | Serve un'API del mensile. Per ora richiesta di preventivo |
+| Mensile: pacchetti chilometri, canoni e prenotazione online | in parte | Canoni del listino quando il gestionale (1.0.264) li accende; niente pacchetti né prenotazione, si chiede un preventivo |
 | Sedi: elenco e pagina di ogni sede | presente | Aggiunti ricerca con la sede già scelta e punto d'incontro (se lo staff lo scrive) |
 | Aziende: testata, vantaggi, schede con foto, domande, richiesta | presente | Senza percentuali né «attivo in 24 ore» |
 | Aziende: registrazione e area Business (riepilogo, noleggi, fatture, persone) | mancante | Serve l'API. La pagina dice che l'area è in preparazione |
@@ -65,7 +65,7 @@ confermati, niente dati aziendali inventati, recensioni solo vere.
 | Registrati | presente | |
 | Area: panoramica con numeri e ricerca | presente | Aggiunti numeri e ricerca |
 | Area: prenotazioni, dati, documenti, fatture, sicurezza | presente | Ogni scheda ha la sua foto |
-| Area: segnalazioni | mancante | La scheda c'è e dice cosa fare e chi chiamare; l'invio dal sito chiede una API |
+| Area: segnalazioni | presente | Modulo con foto quando il gestionale (1.0.264) ha la funzione accesa; altrimenti cosa fare e chi chiamare |
 | Area: elimina account | mancante | Serve una decisione privacy e una API |
 | Gestisci prenotazione | presente | Si chiede il link per email. Aggiunto «Cosa puoi fare» |
 | Gestisci: cambio di date | mancante | Serve una API. Si chiede alla sede |

@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 // Prezzi nella pagina (15/12/2026): qui le funzioni del server con il gestionale finto; nel browser c'è scripts/prova-prezzi.mjs.
 const { api, passa } = vi.hoisted(() => ({ api: vi.fn(), passa: vi.fn((_ambito: string) => true) }));
 vi.mock("@tanstack/react-start", () => ({
+  createServerOnlyFn: (f: unknown) => f,
   createServerFn: () => {
     const b = { inputValidator: () => b, handler: (h: unknown) => h };
     return b;
