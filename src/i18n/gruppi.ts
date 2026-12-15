@@ -65,20 +65,9 @@ export const CHIAVI_BLOCCHI = [
   "in_arrivo",
 ] as const;
 
-/** (P12) Modulo di richiesta (aziende, partner, mensile, lavoro, contatti): campi, esito, errori. */
-export const CHIAVI_RICHIESTA = ["sito.richiesta.", "sito.errori.turnstile_failed"] as const;
-
-/** Home completa (P4). */
-export const CHIAVI_HOME = [
-  ...CHIAVI_RICERCA,
-  ...CHIAVI_BLOCCHI,
-  "aggiornaMeta.noleggio_auto",
-  "h1_auto",
-  "mottoTesti.noleggio_auto_di_qualita_a",
-  "mottoHTML.il_prezzo_totale_prima_di",
-  "altSfondo.immagine_illustrativa_suv_a_noleggio",
-  "riquadriV4HTML.",
-  "altriProdottiHTML.oltre_il_noleggio",
+/** (notte del 15/12/2026) Blocchi ricchi delle vetrine: src/components/sito/vetrina.tsx. */
+export const CHIAVI_VETRINA = [
+  "altriProdottiHTML.",
   "r_app_",
   "bf_btn",
   "servizi_t",
@@ -87,37 +76,106 @@ export const CHIAVI_HOME = [
   "s_business",
   "s_business_p",
   "serviziHTML.",
-  "sito.home.",
+  "sito.home.first_riga",
+  "sito.home.first_btn",
   "sito.servizi.",
+  "sito.vetrina.",
+  "aiuto_box_t",
+  "aiuto_box_p",
+  "aiuto_ph",
+  "cerca",
+  "domande_titolo",
+  "domandeHomeHTML.",
+  "serve_",
+  "sito.furgoni.serve_",
+  "q1",
+  "q2",
+  "q3",
+  "q4",
+  "q5",
+  "q6",
+  "q8",
+  "qm7",
+  "qm8",
+  "schedaAuto.automatico",
+  "schedaAuto.manuale",
+  "plurale.posti.",
   "sito.recensioni.",
+  "recensioniHTML.recensioni_precedenti",
+  "recensioniHTML.recensioni_successive",
+  // Risposte delle domande frequenti e domande veloci: gli articoli del centro aiuto.
+  "sito.aiuto_art.cancellazione.",
+  "sito.aiuto_art.pagamento.",
+  "sito.aiuto_art.categoria.",
+  "sito.aiuto_art.cauzione.",
+  "sito.aiuto_art.eta.",
+  "sito.aiuto_art.carte.",
+  "sito.aiuto_art.documenti-ritiro.",
+  "sito.aiuto_art.danni.titolo",
+  "sito.aiuto_art.volo-ritardo.titolo",
+] as const;
+
+/** (P12) Modulo di richiesta (aziende, partner, mensile, lavoro, contatti): campi, esito, errori. */
+export const CHIAVI_RICHIESTA = ["sito.richiesta.", "sito.errori.turnstile_failed"] as const;
+
+/** Home completa (P4). */
+export const CHIAVI_HOME = [
+  ...CHIAVI_RICERCA,
+  ...CHIAVI_BLOCCHI,
+  ...CHIAVI_VETRINA,
+  "aggiornaMeta.noleggio_auto",
+  "h1_auto",
+  "mottoTesti.noleggio_auto_di_qualita_a",
+  "mottoHTML.il_prezzo_totale_prima_di",
+  "altSfondo.immagine_illustrativa_suv_a_noleggio",
+  "riquadriV4HTML.",
+  "sito.home.",
 ] as const;
 
 /** Furgoni (P4). */
 export const CHIAVI_FURGONI = [
   ...CHIAVI_RICERCA,
   ...CHIAVI_BLOCCHI,
+  ...CHIAVI_VETRINA,
+  "sito.aziende.proposta_t",
+  "sito.aiuto_art.furgoni-patente.",
   "h1_furgoni",
   "mottoTesti.noleggio_furgoni_di_qualita_a",
   "mottoHTML.il_prezzo_totale_prima_di",
   "altSfondo.immagine_illustrativa_furgone_a_noleggio",
   "furgoniSezioniHTML.",
   "riquadriV4HTML.",
-  "bf_btn",
-  "serve_",
-  "schedaAuto.",
-  "plurale.posti.",
   "sito.furgoni.",
 ] as const;
 
-export const CHIAVI_MENSILE = [...CHIAVI_BLOCCHI, ...CHIAVI_RICHIESTA, "h1_mensile", "mottoTesti.noleggio_mensile_di_qualita_a", "sito.mensile."] as const;
-export const CHIAVI_SEDI = [...CHIAVI_RICERCA, ...CHIAVI_BLOCCHI, "sedeContattoHTML.", "sito.sedi.", "sito.recensioni."] as const;
+export const CHIAVI_MENSILE = [
+  ...CHIAVI_BLOCCHI,
+  ...CHIAVI_VETRINA,
+  ...CHIAVI_RICHIESTA,
+  "h1_mensile",
+  "mottoTesti.noleggio_mensile_di_qualita_a",
+  "mensileSezioniHTML.scegli_l_auto_o_il",
+  "sito.mensile.",
+  "sito.aiuto_art.mensile-come.",
+  "sito.aiuto_art.mensile-incluso.",
+  "sito.aiuto_art.mensile-chiudere.",
+] as const;
+export const CHIAVI_SEDI = [
+  ...CHIAVI_RICERCA,
+  ...CHIAVI_BLOCCHI,
+  ...CHIAVI_VETRINA,
+  "mottoTesti.noleggio_auto_di_qualita_a",
+  "mottoHTML.il_prezzo_totale_prima_di",
+  "sedeContattoHTML.",
+  "sito.sedi.",
+] as const;
 export const CHIAVI_CONTATTI = [...CHIAVI_BLOCCHI, ...CHIAVI_RICHIESTA, "paginaContatti.", "sito.contatti.", "sito.sedi."] as const;
-export const CHIAVI_CHI_SIAMO = [...CHIAVI_BLOCCHI, "paginaChiSiamo.", "sito.chi_siamo."] as const;
+export const CHIAVI_CHI_SIAMO = [...CHIAVI_BLOCCHI, "paginaChiSiamo.", "sito.chi_siamo.", "mottoHTML.il_prezzo_totale_prima_di", "schedaAuto.", "plurale.posti.", "sito.vetrina.categorie"] as const;
 export const CHIAVI_LAVORA = [...CHIAVI_BLOCCHI, ...CHIAVI_RICHIESTA, "paginaLavora.", "sito.lavora."] as const;
-export const CHIAVI_AZIENDE = [...CHIAVI_BLOCCHI, ...CHIAVI_RICHIESTA, "paginaAziende.", "h1_aziende", "sito.aziende."] as const;
-export const CHIAVI_PARTNER = [...CHIAVI_BLOCCHI, ...CHIAVI_RICHIESTA, "paginaPartner.", "sito.partner."] as const;
-export const CHIAVI_FIRST = [...CHIAVI_BLOCCHI, "sito.first."] as const;
-export const CHIAVI_APP = [...CHIAVI_BLOCCHI, "paginaApp.", "sito.app."] as const;
+export const CHIAVI_AZIENDE = [...CHIAVI_BLOCCHI, ...CHIAVI_RICHIESTA, "paginaAziende.", "h1_aziende", "sito.aziende.", "sito.partner.prezzo_t", "mottoHTML.il_prezzo_totale_prima_di", "q6", "sito.aiuto_art.fattura-elettronica.", "sito.aiuto_art.carte.", "sito.aiuto_art.eta.", "sito.aiuto_art.documenti-ritiro.", "sito.aiuto_art.altra-sede.", "sito.aiuto_art.cancellazione."] as const;
+export const CHIAVI_PARTNER = [...CHIAVI_BLOCCHI, ...CHIAVI_RICHIESTA, "paginaPartner.", "sito.partner.", "pt_tipi.", "sito.aziende.sedi_t"] as const;
+export const CHIAVI_FIRST = [...CHIAVI_BLOCCHI, "sito.first.", "sito.registrati.titolo"] as const;
+export const CHIAVI_APP = [...CHIAVI_BLOCCHI, "paginaApp.", "sito.app.", "mockTelefonoHTML."] as const;
 
 /** Percorso di prenotazione (P5). */
 export const CHIAVI_PRENOTA = [
@@ -137,6 +195,9 @@ export const CHIAVI_PRENOTA = [
   "plurale.posti.",
   "plurale.valigie.",
   "sito.prenota.",
+  "sito.riga.",
+  "rendiPagina.serve_aiuto",
+  "rendiPagina.parla_con_la_sede_al",
   "sito.errori.",
   "sito.prova.",
 ] as const;
@@ -145,6 +206,8 @@ export const CHIAVI_PRENOTA = [
 export const CHIAVI_ESITO = [
   "paginaConferma.",
   "sito.esito.",
+  "sito.riga.",
+  "plurale.giorni.",
   "sito.gestisci.",
   "sito.errori.",
   "sito.prova.",
@@ -207,7 +270,11 @@ export const CHIAVI_LEGALI = [
 export const CHIAVI_GESTISCI = [
   ...CHIAVI_BLOCCHI,
   "sito.gestisci_cerca.",
-  "paginaGestisci.numero_di_prenotazione",
+  "paginaGestisci.",
+  "paginaCheckin.nome_data_di_nascita_e",
+  "altriProdottiHTML.patente",
+  "altriProdottiHTML.dati_del_conducente",
+  "serve_2_t",
   "gestisciHTML.cerca_un_altra_prenotazione",
   "sito.prenota.email",
   "sito.errori.",
@@ -218,6 +285,11 @@ export const CHIAVI_GESTISCI = [
 /** Area cliente, accesso, registrazione e check-in online (P8, P11): pagine private, testi solo del sito. */
 export const CHIAVI_AREA = [
   ...CHIAVI_BLOCCHI,
+  // Ricerca nella panoramica e riquadri dell'accesso (notte del 15/12/2026)
+  ...CHIAVI_RICERCA,
+  "altriModiHTML.",
+  "sito.home.mensile_riga",
+  "sito.home.aziende_riga",
   "sito.area.",
   "sito.accedi.",
   "sito.registrati.",

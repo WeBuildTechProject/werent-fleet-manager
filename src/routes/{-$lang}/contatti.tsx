@@ -46,8 +46,16 @@ function Pagina() {
   );
 }
 
+/** Le quattro risposte della demo. */
+const RAPIDE = [
+  ["/aiuto/cancellazione", "m_canc", "cal"],
+  ["/aiuto/cauzione", "m_cauzione", "carta"],
+  ["/checkin", "m_checkin", "checkin"],
+  ["/aiuto/danni", "m_danni", "scudo"],
+] as const;
+
 function Contenuto({ config }: { config: WConfig | null }) {
-  const { t, info } = useLingua();
+  const { t, info, percorso } = useLingua();
   const elenco = new Intl.ListFormat(info.locale, { type: "conjunction" });
   return (
     <main id="contenuto" tabIndex={-1}>
@@ -90,6 +98,24 @@ function Contenuto({ config }: { config: WConfig | null }) {
         ) : (
           <SediNonDisponibili />
         )}
+      </Sezione>
+      <Sezione id="t-rapide" titolo={t("paginaContatti.risposte_rapide")}>
+        <ul className="rapide">
+          {RAPIDE.map(([href, chiave, icona]) => (
+            <li key={href}>
+              <a href={percorso(href)}>
+                <Icona nome={icona} />
+                <b>{t(chiave)}</b>
+                <Icona nome="dx" />
+              </a>
+            </li>
+          ))}
+        </ul>
+        <p>
+          <a className="sezione__link" href={percorso("/aiuto")}>
+            {t("paginaContatti.vai_al_centro_aiuto")}
+          </a>
+        </p>
       </Sezione>
       <Sezione id="t-societa" titolo={t("sito.contatti.societa_t")}>
         <dl className="orari">

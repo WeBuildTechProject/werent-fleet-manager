@@ -4,9 +4,9 @@
  */
 import { createFileRoute } from "@tanstack/react-router";
 
-import { AiutoBox, Carta, Sezione, TestaPagina } from "@/components/sito/blocchi";
+import { AiutoBox, Sezione, TestaPagina } from "@/components/sito/blocchi";
 import { precaricaFotoLarga } from "@/components/sito/foto";
-import { Icona } from "@/components/sito/icona";
+import { Passi, Punti, SchedeFoto, Vantaggi } from "@/components/sito/vetrina";
 import { LinguaProvider, useLingua } from "@/i18n/contesto";
 import { CHIAVI_PARTNER } from "@/i18n/gruppi";
 import { creaTraduttore } from "@/i18n/risolvi";
@@ -15,7 +15,17 @@ import { datiPagina } from "@/lib/sito/pagina";
 import { ModuloRichiesta } from "@/components/sito/modulo-richiesta";
 import type { WConfig } from "@/lib/werent-booking.functions";
 
-const FOTO = "pt-studio";
+const FOTO = "partner-villa";
+
+/** Le sei categorie della demo, con la loro foto. */
+const TIPI = [
+  ["hotel", "pt-hotel"],
+  ["host", "pt-host"],
+  ["agenzia", "pt-agenzia"],
+  ["officina", "pt-officina"],
+  ["studio", "pt-studio"],
+  ["altro", "pt-eventi"],
+] as const;
 
 export const Route = createFileRoute("/{-$lang}/partner")({
   loader: ({ params }) => datiPagina(params.lang, CHIAVI_PARTNER),
@@ -46,34 +56,39 @@ function Contenuto({ config }: { config: WConfig | null }) {
   const { t } = useLingua();
   return (
     <main id="contenuto" tabIndex={-1}>
-      <TestaPagina foto={FOTO} titolo={t("paginaPartner.il_noleggio_per_gli_ospiti")} sotto={t("sito.partner.sotto")}>
+      <TestaPagina
+        foto={FOTO}
+        titolo={t("paginaPartner.il_noleggio_per_gli_ospiti")}
+        sotto={t("sito.partner.sotto")}
+        sopra={<span className="bollo">WeRent Partner</span>}
+        sottoAzioni={<Punti voci={[t("paginaPartner.condizioni_in_un_contratto_scritto"), t("sito.aziende.sedi_t")]} />}
+      >
         <a className="btn btn--primario btn--grande" href="#t-inizia">
-          <Icona nome="posta" />
-          {t("sito.partner.scrivici")}
+          {t("paginaPartner.candidati_come_partner")}
         </a>
       </TestaPagina>
       <Sezione id="t-chi" titolo={t("paginaPartner.per_chi_e")}>
-        <div className="griglia-3">
-          <Carta icona="palazzo" titolo={t("sito.partner.hotel_t")} testo={t("sito.partner.hotel_p")} />
-          <Carta icona="chiave" titolo={t("sito.partner.host_t")} testo={t("sito.partner.host_p")} />
-          <Carta icona="aereo" titolo={t("sito.partner.agenzie_t")} testo={t("sito.partner.agenzie_p")} />
-        </div>
+        <SchedeFoto
+          voci={TIPI.map(([tipo, foto]) => ({ foto, titolo: t(`pt_tipi.${tipo}.2`), testo: t(`pt_tipi.${tipo}.4`) }))}
+        />
       </Sezione>
-      <Sezione id="t-clienti" titolo={t("paginaPartner.cosa_trovano_i_tuoi_clienti")} variante="grigia">
-        <ul className="elenco-spunte">
-          <li>
-            <Icona nome="check" />
-            <span>{t("sito.partner.c1")}</span>
-          </li>
-          <li>
-            <Icona nome="check" />
-            <span>{t("sito.partner.c2")}</span>
-          </li>
-          <li>
-            <Icona nome="check" />
-            <span>{t("sito.partner.c3")}</span>
-          </li>
-        </ul>
+      <Sezione id="t-come" titolo={t("paginaPartner.come_funziona")} variante="grigia">
+        <Passi
+          voci={[
+            [t("paginaPartner.ti_candidi_online"), t("paginaPartner.la_tua_attivita_cosa_fai")],
+            [t("sito.partner.passo2_t"), t("sito.partner.passo2")],
+            [t("sito.partner.passo3_t"), t("sito.partner.passo3")],
+          ]}
+        />
+      </Sezione>
+      <Sezione id="t-clienti" titolo={t("paginaPartner.cosa_trovano_i_tuoi_clienti")} variante="scura">
+        <Vantaggi
+          voci={[
+            ["euro", t("sito.partner.prezzo_t"), t("sito.partner.c1")],
+            ["aereo", t("sito.partner.aeroporto_t"), t("sito.partner.c2")],
+            ["globo", t("sito.partner.lingua_t"), t("sito.partner.c3")],
+          ]}
+        />
       </Sezione>
       <ModuloRichiesta tipo="partner" config={config} id="t-inizia" titolo={t("paginaPartner.vuoi_iniziare")} sotto={t("sito.partner.inizia")} />
       <AiutoBox />

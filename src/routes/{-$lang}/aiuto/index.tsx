@@ -3,9 +3,10 @@
  * riquadro «Non hai trovato la risposta?». Testi e regole: src/lib/sito/aiuto.ts (numeri solo da `/config`).
  */
 import { createFileRoute } from "@tanstack/react-router";
-import { useId } from "react";
+import { useEffect, useId } from "react";
 
 import { CampoAiuto, GrigliaCategorie, RisultatiAiuto, hrefArticolo, useRicercaAiuto } from "@/components/sito/aiuto";
+import { FotoLarga } from "@/components/sito/foto";
 import { Icona } from "@/components/sito/icona";
 import { LinguaProvider, useLingua } from "@/i18n/contesto";
 import { CHIAVI_AIUTO } from "@/i18n/gruppi";
@@ -44,10 +45,19 @@ function Contenuto({ config }: { config: WConfig | null }) {
   const { t, percorso } = useLingua();
   const { q, setQ, risultati } = useRicercaAiuto(config);
   const id = useId();
+  // Parole arrivate dal riquadro «Centro aiuto» delle vetrine (`/aiuto?q=…`): si leggono dopo il montaggio, così il
+  // primo disegno è uguale a quello del server.
+  useEffect(() => {
+    const chieste = new URLSearchParams(window.location.search).get("q");
+    if (chieste) setQ(chieste.slice(0, 120));
+  }, [setQ]);
   const cercando = q.trim() !== "";
   return (
     <main id="contenuto" tabIndex={-1} className="aiuto-pagina">
-      <section className="testa-pagina testa-pagina--senza-foto aiuto-testa" aria-labelledby="t-pagina">
+      <section className="testa-pagina aiuto-testa" aria-labelledby="t-pagina">
+        <div className="testa-pagina__foto" aria-hidden="true">
+          <FotoLarga nome="aiuto-banco" />
+        </div>
         <div className="contenitore testa-pagina__dentro">
           <h1 id="t-pagina">{t("paginaAiuto.centro_aiuto")}</h1>
           <p className="testa-pagina__sotto">{t("paginaAiuto.risposte_su_prenotazione_ritiro_pagament")}</p>

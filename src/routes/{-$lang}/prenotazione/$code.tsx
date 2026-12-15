@@ -20,7 +20,9 @@ import { company } from "@/lib/company";
 import { euro } from "@/lib/sito/formati";
 import { useLinguaDelPercorso } from "@/lib/sito/lingua-esito";
 import { datiPagina } from "@/lib/sito/pagina";
-import { eCodiceProva, fotoCategoria } from "@/lib/sito/prenotazione";
+import { eCodiceProva, fotoCategoria, hrefTelefono } from "@/lib/sito/prenotazione";
+import { scaricaCalendario } from "@/lib/sito/calendario";
+import { nomeRiga } from "@/lib/sito/righe";
 import { safeCheckoutUrl } from "@/lib/werent-ui";
 import { werentBooking, werentCancel, type WBookingView } from "@/lib/werent-booking.functions";
 
@@ -60,7 +62,7 @@ const STATI = ["in_attesa_pagamento", "confermata", "richiesta", "in_preparazion
 function Prenotazione() {
   const { code } = Route.useParams();
   const { t: gettone, esito } = Route.useSearch();
-  const { t, lingua, info, percorso } = useLingua();
+  const { t, tp, lingua, info, percorso } = useLingua();
   const quando = useIstante();
   const testoErrore = useTestoErrore();
   const qc = useQueryClient();
@@ -127,6 +129,10 @@ function Prenotazione() {
   const prova = Boolean(b.siteTest) || eCodiceProva(b.code);
   const attesa = b.state === "in_attesa_pagamento";
   const annullata = b.state === "annullata";
+  // Passi successivi solo per una prenotazione confermata, vera e non ancora iniziata.
+  const inArrivo = b.state === "confermata" && new Date(b.pickup.at).getTime() > Date.now();
+  const telSede = b.pickup.branch.phone;
+  const mappa = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${b.pickup.branch.name} ${b.pickup.branch.address}`)}`;
   const stato = STATI.includes(b.state) ? t(`sito.gestisci.stato.${b.state}`) : b.state;
 
   const annulla = async () => {
@@ -197,7 +203,7 @@ function Prenotazione() {
           <dl className="righe">
             {b.lines.map((l, i) => (
               <div key={i} className={l.totalCents < 0 ? "righe--sconto" : undefined}>
-                <dt>{l.label}</dt>
+                <dt>{nomeRiga(l, lingua, t, tp)}</dt>
                 <dd>{euro(l.totalCents, info.locale)}</dd>
               </div>
             ))}
@@ -243,6 +249,57 @@ function Prenotazione() {
         </div>
       </article>
 
+      {inArrivo ? (
+        <section className="blocco" aria-labelledby="t-adesso">
+          <h2 id="t-adesso" style={{ margin: 0, fontSize: 21 }}>
+            {t("paginaConferma.cosa_succede_adesso")}
+          </h2>
+          <ol className="passi-numerati">
+            <li>
+              <h3>{t("paginaConferma.controlla_l_email")}</h3>
+              <p>{t("paginaConferma.trovi_il_numero_di_prenotazione")}</p>
+            </li>
+            <li>
+              <h3>{t("paginaConferma.fai_il_check_in_online")}</h3>
+              <p>{t("paginaConferma.dati_del_conducente_e_foto")}</p>
+              {prova ? null : (
+                <a className="btn btn--primario btn--piccolo" style={{ marginTop: 12 }} href={`${percorso(`/checkin/${encodeURIComponent(b.code)}`)}?t=${encodeURIComponent(gettone)}`}>
+                  {t("paginaConferma.check_in_online")}
+                </a>
+              )}
+            </li>
+            <li>
+              <h3>{t("ritiro")}</h3>
+              <p>
+                {b.pickup.branch.name}, {quando(b.pickup.at)}
+              </p>
+            </li>
+          </ol>
+          <div className="testa-pagina__azioni" style={{ marginTop: 0 }}>
+            <button
+              type="button"
+              className="btn btn--contorno"
+              onClick={() =>
+                scaricaCalendario({
+                  codice: b.code,
+                  titolo: `WeRent · ${t("ritiro")} ${b.code}`,
+                  luogo: `${b.pickup.branch.name}, ${b.pickup.branch.address}`,
+                  dal: b.pickup.at,
+                  al: b.return.at,
+                })
+              }
+            >
+              <Icona nome="cal" />
+              {t("paginaConferma.aggiungi_al_calendario")}
+            </button>
+            <a className="btn btn--contorno" href={mappa} target="_blank" rel="noreferrer">
+              <Icona nome="pin" />
+              {t("paginaConferma.dove_ci_incontriamo")}
+            </a>
+          </div>
+        </section>
+      ) : null}
+
       <section className="blocco" aria-labelledby="t-ritiro">
         <h2 id="t-ritiro" style={{ margin: 0, fontSize: 21 }}>
           {t("paginaConferma.cosa_portare")}
@@ -271,7 +328,7 @@ function Prenotazione() {
             <Icona nome="wa" />
             WhatsApp
           </a>
-          <a className="btn btn--contorno" href={company.phoneHref}>
+          <a className="btn btn--contorno" href={telSede ? hrefTelefono(telSede) : company.phoneHref}>
             <Icona nome="tel" />
             {t("paginaContatti.chiama")}
           </a>

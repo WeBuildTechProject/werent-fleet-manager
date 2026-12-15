@@ -1,7 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   Outlet,
-  Link,
   createRootRouteWithContext,
   useRouter,
   useRouterState,
@@ -13,6 +12,7 @@ import { useEffect, type ReactNode } from "react";
 import { CookieBanner } from "@/components/cookie-banner";
 import { JsonLd } from "@/components/json-ld";
 import { NastroAnteprima } from "@/components/sito/nastro";
+import { PaginaErrore } from "@/components/sito/pagina-errore";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 import { WhatsappFab } from "@/components/whatsapp-fab";
@@ -29,25 +29,7 @@ import ogDefaultImage from "../assets/og-default.jpg";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 
 function NotFoundComponent() {
-  return (
-    <div className="flex min-h-[70vh] items-center justify-center bg-background px-4">
-      <div className="max-w-md text-center">
-        <h1 className="font-display text-7xl text-foreground">404</h1>
-        <h2 className="mt-4 text-xl font-semibold text-foreground">Pagina non trovata</h2>
-        <p className="mt-2 text-sm text-muted-foreground">
-          La pagina che cerchi non esiste o è stata spostata.
-        </p>
-        <div className="mt-6">
-          <Link
-            to="/"
-            className="inline-flex items-center justify-center rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90"
-          >
-            Torna alla home
-          </Link>
-        </div>
-      </div>
-    </div>
-  );
+  return <PaginaErrore tipo="404" conLogo />;
 }
 
 // Dal router 1.170.42 l'errore arriva con tipo «unknown» (può essere qualsiasi cosa lanciata):
@@ -60,33 +42,14 @@ function ErrorComponent({ error, reset }: { error: unknown; reset: () => void })
   }, [error]);
 
   return (
-    <div className="flex min-h-[70vh] items-center justify-center bg-background px-4">
-      <div className="max-w-md text-center">
-        <h1 className="text-xl font-semibold tracking-tight text-foreground">
-          Questa pagina non si è caricata
-        </h1>
-        <p className="mt-2 text-sm text-muted-foreground">
-          Si è verificato un errore. Puoi riprovare o tornare alla home.
-        </p>
-        <div className="mt-6 flex flex-wrap justify-center gap-2">
-          <button
-            onClick={() => {
-              router.invalidate();
-              reset();
-            }}
-            className="inline-flex items-center justify-center rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90"
-          >
-            Riprova
-          </button>
-          <a
-            href="/"
-            className="inline-flex items-center justify-center rounded-full border border-input bg-background px-5 py-2.5 text-sm font-semibold text-foreground transition-colors hover:bg-accent"
-          >
-            Home
-          </a>
-        </div>
-      </div>
-    </div>
+    <PaginaErrore
+      tipo="errore"
+      conLogo
+      riprova={() => {
+        void router.invalidate();
+        reset();
+      }}
+    />
   );
 }
 
@@ -183,7 +146,9 @@ function RootComponent() {
   // WhatsApp fab del sito principale, per restare focalizzate sulla
   // conversione (niente distrazioni di navigazione, come da best practice PPC).
   const isLandingPage = pathname.startsWith("/noleggio-");
-  const isNewDesign = eNuovaGrafica(pathname);
+  // (notte del 15/12/2026) Indirizzo che non esiste: la pagina 404 ha già la sua testata, niente cornice di prima.
+  const nonTrovata = useRouterState({ select: (s) => s.matches.some((m) => m.status === "notFound" || (m as { globalNotFound?: boolean }).globalNotFound) });
+  const isNewDesign = eNuovaGrafica(pathname) || nonTrovata;
   // I componenti di prima (avviso dei cookie) conoscono solo italiano e inglese: nelle pagine nuove seguono la
   // lingua dell'indirizzo (italiano se it, altrimenti inglese).
   const pageLang = linguaDaPercorso(pathname);

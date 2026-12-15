@@ -56,20 +56,22 @@
   /* ---------- fascia motto (verde) ---------- */
   .motto {
     background:
-      radial-gradient(60% 140% at 90% 110%, rgba(185, 229, 200, 0.22) 0%, rgba(185, 229, 200, 0) 60%),
-      var(--primario);
+      radial-gradient(90% 60% at 50% 0%, rgba(185, 229, 200, 0.18) 0%, rgba(185, 229, 200, 0) 70%),
+      linear-gradient(180deg, var(--primario) 0%, #22392b 100%);
     color: #fff;
   }
   .motto__dentro {
-    padding-block: clamp(48px, 7vw, 96px);
+    padding-block: clamp(44px, 5.6vw, 92px) clamp(40px, 4.6vw, 72px);
     display: grid;
-    gap: 20px;
+    justify-items: center;
+    gap: 16px;
+    text-align: center;
   }
   .motto__frase {
     margin: 0;
     font-family: var(--font-display);
-    font-size: clamp(38px, 7vw, 96px);
-    line-height: 0.94;
+    font-size: clamp(30px, 4.9vw, 74px);
+    line-height: 1;
     font-weight: 800;
     letter-spacing: -0.03em;
     text-transform: uppercase;
@@ -80,17 +82,9 @@
   }
   .motto__riga {
     margin: 0;
-    max-width: 34ch;
-    font-size: clamp(17px, 1.6vw, 21px);
+    font-size: clamp(16px, 1.4vw, 19px);
+    font-weight: 500;
     line-height: 1.45;
-    color: #eef4f0;
-  }
-  @media (min-width: 1024px) {
-    .motto__dentro {
-      grid-template-columns: minmax(0, 7fr) minmax(0, 4fr);
-      align-items: end;
-      gap: 48px;
-    }
   }
 
   /* ---------- tessere (riquadri in evidenza) ---------- */
@@ -207,6 +201,7 @@
   }
   .bollo {
     display: inline-flex;
+    justify-self: start;
     align-items: center;
     gap: 6px;
     padding: 4px 10px;

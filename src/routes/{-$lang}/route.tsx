@@ -11,6 +11,7 @@ import { testiDellaPagina } from "@/i18n/carica";
 import { AvvisoProvider } from "@/components/sito/avviso";
 import { BannerCookie } from "@/components/sito/banner-cookie";
 import { NastroAnteprima } from "@/components/sito/nastro";
+import { PaginaErrore } from "@/components/sito/pagina-errore";
 import { Piede } from "@/components/sito/piede";
 import { Testata } from "@/components/sito/testata";
 import { LinguaProvider, useLingua } from "@/i18n/contesto";
@@ -34,6 +35,8 @@ export const Route = createFileRoute("/{-$lang}")({
     meta: [{ property: "og:locale", content: infoLingua(linguaDaParametro(params.lang)).og }],
   }),
   component: LayoutLingua,
+  // Pagina che manca dentro una lingua (es. /en/sedi/xxx): 404 con testata e piè della lingua.
+  notFoundComponent: () => <PaginaErrore tipo="404" />,
 });
 
 function LayoutLingua() {

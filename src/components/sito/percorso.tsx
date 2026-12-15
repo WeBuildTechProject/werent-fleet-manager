@@ -8,6 +8,7 @@ import type { ReactNode } from "react";
 import { useLingua } from "@/i18n/contesto";
 import { company } from "@/lib/company";
 import { euro, giornoBreve, istante } from "@/lib/sito/formati";
+import { nomeRiga } from "@/lib/sito/righe";
 import { PASSI, chiaveErrore, fotoCategoria, type Passo } from "@/lib/sito/prenotazione";
 import type { WBranch, WCategory, WFullQuote, WSearchRow } from "@/lib/werent-booking.functions";
 
@@ -232,7 +233,7 @@ export function Riepilogo({
   caricamento: boolean;
   errore: string | null;
 }) {
-  const { t, info } = useLingua();
+  const { t, tp, info, lingua } = useLingua();
   const iso = (d: string, o: string) => `${giornoBreve(d, info.locale)}, ${o}`;
   return (
     <section className="riepilogo" id="riepilogo" aria-labelledby="t-riepilogo" aria-busy={caricamento}>
@@ -274,7 +275,7 @@ export function Riepilogo({
             <dl className="righe">
               {preventivo.quote.lines.map((l, i) => (
                 <div key={i} className={l.totalCents < 0 ? "righe--sconto" : undefined}>
-                  <dt>{l.label}</dt>
+                  <dt>{nomeRiga(l, lingua, t, tp)}</dt>
                   <dd>{euro(l.totalCents, info.locale)}</dd>
                 </div>
               ))}

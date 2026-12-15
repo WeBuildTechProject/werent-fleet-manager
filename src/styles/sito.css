@@ -628,9 +628,26 @@
   }
   @media (min-width: 1024px) {
     .piede__griglia {
-      grid-template-columns: repeat(4, 1fr);
+      grid-template-columns: repeat(5, 1fr);
       gap: 32px;
     }
+  }
+  .piede__fascia {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 16px 32px;
+    margin-top: 36px;
+    padding-top: 24px;
+    background: linear-gradient(rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0.14)) no-repeat center top /
+      calc(100% - 2 * var(--margine)) 1px;
+  }
+  .piede__fascia a {
+    gap: 10px;
+  }
+  .piede__fascia strong {
+    color: #fff;
+    font-size: 15px;
   }
   @media (min-width: 1200px) {
     .piede__copy {

@@ -11,7 +11,7 @@ import { useId, useRef, useState, type FormEvent } from "react";
 
 import { Turnstile } from "@/components/booking/turnstile";
 import { CampoCodice, useErroreArea } from "@/components/sito/area";
-import { AiutoBox } from "@/components/sito/blocchi";
+import { AiutoBox, TestaPagina } from "@/components/sito/blocchi";
 import { Icona } from "@/components/sito/icona";
 import { Riquadro } from "@/components/sito/percorso";
 import { LinguaProvider, useLingua } from "@/i18n/contesto";
@@ -127,12 +127,7 @@ function Contenuto() {
 
   return (
     <main id="contenuto" tabIndex={-1}>
-      <section className="testa-pagina testa-pagina--senza-foto" aria-labelledby="t-pagina">
-        <div className="contenitore testa-pagina__dentro">
-          <h1 id="t-pagina">{t("sito.registrati.titolo")}</h1>
-          <p className="testa-pagina__sotto">{t("sito.registrati.sotto")}</p>
-        </div>
-      </section>
+      <TestaPagina foto="accedi-tech" titolo={t("sito.registrati.titolo")} sotto={t("sito.registrati.sotto")} />
       <div className="contenitore accedi">
         <div className="accedi__box">
           {esitoProva ? (

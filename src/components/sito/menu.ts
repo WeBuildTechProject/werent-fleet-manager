@@ -1,9 +1,8 @@
 /**
  * Voci di menu e piè del sito nuovo (gruppi della demo: `gruppiMenu`, `disegnaPiede` in app.js).
  * (P4, 14/12/2026) Le voci puntano alle pagine nuove e si scrivono nella lingua della pagina (`hrefVoce`); le legali
- * restano le pagine di prima, solo in italiano. Le voci della demo ancora senza pagina (centro aiuto, check-in,
- * accessibilità) arrivano con i pacchetti P6-P12. «Accedi» e «Gestisci prenotazione» aprono il foglio «In arrivo»
- * finché non ci sono le pagine nuove (P6, P8).
+ * sono in 9 lingue dal P7. (notte del 15/12/2026) Stesse voci e stessi gruppi della demo; manca solo «Registra la tua
+ * azienda», che nel gestionale non esiste (docs/confronto-demo-sito.md).
  */
 import type { NomeIcona } from "./icona";
 
@@ -29,22 +28,31 @@ export const GRUPPI_CASSETTO: Gruppo[] = [
     ],
   },
   // (P6) Gestisci prenotazione senza account: numero ed email.
-  { titolo: "m_tuo", voci: [{ chiave: "gestisci", icona: "doc", href: "/gestisci" }] },
+  {
+    titolo: "m_tuo",
+    voci: [
+      { chiave: "gestisci", icona: "doc", href: "/gestisci" },
+      { chiave: "m_checkin", icona: "checkin", href: "/checkin" },
+      { chiave: "m_first", icona: "stella", href: "/first" },
+      { chiave: "m_app", icona: "smartphone", href: "/app" },
+    ],
+  },
   {
     titolo: "m_assistenza",
     voci: [
       { chiave: "m_centro", icona: "aiuto", href: "/aiuto" },
+      { chiave: "gruppiMenu.cancellazione", icona: "cal", href: "/aiuto/cancellazione" },
+      { chiave: "m_cauzione", icona: "carta", href: "/aiuto/cauzione" },
+      { chiave: "m_danni", icona: "scudo", href: "/aiuto/danni" },
       { chiave: "m_contatti", icona: "chat", href: "/contatti" },
       { chiave: "m_sedi", icona: "pin", href: "/sedi" },
     ],
   },
   {
-    titolo: "m_info",
+    titolo: "p_werent",
     voci: [
       { chiave: "m_chi", icona: "info", href: "/chi-siamo" },
       { chiave: "m_partner", icona: "stretta", href: "/partner" },
-      { chiave: "m_first", icona: "stella", href: "/first" },
-      { chiave: "m_app", icona: "smartphone", href: "/app" },
       { chiave: "m_lavora", icona: "utente", href: "/lavora-con-noi" },
     ],
   },
@@ -65,6 +73,7 @@ export const COLONNE_PIEDE: { titolo: string; voci: { chiave: string; href: stri
       { chiave: "m_auto", href: "/" },
       { chiave: "m_furgoni", href: "/furgoni" },
       { chiave: "m_mensile", href: "/mensile" },
+      { chiave: "m_first", href: "/first" },
       { chiave: "m_app", href: "/app" },
     ],
   },
@@ -73,7 +82,7 @@ export const COLONNE_PIEDE: { titolo: string; voci: { chiave: string; href: stri
     titolo: "p_aziende",
     voci: [
       { chiave: "=WeRent Business", href: "/aziende" },
-      { chiave: "m_partner", href: "/partner" },
+      { chiave: "p_fattura", href: "/aiuto/fattura-elettronica" },
     ],
   },
   {
@@ -81,10 +90,19 @@ export const COLONNE_PIEDE: { titolo: string; voci: { chiave: string; href: stri
     voci: [
       { chiave: "m_centro", href: "/aiuto" },
       { chiave: "gestisci", href: "/gestisci" },
+      { chiave: "m_checkin", href: "/checkin" },
       { chiave: "m_contatti", href: "/contatti" },
-      { chiave: "m_sedi", href: "/sedi" },
+      { chiave: "disegnaPiede.cancellazione", href: "/aiuto/cancellazione" },
+      { chiave: "m_cauzione", href: "/aiuto/cauzione" },
+      { chiave: "m_danni", href: "/aiuto/danni" },
+    ],
+  },
+  {
+    titolo: "p_werent",
+    voci: [
       { chiave: "m_chi", href: "/chi-siamo" },
       { chiave: "m_lavora", href: "/lavora-con-noi" },
+      { chiave: "m_partner", href: "/partner" },
     ],
   },
   {

@@ -109,6 +109,7 @@ export function Prodotto({
   riga,
   pulsante,
   etichetta,
+  sopraFoto,
 }: {
   href: string;
   foto: string;
@@ -116,6 +117,8 @@ export function Prodotto({
   riga: string;
   pulsante: string;
   etichetta?: string;
+  /** Disegno sopra la foto (l'elenco del check-in); sta nella parte decorativa. */
+  sopraFoto?: ReactNode;
 }) {
   return (
     <a className="prodotto" href={href}>
@@ -129,34 +132,9 @@ export function Prodotto({
       </span>
       <span className="prodotto__media" aria-hidden="true">
         <FotoRiquadro nome={foto} />
+        {sopraFoto}
       </span>
     </a>
-  );
-}
-
-export type Servizio = { icona: NomeIcona; titolo: string; testo: string; href?: string; vai?: string };
-export function Servizi({ voci }: { voci: Servizio[] }) {
-  return (
-    <ul className="servizi">
-      {voci.map((v) => {
-        const dentro = (
-          <>
-            <span className="servizi__ic" aria-hidden="true">
-              <Icona nome={v.icona} />
-            </span>
-            <strong>{v.titolo}</strong>
-            <span className="servizi__testo">{v.testo}</span>
-            {v.href && v.vai ? (
-              <span className="servizi__vai">
-                {v.vai}
-                <Icona nome="freccia" />
-              </span>
-            ) : null}
-          </>
-        );
-        return <li key={v.titolo}>{v.href ? <a href={v.href}>{dentro}</a> : <div>{dentro}</div>}</li>;
-      })}
-    </ul>
   );
 }
 
@@ -199,12 +177,15 @@ export function TestaPagina({
   sotto,
   children,
   sopra,
+  sottoAzioni,
 }: {
   foto?: string;
   titolo: string;
   sotto?: string;
   children?: ReactNode;
   sopra?: ReactNode;
+  /** Riga sotto i pulsanti (i punti con la spunta). */
+  sottoAzioni?: ReactNode;
 }) {
   return (
     <section className={`testa-pagina${foto ? "" : " testa-pagina--senza-foto"}`} aria-labelledby="t-pagina">
@@ -218,6 +199,7 @@ export function TestaPagina({
         <h1 id="t-pagina">{titolo}</h1>
         {sotto ? <p className="testa-pagina__sotto">{sotto}</p> : null}
         {children ? <div className="testa-pagina__azioni">{children}</div> : null}
+        {sottoAzioni}
       </div>
     </section>
   );

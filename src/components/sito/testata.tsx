@@ -27,6 +27,10 @@ export function Testata() {
           <img src="/img/werent-logo-scuro.svg" alt="WeRent" width="132" height="34" />
         </a>
         <div className="testata__azioni">
+          <a className="testata__link testata__aiuto" href={percorso("/aiuto")}>
+            <Icona nome="aiuto" />
+            <span>{t("aiuto")}</span>
+          </a>
           {/* (P6) Gestisci prenotazione: pagina con numero ed email, senza account. */}
           <a className="testata__link testata__gestisci" href={percorso("/gestisci")}>
             <Icona nome="doc" />

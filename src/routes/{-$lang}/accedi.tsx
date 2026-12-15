@@ -15,7 +15,7 @@ import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } fr
 
 import { Turnstile } from "@/components/booking/turnstile";
 import { CampiPasswordNuova, CampoCodice, InArrivo, useErroreArea, useMe } from "@/components/sito/area";
-import { AiutoBox } from "@/components/sito/blocchi";
+import { AiutoBox, TestaPagina } from "@/components/sito/blocchi";
 import { Icona } from "@/components/sito/icona";
 import { LinguaProvider, useLingua } from "@/i18n/contesto";
 import { CHIAVI_AREA } from "@/i18n/gruppi";
@@ -83,12 +83,7 @@ function Contenuto() {
 
   return (
     <main id="contenuto" tabIndex={-1}>
-      <section className="testa-pagina testa-pagina--senza-foto" aria-labelledby="t-pagina">
-        <div className="contenitore testa-pagina__dentro">
-          <h1 id="t-pagina">{t("sito.accedi.titolo")}</h1>
-          <p className="testa-pagina__sotto">{t("sito.accedi.sotto")}</p>
-        </div>
-      </section>
+      <TestaPagina foto="accedi-tech" titolo={t("sito.accedi.titolo")} sotto={t("sito.accedi.sotto")} />
       <div className="contenitore accedi">
         <div className="accedi__box">
           {uscito ? (
@@ -119,6 +114,18 @@ function Contenuto() {
           <ConPasskey />
         </div>
         <div className="accedi__lato">
+          {/* Demo «Un solo account per tutto»: solo quello che l'account fa davvero oggi. */}
+          <div className="carta">
+            <h2 className="accedi__h2">{t("sito.registrati.perche_t")}</h2>
+            <ul className="elenco-spunte">
+              {["serve_1", "serve_2", "serve_3"].map((k) => (
+                <li key={k}>
+                  <Icona nome="check" />
+                  <span>{t(`sito.registrati.${k}`)}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
           <div className="carta">
             <h2 className="accedi__h2">{t("sito.accedi.nuovo_t")}</h2>
             <p>{t("sito.accedi.nuovo_p")}</p>

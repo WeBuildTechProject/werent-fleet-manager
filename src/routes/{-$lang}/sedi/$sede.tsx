@@ -5,11 +5,12 @@
  */
 import { createFileRoute, notFound } from "@tanstack/react-router";
 
-import { AiutoBox, Sezione, TestaPagina } from "@/components/sito/blocchi";
-import { precaricaFotoLarga } from "@/components/sito/foto";
+import { AiutoBox, Motto, Sezione, TestaPagina } from "@/components/sito/blocchi";
+import { Hero, precaricaFotoHero } from "@/components/sito/hero";
 import { Icona } from "@/components/sito/icona";
 import { Recensioni } from "@/components/sito/recensioni";
 import { Ricerca } from "@/components/sito/ricerca";
+import { CentroAiuto, Domande, OltreNoleggio, ServiziFoto } from "@/components/sito/vetrina";
 import { ContattiSede, Orari, Stagione, fotoSede, indirizzoSede, slugDellaSede, telefonoSede } from "@/components/sito/sedi";
 import { LinguaProvider, useLingua } from "@/i18n/contesto";
 import { CHIAVI_SEDI } from "@/i18n/gruppi";
@@ -37,7 +38,7 @@ export const Route = createFileRoute("/{-$lang}/sedi/$sede")({
       lingua: loaderData.lingua,
       titolo: t("sito.sedi.titolo_sede", { sede: nome }),
       descrizione: t("sito.sedi.descrizione_sede", { sede: nome }),
-      altriLink: precaricaFotoLarga(fotoSede(params.sede.toUpperCase())),
+      altriLink: precaricaFotoHero(fotoSede(params.sede.toUpperCase())),
     });
   },
   component: Pagina,
@@ -68,21 +69,12 @@ function Contenuto({ config, sede, recensioni }: { config: WConfig | null; sede:
     );
   const mappa = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${sede.name} ${indirizzoSede(sede)}`)}`;
   return (
-    <main id="contenuto" tabIndex={-1}>
-      <TestaPagina
-        foto={fotoSede(sede.code)}
-        titolo={sede.name}
-        sotto={indirizzoSede(sede)}
-        sopra={<span className="bollo">{sede.code}</span>}
-      >
-        <ContattiSede sede={sede} />
-      </TestaPagina>
-      <section className="sezione sezione--grigia" aria-label={t("sito.ricerca.etichetta")}>
-        <div className="contenitore">
-          <Ricerca config={config} iniziale={{ da: sede.code }} schede={false} />
-        </div>
-      </section>
-      <Sezione id="t-info" titolo={t("sito.sedi.info_t")}>
+    <main id="contenuto" tabIndex={-1} className="vetrina">
+      <Hero foto={fotoSede(sede.code)} alt="" titolo={t("sito.sedi.titolo_sede", { sede: sede.name })}>
+        <Ricerca config={config} iniziale={{ da: sede.code }} />
+      </Hero>
+      <Motto frase={t("mottoTesti.noleggio_auto_di_qualita_a")} riga={t("mottoHTML.il_prezzo_totale_prima_di")} />
+      <Sezione id="t-info" titolo={t("sito.sedi.info_t")} sotto={sede.name} azione={<ContattiSede sede={sede} />}>
         <div className="griglia-2" style={{ display: "grid", gap: 20 }}>
           <div className="carta">
             <h3>{t("sito.sedi.recapiti")}</h3>
@@ -141,7 +133,10 @@ function Contenuto({ config, sede, recensioni }: { config: WConfig | null; sede:
         </div>
       </Sezione>
       <Recensioni dati={recensioni} branchId={sede.id} />
-      <AiutoBox />
+      <OltreNoleggio />
+      <ServiziFoto />
+      <CentroAiuto />
+      <Domande config={config} />
     </main>
   );
 }

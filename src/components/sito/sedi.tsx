@@ -162,6 +162,7 @@ export function ContattiSede({ sede, conPagina }: { sede: WBranch; conPagina?: b
 }
 
 export function SedeCarta({ sede, titolo = "h2" }: { sede: WBranch; titolo?: "h2" | "h3" }) {
+  const { t } = useLingua();
   const Titolo = titolo;
   return (
     <article className="sede-carta">
@@ -180,6 +181,15 @@ export function SedeCarta({ sede, titolo = "h2" }: { sede: WBranch; titolo?: "h2
         ) : null}
       </p>
       <Stagione sede={sede} />
+      {sede.meetingPoint ? (
+        <p className="sede-carta__incontro">
+          <Icona nome="pin" />
+          <span>
+            <b>{t("sito.sedi.punto_incontro")}</b>
+            {sede.meetingPoint}
+          </span>
+        </p>
+      ) : null}
       <ContattiSede sede={sede} conPagina />
     </article>
   );

@@ -13,6 +13,7 @@ import { ANTEPRIMA_SCADUTA, codiceEccezione, fetchSito, statoLettura } from "@/l
 import { ACCEPT_FILE, MAX_FILE, problemaFile, tipoDaContenuto } from "@/lib/sito/file";
 import { dataLunga } from "@/lib/sito/formati";
 
+import { FotoLarga } from "./foto";
 import { Icona } from "./icona";
 
 export const SCHEDE_AREA = [
@@ -66,7 +67,16 @@ export function useHrefLink() {
   return (l: LinkSito, tipo: "prenotazione" | "checkin") => `${percorso(`/${tipo}/${encodeURIComponent(l.code)}`)}?t=${encodeURIComponent(l.t)}`;
 }
 
-export function TestaArea({ scheda, titolo, sotto }: { scheda: SchedaArea; titolo: string; sotto?: string }) {
+/** Una foto per scheda, come nella demo. */
+const FOTO_SCHEDA: Record<SchedaArea, string> = {
+  panoramica: "area-costa",
+  prenotazioni: "area-viaggi",
+  documenti: "area-fatture",
+  profilo: "area-dati",
+  sicurezza: "accedi-tech",
+};
+
+export function TestaArea({ scheda, titolo, sotto, children }: { scheda: SchedaArea; titolo: string; sotto?: string; children?: ReactNode }) {
   const { t, percorso } = useLingua();
   const esci = useServerFn(areaEsci);
   const qc = useQueryClient();
@@ -90,11 +100,15 @@ export function TestaArea({ scheda, titolo, sotto }: { scheda: SchedaArea; titol
   };
   return (
     <>
-      <section className="testa-pagina testa-pagina--senza-foto area-testa" aria-labelledby="t-pagina">
+      <section className="testa-pagina area-testa" aria-labelledby="t-pagina">
+        <div className="testa-pagina__foto" aria-hidden="true">
+          <FotoLarga nome={FOTO_SCHEDA[scheda]} />
+        </div>
         <div className="contenitore testa-pagina__dentro">
           <p className="legale-occhiello">{t("sito.area.la_tua_area")}</p>
           <h1 id="t-pagina">{titolo}</h1>
           {sotto ? <p className="testa-pagina__sotto">{sotto}</p> : null}
+          {children}
         </div>
       </section>
       <nav className="area-schede" aria-label={t("sito.area.la_tua_area")}>

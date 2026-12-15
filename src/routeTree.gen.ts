@@ -62,6 +62,7 @@ import { Route as Char123LangChar125AreaDocumentiRouteImport } from './routes/{-
 import { Route as Char123LangChar125AreaPrenotazioniRouteImport } from './routes/{-$lang}/area/prenotazioni'
 import { Route as Char123LangChar125AreaProfiloRouteImport } from './routes/{-$lang}/area/profilo'
 import { Route as Char123LangChar125AreaSicurezzaRouteImport } from './routes/{-$lang}/area/sicurezza'
+import { Route as Char123LangChar125CheckinIndexRouteImport } from './routes/{-$lang}/checkin/index'
 import { Route as Char123LangChar125CheckinCodeRouteImport } from './routes/{-$lang}/checkin/$code'
 import { Route as Char123LangChar125PrenotaPassoRouteImport } from './routes/{-$lang}/prenota.$passo'
 import { Route as Char123LangChar125PrenotazioneCodeRouteImport } from './routes/{-$lang}/prenotazione/$code'
@@ -380,6 +381,12 @@ const Char123LangChar125AreaSicurezzaRoute =
     path: '/area/sicurezza',
     getParentRoute: () => Char123LangChar125RouteRoute,
   } as any)
+const Char123LangChar125CheckinIndexRoute =
+  Char123LangChar125CheckinIndexRouteImport.update({
+    id: '/checkin/',
+    path: '/checkin/',
+    getParentRoute: () => Char123LangChar125RouteRoute,
+  } as any)
 const Char123LangChar125CheckinCodeRoute =
   Char123LangChar125CheckinCodeRouteImport.update({
     id: '/checkin/$code',
@@ -541,6 +548,7 @@ export interface FileRoutesByFullPath {
   '/area-clienti/': typeof ClienteAreaClientiIndexRoute
   '/{-$lang}/aiuto/': typeof Char123LangChar125AiutoIndexRoute
   '/{-$lang}/area/': typeof Char123LangChar125AreaIndexRoute
+  '/{-$lang}/checkin/': typeof Char123LangChar125CheckinIndexRoute
   '/{-$lang}/sedi/': typeof Char123LangChar125SediIndexRoute
   '/gestionale/veicoli/$vehicleId': typeof AuthenticatedGestionaleVeicoliVehicleIdRoute
   '/api/public/cron/cargos': typeof ApiPublicCronCargosRoute
@@ -611,6 +619,7 @@ export interface FileRoutesByTo {
   '/area-clienti': typeof ClienteAreaClientiIndexRoute
   '/{-$lang}/aiuto': typeof Char123LangChar125AiutoIndexRoute
   '/{-$lang}/area': typeof Char123LangChar125AreaIndexRoute
+  '/{-$lang}/checkin': typeof Char123LangChar125CheckinIndexRoute
   '/{-$lang}/sedi': typeof Char123LangChar125SediIndexRoute
   '/gestionale/veicoli/$vehicleId': typeof AuthenticatedGestionaleVeicoliVehicleIdRoute
   '/api/public/cron/cargos': typeof ApiPublicCronCargosRoute
@@ -685,6 +694,7 @@ export interface FileRoutesById {
   '/_cliente/area-clienti/': typeof ClienteAreaClientiIndexRoute
   '/{-$lang}/aiuto/': typeof Char123LangChar125AiutoIndexRoute
   '/{-$lang}/area/': typeof Char123LangChar125AreaIndexRoute
+  '/{-$lang}/checkin/': typeof Char123LangChar125CheckinIndexRoute
   '/{-$lang}/sedi/': typeof Char123LangChar125SediIndexRoute
   '/_authenticated/gestionale/veicoli/$vehicleId': typeof AuthenticatedGestionaleVeicoliVehicleIdRoute
   '/api/public/cron/cargos': typeof ApiPublicCronCargosRoute
@@ -759,6 +769,7 @@ export interface FileRouteTypes {
     | '/area-clienti/'
     | '/{-$lang}/aiuto/'
     | '/{-$lang}/area/'
+    | '/{-$lang}/checkin/'
     | '/{-$lang}/sedi/'
     | '/gestionale/veicoli/$vehicleId'
     | '/api/public/cron/cargos'
@@ -829,6 +840,7 @@ export interface FileRouteTypes {
     | '/area-clienti'
     | '/{-$lang}/aiuto'
     | '/{-$lang}/area'
+    | '/{-$lang}/checkin'
     | '/{-$lang}/sedi'
     | '/gestionale/veicoli/$vehicleId'
     | '/api/public/cron/cargos'
@@ -902,6 +914,7 @@ export interface FileRouteTypes {
     | '/_cliente/area-clienti/'
     | '/{-$lang}/aiuto/'
     | '/{-$lang}/area/'
+    | '/{-$lang}/checkin/'
     | '/{-$lang}/sedi/'
     | '/_authenticated/gestionale/veicoli/$vehicleId'
     | '/api/public/cron/cargos'
@@ -1315,6 +1328,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof Char123LangChar125AreaSicurezzaRouteImport
       parentRoute: typeof Char123LangChar125RouteRoute
     }
+    '/{-$lang}/checkin/': {
+      id: '/{-$lang}/checkin/'
+      path: '/checkin'
+      fullPath: '/{-$lang}/checkin/'
+      preLoaderRoute: typeof Char123LangChar125CheckinIndexRouteImport
+      parentRoute: typeof Char123LangChar125RouteRoute
+    }
     '/{-$lang}/checkin/$code': {
       id: '/{-$lang}/checkin/$code'
       path: '/checkin/$code'
@@ -1533,6 +1553,7 @@ interface Char123LangChar125RouteRouteChildren {
   Char123LangChar125SediSedeRoute: typeof Char123LangChar125SediSedeRoute
   Char123LangChar125AiutoIndexRoute: typeof Char123LangChar125AiutoIndexRoute
   Char123LangChar125AreaIndexRoute: typeof Char123LangChar125AreaIndexRoute
+  Char123LangChar125CheckinIndexRoute: typeof Char123LangChar125CheckinIndexRoute
   Char123LangChar125SediIndexRoute: typeof Char123LangChar125SediIndexRoute
   Char123LangChar125AiutoCatCategoriaRoute: typeof Char123LangChar125AiutoCatCategoriaRoute
 }
@@ -1575,6 +1596,7 @@ const Char123LangChar125RouteRouteChildren: Char123LangChar125RouteRouteChildren
     Char123LangChar125SediSedeRoute: Char123LangChar125SediSedeRoute,
     Char123LangChar125AiutoIndexRoute: Char123LangChar125AiutoIndexRoute,
     Char123LangChar125AreaIndexRoute: Char123LangChar125AreaIndexRoute,
+    Char123LangChar125CheckinIndexRoute: Char123LangChar125CheckinIndexRoute,
     Char123LangChar125SediIndexRoute: Char123LangChar125SediIndexRoute,
     Char123LangChar125AiutoCatCategoriaRoute:
       Char123LangChar125AiutoCatCategoriaRoute,

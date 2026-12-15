@@ -29,6 +29,14 @@ export function Piede() {
           </div>
         ))}
       </div>
+      <div className="contenitore piede__fascia">
+        <img src="/img/werent-logo-scuro.svg" alt="WeRent" width="112" height="29" loading="lazy" />
+        {/* La demo metteva qui i bollini degli store: l'app non c'è ancora, quindi solo «In arrivo». */}
+        <a href={percorso("/app")}>
+          <strong>{t("p_app")}</strong>
+          <span className="etichetta-prossimamente">{t("in_arrivo")}</span>
+        </a>
+      </div>
       <div className="contenitore piede__fondo">
         <p className="piede__copy">
           <span>

@@ -1,15 +1,16 @@
 /**
  * Home nelle 9 lingue (pacchetto P4, dalla home v4 della demo): foto con la ricerca vera (sedi, orari e regole da
- * `GET /config`), fascia motto, riquadri in evidenza, altri prodotti, servizi, aiuto.
+ * `GET /config`), fascia motto, riquadri in evidenza, oltre il noleggio, recensioni, servizi, centro aiuto, domande.
  * Recensioni (P13): solo quelle pubblicate dallo staff nel gestionale (`GET /recensioni`); senza, la sezione non c'è.
  * WeRent Business senza percentuali, First e App «in preparazione» / «in arrivo» (decisioni del 14/12/2026).
  */
 import { createFileRoute } from "@tanstack/react-router";
 
-import { AiutoBox, Motto, Prodotto, Servizi, Sezione, Tessera } from "@/components/sito/blocchi";
+import { Motto, Sezione, Tessera } from "@/components/sito/blocchi";
 import { Hero, precaricaFotoHero } from "@/components/sito/hero";
 import { Recensioni } from "@/components/sito/recensioni";
 import { Ricerca } from "@/components/sito/ricerca";
+import { CentroAiuto, Domande, OltreNoleggio, ServiziFoto } from "@/components/sito/vetrina";
 import { LinguaProvider, useLingua } from "@/i18n/contesto";
 import { CHIAVI_HOME } from "@/i18n/gruppi";
 import { creaTraduttore } from "@/i18n/risolvi";
@@ -54,7 +55,7 @@ function ContenutoHome({ config, recensioni }: { config: WConfig | null; recensi
   // Ricerca già fatta (ritorno con «Modifica»): i campi ripartono da lì.
   const iniziale = typeof window === "undefined" ? undefined : leggiRicerca(Object.fromEntries(new URLSearchParams(window.location.search)));
   return (
-    <main id="contenuto" tabIndex={-1}>
+    <main id="contenuto" tabIndex={-1} className="vetrina">
       <Hero foto={FOTO_HERO} alt={t("altSfondo.immagine_illustrativa_suv_a_noleggio")} titolo={t("h1_auto")} titoloNascosto>
         <Ricerca config={config} iniziale={iniziale} />
       </Hero>
@@ -65,7 +66,7 @@ function ContenutoHome({ config, recensioni }: { config: WConfig | null; recensi
             larga
             verde
             href={percorso("/aziende")}
-            foto="az-lounge"
+            foto="az-trasferte"
             bollo="WeRent Business"
             titolo={t("riquadriV4HTML.noleggio_per_le_aziende")}
             riga={t("sito.home.aziende_riga")}
@@ -80,71 +81,18 @@ function ContenutoHome({ config, recensioni }: { config: WConfig | null; recensi
           />
           <Tessera
             href={percorso("/partner")}
-            foto="pt-hotel"
+            foto="partner-villa"
             titolo={t("riquadriV4HTML.diventa_partner")}
             riga={t("sito.home.partner_riga")}
             pulsante={t("riquadriV4HTML.scopri_come")}
           />
         </div>
       </Sezione>
-      <Sezione id="t-altri" titolo={t("altriProdottiHTML.oltre_il_noleggio")} variante="grigia">
-        <div className="prodotti">
-          <Prodotto
-            href={percorso("/furgoni")}
-            foto="furgone-trasloco"
-            titolo={t("riquadriV4HTML.noleggio_furgoni")}
-            riga={t("riquadriV4HTML.per_traslochi_e_lavoro_prezzo")}
-            pulsante={t("riquadriV4HTML.mostra_furgoni")}
-          />
-          <Prodotto
-            href={percorso("/app")}
-            foto="checkin-telefono"
-            titolo={t("r_app_t")}
-            riga={t("r_app_p")}
-            pulsante={t("r_app_b")}
-            etichetta={t("in_arrivo")}
-          />
-          <Prodotto
-            href={percorso("/first")}
-            foto="first-chiave"
-            titolo="WeRent First"
-            riga={t("sito.home.first_riga")}
-            pulsante={t("sito.home.first_btn")}
-            etichetta={t("sito.comune.in_preparazione")}
-          />
-        </div>
-      </Sezione>
-      <Sezione id="t-servizi" titolo={t("servizi_t")}>
-        <Servizi
-          voci={[
-            { icona: "lucchetto", titolo: t("sito.servizi.pagamento_t"), testo: t("sito.servizi.pagamento_p") },
-            {
-              icona: "soccorso",
-              // «Assistenza 24 ore» della demo: orario da verificare, qui senza ore.
-              titolo: t("sito.servizi.assistenza_t"),
-              testo: t("sito.servizi.assistenza_p"),
-              href: percorso("/contatti"),
-              vai: t("serviziHTML.assistenza"),
-            },
-            {
-              icona: "auto",
-              titolo: t("s_flotta"),
-              testo: t("s_flotta_p"),
-              href: percorso("/chi-siamo"),
-              vai: t("serviziHTML.la_flotta"),
-            },
-            {
-              icona: "palazzo",
-              titolo: t("s_business"),
-              testo: t("s_business_p"),
-              href: percorso("/aziende"),
-              vai: "WeRent Business",
-            },
-          ]}
-        />
-      </Sezione>
+      <OltreNoleggio />
       <Recensioni dati={recensioni} />
-      <AiutoBox />
+      <ServiziFoto />
+      <CentroAiuto />
+      <Domande config={config} />
     </main>
   );
 }

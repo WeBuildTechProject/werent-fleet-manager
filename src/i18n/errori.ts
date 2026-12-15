@@ -1,0 +1,101 @@
+/**
+ * Testi della pagina 404 e della pagina di errore nelle 9 lingue (notte del 15/12/2026). Stanno nel codice e non nei
+ * dizionari perché devono esserci anche quando il caricamento dei testi è proprio la cosa che non ha funzionato.
+ */
+import type { Lingua } from "./lingue";
+
+export const TESTI_ERRORE: Record<
+  Lingua,
+  Record<"titolo404" | "testo404" | "cerca" | "centro" | "contatti" | "titoloErrore" | "testoErrore" | "riprova", string>
+> = {
+  it: {
+    titolo404: "Pagina non trovata",
+    testo404: "L'indirizzo potrebbe essere sbagliato o la pagina è stata spostata.",
+    cerca: "Cerca un'auto",
+    centro: "Centro aiuto",
+    contatti: "Contatti",
+    titoloErrore: "Qualcosa non ha funzionato",
+    testoErrore: "La pagina non si è aperta. Riprova tra poco; se succede ancora, chiamaci o scrivici.",
+    riprova: "Riprova",
+  },
+  en: {
+    titolo404: "Page not found",
+    testo404: "The address may be wrong or the page has moved.",
+    cerca: "Search for a car",
+    centro: "Help centre",
+    contatti: "Contact us",
+    titoloErrore: "Something went wrong",
+    testoErrore: "The page didn't open. Try again shortly; if it happens again, call or write to us.",
+    riprova: "Try again",
+  },
+  de: {
+    titolo404: "Seite nicht gefunden",
+    testo404: "Die Adresse ist möglicherweise falsch oder die Seite wurde verschoben.",
+    cerca: "Fahrzeug suchen",
+    centro: "Hilfecenter",
+    contatti: "Kontakt",
+    titoloErrore: "Etwas ist schiefgelaufen",
+    testoErrore: "Die Seite konnte nicht geöffnet werden. Versuchen Sie es gleich noch einmal; wenn es erneut passiert, rufen Sie uns an oder schreiben Sie uns.",
+    riprova: "Erneut versuchen",
+  },
+  es: {
+    titolo404: "Página no encontrada",
+    testo404: "Puede que la dirección sea incorrecta o que la página se haya movido.",
+    cerca: "Buscar un coche",
+    centro: "Centro de ayuda",
+    contatti: "Contacto",
+    titoloErrore: "Algo no ha funcionado",
+    testoErrore: "La página no se ha abierto. Inténtalo de nuevo en breve; si vuelve a pasar, llámanos o escríbenos.",
+    riprova: "Reintentar",
+  },
+  fr: {
+    titolo404: "Page introuvable",
+    testo404: "L'adresse est peut-être erronée ou la page a été déplacée.",
+    cerca: "Rechercher une voiture",
+    centro: "Centre d'aide",
+    contatti: "Contact",
+    titoloErrore: "Un problème est survenu",
+    testoErrore: "La page ne s'est pas ouverte. Réessayez dans un instant ; si cela se reproduit, appelez-nous ou écrivez-nous.",
+    riprova: "Réessayer",
+  },
+  pt: {
+    titolo404: "Página não encontrada",
+    testo404: "O endereço pode estar errado ou a página foi movida.",
+    cerca: "Procurar um carro",
+    centro: "Centro de ajuda",
+    contatti: "Contactos",
+    titoloErrore: "Algo correu mal",
+    testoErrore: "A página não abriu. Tente novamente dentro de momentos; se voltar a acontecer, ligue-nos ou escreva-nos.",
+    riprova: "Tentar novamente",
+  },
+  ru: {
+    titolo404: "Страница не найдена",
+    testo404: "Возможно, адрес указан неверно или страница была перемещена.",
+    cerca: "Найти автомобиль",
+    centro: "Центр помощи",
+    contatti: "Контакты",
+    titoloErrore: "Что-то пошло не так",
+    testoErrore: "Страница не открылась. Повторите попытку чуть позже; если не поможет, позвоните или напишите нам.",
+    riprova: "Повторить",
+  },
+  ar: {
+    titolo404: "الصفحة غير موجودة",
+    testo404: "قد يكون العنوان خاطئًا أو أن الصفحة نُقلت.",
+    cerca: "ابحث عن سيارة",
+    centro: "مركز المساعدة",
+    contatti: "اتصل بنا",
+    titoloErrore: "حدث خطأ ما",
+    testoErrore: "لم تُفتح الصفحة. أعد المحاولة بعد قليل؛ وإن تكرر ذلك فاتصل بنا أو راسلنا.",
+    riprova: "أعد المحاولة",
+  },
+  zh: {
+    titolo404: "页面未找到",
+    testo404: "网址可能有误，或页面已被移动。",
+    cerca: "搜索汽车",
+    centro: "帮助中心",
+    contatti: "联系我们",
+    titoloErrore: "出现问题",
+    testoErrore: "页面未能打开。请稍后重试；如仍有问题，请致电或写信给我们。",
+    riprova: "重试",
+  },
+};

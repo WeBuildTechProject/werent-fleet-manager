@@ -6,6 +6,7 @@
 import { createFileRoute, notFound } from "@tanstack/react-router";
 
 import { IndietroAiuto, LatoAiuto, hrefArticolo, hrefCategoria, useTestiAiuto } from "@/components/sito/aiuto";
+import { FotoRiquadro } from "@/components/sito/foto";
 import { Icona } from "@/components/sito/icona";
 import { LinguaProvider, useLingua } from "@/i18n/contesto";
 import { CHIAVI_AIUTO } from "@/i18n/gruppi";
@@ -49,6 +50,9 @@ function Pagina() {
   );
 }
 
+/** Le tre guide della demo con la foto. */
+const FOTO_ARTICOLO = new Set(["cancellazione", "cauzione", "danni"]);
+
 function Contenuto({ config, a }: { config: WConfig | null; a: Articolo }) {
   const { t, percorso } = useLingua();
   const testi = useTestiAiuto(config);
@@ -62,6 +66,11 @@ function Contenuto({ config, a }: { config: WConfig | null; a: Articolo }) {
         <div className="as-griglia">
           <article className="as-articolo">
             <h1>{testi.titolo(a.id)}</h1>
+            {FOTO_ARTICOLO.has(a.id) ? (
+              <div className="foto-riquadro as-foto" aria-hidden="true">
+                <FotoRiquadro nome={`guida-${a.id}`} pigra={false} />
+              </div>
+            ) : null}
             <div className="as-testo">
               {testi.testo(a).map((p, i) => (
                 <p key={i}>{p}</p>

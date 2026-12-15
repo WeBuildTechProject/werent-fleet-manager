@@ -564,75 +564,81 @@
     letter-spacing: 0.02em;
   }
 
-  /* ---------- recensioni (P13) ---------- */
+  /* ---------- recensioni (P13; fascia scura in fila come nella demo, 15/12/2026) ---------- */
   .recensioni__riepiloghi {
     list-style: none;
     margin: 0 0 24px;
     padding: 0;
     display: flex;
     flex-wrap: wrap;
-    gap: 12px;
+    gap: 12px 40px;
   }
   .recensioni__riepilogo {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 6px 12px;
-    background: #fff;
-    border: 1px solid var(--linea);
-    border-radius: var(--r-grande);
-    padding: 14px 18px;
+    gap: 4px 12px;
+    color: #dfe5e1;
+    font-size: 15px;
   }
   .recensioni__voto {
-    font-size: 30px;
-    font-weight: 800;
+    font-family: var(--font-display);
+    font-size: 44px;
+    font-weight: 700;
     line-height: 1;
-    color: var(--inchiostro);
+    color: #fff;
     font-variant-numeric: tabular-nums;
   }
   .recensioni__stelle {
     display: inline-flex;
     gap: 2px;
-    color: #a86a00;
-    font-size: 18px;
-    line-height: 1;
+    color: var(--luce);
   }
   .recensioni__stelle .ic {
     width: 18px;
     height: 18px;
   }
-  .recensioni__riepilogo p {
-    margin: 0;
-    color: var(--salvia);
-    font-size: 14px;
-  }
   .recensioni__sede {
     font-weight: 700;
+    color: #fff;
     flex-basis: 100%;
   }
   .recensioni__elenco {
     list-style: none;
-    margin: 0;
-    padding: 0;
+    margin: 0 calc(-1 * var(--margine));
+    padding: 4px var(--margine) 10px;
     display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: min(84%, 340px);
     gap: 16px;
+    overflow-x: auto;
+    scroll-snap-type: x proximity;
+    scroll-padding-inline: var(--margine);
+    scrollbar-width: thin;
+    scrollbar-color: rgba(255, 255, 255, 0.3) transparent;
   }
-  @media (min-width: 800px) {
-    .recensioni__elenco {
-      grid-template-columns: repeat(3, 1fr);
-      gap: 20px;
-    }
+  .recensioni__elenco:focus-visible {
+    outline: 3px solid var(--verde-chiaro);
+    outline-offset: 2px;
+  }
+  .recensioni__elenco > li {
+    scroll-snap-align: start;
   }
   .recensioni__carta {
-    display: grid;
-    gap: 10px;
-    align-content: start;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
   }
   .recensioni__carta blockquote {
     margin: 0;
-    color: var(--inchiostro);
+  }
+  .sezione--scura .recensioni__carta blockquote p {
+    color: #fff;
   }
   .recensioni__chi {
+    margin-top: auto !important;
+    padding-top: 12px;
+    border-block-start: 1px solid var(--notte-3);
     font-size: 14px;
   }
 

@@ -5,23 +5,27 @@
  */
 import { createFileRoute } from "@tanstack/react-router";
 
-import { AiutoBox, Carta, Motto, Sezione, Tessera } from "@/components/sito/blocchi";
-import { FotoAuto } from "@/components/sito/foto";
+import { Motto, Sezione, Tessera } from "@/components/sito/blocchi";
 import { Hero, precaricaFotoHero } from "@/components/sito/hero";
-import { Icona } from "@/components/sito/icona";
+import { Recensioni } from "@/components/sito/recensioni";
 import { Ricerca } from "@/components/sito/ricerca";
+import { CentroAiuto, DOMANDE_FURGONI, Domande, FlottaCategorie, OltreNoleggio, Perche, ServiziFoto } from "@/components/sito/vetrina";
 import { LinguaProvider, useLingua } from "@/i18n/contesto";
 import { CHIAVI_FURGONI } from "@/i18n/gruppi";
 import { creaTraduttore } from "@/i18n/risolvi";
 import { headPagina } from "@/i18n/seo-lingue";
 import { datiPagina } from "@/lib/sito/pagina";
-import { fotoCategoria, perTipo } from "@/lib/sito/prenotazione";
+import { perTipo } from "@/lib/sito/prenotazione";
+import { caricaRecensioni, type WRecensioni } from "@/lib/sito/recensioni";
 import type { WConfig } from "@/lib/werent-booking.functions";
 
 const FOTO = "furgone-cantiere";
 
 export const Route = createFileRoute("/{-$lang}/furgoni")({
-  loader: ({ params }) => datiPagina(params.lang, CHIAVI_FURGONI),
+  loader: async ({ params }) => {
+    const [dati, recensioni] = await Promise.all([datiPagina(params.lang, CHIAVI_FURGONI), caricaRecensioni()]);
+    return { ...dati, recensioni };
+  },
   head: ({ loaderData }) => {
     if (!loaderData) return {};
     const { t } = creaTraduttore(loaderData.lingua, loaderData.testi);
@@ -37,16 +41,16 @@ export const Route = createFileRoute("/{-$lang}/furgoni")({
 });
 
 function Pagina() {
-  const { lingua, testi, config } = Route.useLoaderData();
+  const { lingua, testi, config, recensioni } = Route.useLoaderData();
   return (
     <LinguaProvider lingua={lingua} testi={testi}>
-      <Contenuto config={config} />
+      <Contenuto config={config} recensioni={recensioni} />
     </LinguaProvider>
   );
 }
 
-function Contenuto({ config }: { config: WConfig | null }) {
-  const { t, tp, percorso } = useLingua();
+function Contenuto({ config, recensioni }: { config: WConfig | null; recensioni: WRecensioni | null }) {
+  const { t, percorso } = useLingua();
   const furgoni = config ? perTipo(config.categories, "furgone") : [];
   const usi = [
     ["furgone-trasloco", "trasloco", "casa_nuova_cantina_mobili_carichi"],
@@ -55,7 +59,7 @@ function Contenuto({ config }: { config: WConfig | null }) {
     ["furgone-eventi", "eventi_e_fiere", "allestimenti_impianti_materiale_per_lo"],
   ] as const;
   return (
-    <main id="contenuto" tabIndex={-1}>
+    <main id="contenuto" tabIndex={-1} className="vetrina">
       <Hero foto={FOTO} alt={t("altSfondo.immagine_illustrativa_furgone_a_noleggio")} titolo={t("h1_furgoni")} titoloNascosto>
         <Ricerca config={config} tipo="furgone" />
       </Hero>
@@ -76,68 +80,28 @@ function Contenuto({ config }: { config: WConfig | null }) {
       </Sezione>
       {furgoni.length ? (
         <Sezione id="t-flotta" titolo={t("sito.furgoni.flotta_t")} sotto={t("sito.furgoni.flotta_p")} variante="grigia">
-          <ul className="elenco-auto">
-            {furgoni.map((c) => (
-              <li key={c.id}>
-                <article className="auto">
-                  <div className="auto__testa">
-                    <span className="auto__cat">{c.name}</span>
-                    <h3 className="auto__nome">{c.exampleModels ?? c.name}</h3>
-                  </div>
-                  <div className="auto__foto">
-                    <FotoAuto nome={fotoCategoria(c)} alt="" />
-                  </div>
-                  <ul className="auto__dati">
-                    {c.seats ? (
-                      <li>
-                        <Icona nome="posti" />
-                        {tp("plurale.posti", c.seats)}
-                      </li>
-                    ) : null}
-                    {c.transmission ? (
-                      <li>
-                        <Icona nome="cambio" />
-                        {c.transmission.toLowerCase().startsWith("auto") ? t("schedaAuto.automatico") : t("schedaAuto.manuale")}
-                      </li>
-                    ) : null}
-                  </ul>
-                </article>
-              </li>
-            ))}
-          </ul>
+          <FlottaCategorie categorie={furgoni} href="#contenuto" />
         </Sezione>
       ) : null}
-      <Sezione id="t-serve" titolo={t("serve_titolo")}>
-        <div className="griglia-3">
-          <Carta icona="patente" titolo={t("serve_1_t")} testo={t("sito.furgoni.serve_patente")} />
-          <Carta icona="doc" titolo={t("serve_2_t")} testo={t("serve_2")} />
-          <Carta icona="carta" titolo={t("serve_3_t")} testo={t("sito.furgoni.serve_carta")} />
-        </div>
-      </Sezione>
-      <Sezione id="t-aziende" titolo={t("furgoniSezioniHTML.furgoni_per_la_tua_azienda")} variante="scura">
-        <div className="riga-media">
-          <div className="testo-lungo">
-            <p>{t("sito.furgoni.aziende_p")}</p>
-            <a className="btn btn--bianco" href={percorso("/aziende")}>
-              {t("bf_btn")}
-              <Icona nome="freccia" />
-            </a>
-          </div>
-          <ul className="elenco-spunte">
-            <li>
-              <Icona nome="fattura" />
-              <span>
-                <strong>{t("furgoniSezioniHTML.fattura_elettronica")}</strong> — {t("furgoniSezioniHTML.emessa_per_ogni_noleggio")}
-              </span>
-            </li>
-            <li>
-              <Icona nome="mese" />
-              <span>{t("sito.furgoni.aziende_mensile")}</span>
-            </li>
-          </ul>
-        </div>
-      </Sezione>
-      <AiutoBox />
+      <Perche
+        id="t-aziende"
+        foto="furgone-consegne"
+        titolo={t("furgoniSezioniHTML.furgoni_per_la_tua_azienda")}
+        voci={[
+          [t("sito.aziende.proposta_t"), t("sito.furgoni.aziende_p")],
+          [t("furgoniSezioniHTML.fattura_elettronica"), t("furgoniSezioniHTML.emessa_per_ogni_noleggio")],
+          [t("m_mensile"), t("sito.furgoni.aziende_mensile")],
+        ]}
+      >
+        <a className="btn btn--bianco btn--grande" href={percorso("/aziende")}>
+          {t("bf_btn")}
+        </a>
+      </Perche>
+      <OltreNoleggio />
+      <Recensioni dati={recensioni} />
+      <ServiziFoto furgoni />
+      <CentroAiuto />
+      <Domande config={config} domande={DOMANDE_FURGONI} />
     </main>
   );
 }
