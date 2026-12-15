@@ -1,4 +1,112 @@
-# Audit delle pagine nuove (P14) — 14/12/2026
+# Audit delle pagine nuove
+
+## Secondo giro: 15/12/2026, sulla compilazione di produzione
+
+Ramo `prenotazione-nativa`, in locale, gestionale finto, nulla pubblicato. Il sito è compilato per la produzione con il
+preset node di nitro (`NITRO_PRESET=node-server`, solo per la misura) e servito in HTTP/2 con compressione brotli, come
+fa Cloudflare. Lighthouse 12.8 con Chromium, un giro per pagina: i numeri piccoli ballano (soprattutto il TBT, che dipende
+da cos'altro fa il PC).
+
+### Velocità, prima → dopo
+
+«Simulato» è il telefono lento calcolato da Lighthouse; «rallentato davvero» è la stessa rete (1,6 Mb/s, 150 ms) e CPU
+(quattro volte più lenta) applicate al browser. Obiettivo LCP sotto 2,5 s.
+
+| Pagina | Voto telefono | LCP simulato (s) | LCP rallentato davvero (s) | CLS | TBT (ms) | Peso (KB) | Computer: voto / LCP (s) |
+|---|---|---|---|---|---|---|---|
+| `/` | 90 → 97 | 3,1 → 2,3 | 3,7 → 2,2 | 0,001 | 0 → 130 | 614 → 368 | 100 / 0,5 |
+| `/furgoni` | 86 → 96 | 3,5 → 2,5 | 3,8 → 2,6 | 0,001 | 0 → 117 | 569 → 395 | 100 / 0,6 |
+| `/mensile` | 88 → 94 | 3,3 → 2,4 | 3,4 → 2,4 | 0 | 10 → 200 | 537 → 368 | 100 / 0,5 |
+| `/sedi` | 91 → 98 | 3,0 → 2,3 | 3,4 → 2,3 | 0 | 0 → 47 | 436 → 304 | 100 / 0,5 |
+| `/sedi/cag` | 90 → 96 | 3,1 → 2,5 | 3,4 → 2,4 | 0 | 24 → 124 | 578 → 342 | 100 / 0,5 |
+| `/aziende` | 91 → 97 | 3,0 → 2,4 | 3,4 → 2,3 | 0 | 0 → 60 | 558 → 392 | 100 / 0,5 |
+| `/aiuto` | 91 → 97 | 3,0 → 2,3 | 3,5 → 2,3 | 0 | 5 → 132 | 436 → 306 | 100 / 0,5 |
+| `/aiuto/cauzione` | 92 → 98 | 3,0 → 2,3 | 4,0 → 2,2 | 0 | 9 → 66 | 424 → 293 | 100 / 0,5 |
+| `/accedi` | 87 → 94 | 3,4 → 2,9 | 3,6 → 2,3 | 0 | 71 → 87 | 465 → 330 | 100 / 0,5 |
+| `/area` | 88 → 96 | 3,3 → 2,6 | 3,5 → 2,4 | 0,073 | 55 → 65 | 496 → 362 | 100 / 0,6 |
+| `/checkin` | 91 → 97 | 3,0 → 2,4 | 3,4 → 2,1 | 0 | 11 → 32 | 444 → 313 | 100 / 0,5 |
+| `/prenota/auto` | 91 → 97 | 3,0 → 2,3 | 6,5 → 5,3 | 0 | 94 → 46 | 484 → 351 | 100 / 0,5 |
+| `/prenota/protezione` | 90 → 97 | 3,0 → 2,3 | 5,1 → 3,8 | 0,001 | 89 → 75 | 438 → 305 | 100 / 0,5 |
+| `/prenota/extra` | 91 → 97 | 3,0 → 2,3 | 5,2 → 3,8 | 0 | 40 → 107 | 438 → 305 | 100 / 0,5 |
+| `/prenota/dati` | 90 → 96 | 3,1 → 2,4 | 5,1 → 4,0 | 0 | 52 → 72 | 453 → 320 | 100 / 0,5 |
+| `/ru` | 85 → 94 | 3,6 → 2,9 | 3,6 → 2,4 | 0 | 0 → 46 | 645 → 399 | 100 / 0,6 |
+| `/ar` | 87 → 94 | 3,4 → 2,7 | 3,5 → 2,3 | 0,001 | 13 → 73 | 615 → 369 | 100 / 0,5 |
+
+- **Ancora sopra 2,5 s nel simulato**: accedi 2,9, area 2,6, `/ru` 2,9 e `/ar` 2,7; con il rallentamento vero sono tutte
+  sotto. Con il rallentamento vero `/furgoni` è a 2,6.
+- Il TBT simulato è salito (prima quasi zero, ora fino a 200 ms), probabilmente perché il codice sta in pochi file più grandi: con il rallentamento vero invece è sceso.
+- **INP** sul telefono con CPU quattro volte più lenta: massimo 168 ms in due giri (apertura del calendario); menu 40–112,
+  ricerca con errore 48–56, scrittura nel centro aiuto 72.
+- **Passi della prenotazione aperti da freddo**: con la rete rallentata davvero restano sopra l'obiettivo (3,8–5,3 s). I prezzi
+  si chiedono al gestionale solo dopo che il codice è arrivato. Chi arriva dalla ricerca ha già il codice. Per
+  scendere ancora bisogna chiederli dal server mentre la pagina parte: cambia il punto più delicato del sito, quindi è
+  una proposta e non è stato fatto.
+
+Cosa è cambiato:
+- la libreria dell'archivio di prima (212 KB) e la cornice di prima si caricano solo nelle pagine che le usano;
+- il nastro dell'anteprima non porta più con sé tutto il dizionario italiano (67 KB);
+- menu e foglio «in arrivo» si scaricano quando servono (il menu appena il dito o il fuoco arriva sul pulsante);
+- telaio comune in pochi file invece di una trentina (`vite.config.ts`);
+- nelle pagine di lettura il codice si scarica dopo stile, carattere e foto (`src/lib/precedenze.ts`); nella prenotazione no,
+  perché lì il contenuto lo chiede il codice;
+- carattere anticipato secondo la lingua (cirillico in russo, niente in arabo e cinese);
+- sul telefono le sezioni lontane si disegnano quando ci si avvicina;
+- `public/_headers`: caratteri un anno, foto un mese, icone un giorno, `nosniff` anche sui file.
+
+### Accessibilità (WCAG 2.2 AA)
+
+axe su 30 pagine e su calendario, menu, banner aperto, ricerca con errore, moduli vuoti e risultati dell'aiuto: in italiano,
+russo e arabo a 1440 e 390 px, zero violazioni sulla compilazione con le correzioni. A 320 px (zoom al 400 %) nessuna
+pagina scorre di lato nelle 9 lingue, salvo 2 px in russo nei dati della prenotazione. Giro con Tab su 8 pagine: fuoco
+sempre visibile. Corretto:
+- nome mancante di «Aiuto» e «Gestisci» nella testata sul telefono; nome del pulsante della lingua uguale al testo a vista;
+- 404 dentro una lingua (`/en/pagina-sbagliata`): aveva due testate e due contenuti principali;
+- fuoco coperto dal banner dei cookie, dalla barra del totale e dalla testata (2.4.11);
+- anello mancante sul pulsante del calendario dei campi data; link legali del menu alti almeno 24 px;
+- dati della prenotazione che a 320 px scorrevano di lato;
+- «Riduci i movimenti» rispettato anche da frecce delle recensioni e foto; contorni con il contrasto elevato di Windows.
+- L'elemento vuoto del centro aiuto è l'annuncio per i lettori di schermo («3 risposte»): deve esistere già vuoto per
+  essere letto quando cambia. Non si tocca.
+
+### Sicurezza
+
+- **CSP con nonce e `'strict-dynamic'`** (`src/server.ts`, `src/lib/nonce.ts`): partono solo gli script della pagina e quelli
+  che caricano loro; `script-src-attr 'none'`. Provata sull'indirizzo vero mappato in locale con il tag di Google (invii
+  bloccati) e il Turnstile di prova di Cloudflare: funzionano, uno script iniettato non parte.
+- La CSP blocca ancora due invii di Google Ads, `ad.doubleclick.net/ccm` e `google.com/ccm/form-data`, come prima. Il
+  secondo serve alle conversioni avanzate (dati dei moduli): aprirlo è una scelta di privacy, non è stato aperto.
+- **Cancello dell'anteprima**: 121 indirizzi (tutte le rotte, percorsi malformati) per 8 metodi, cookie falsi, intestazioni
+  truccate: mai una pagina senza accesso. Nella prova i file statici li serve node; quelli di Cloudflare li copre
+  `scripts/prova-ingresso-anteprima.mjs`.
+- Nessun segreto in `.output/public`, nessuna mappa dei sorgenti, nessun dato personale scritto nei log dal codice nuovo.
+- Pagina d'errore 500 nella lingua dell'indirizzo e senza script (prima solo in inglese).
+- **`npm audit`**: 20 avvisi (2 critici, 11 alti, 7 medi), quasi tutti negli strumenti di sviluppo; 4 alti tra le librerie
+  del sito (zod, dompurify attraverso jspdf nelle pagine di prima, source-map-js). Da aggiornare in un giro a parte.
+
+### Qualità e SEO
+
+648 pagine raggiunte seguendo i link in 9 lingue e 260 file: nessun link rotto, nessuna immagine mancante; sitemap (540
+indirizzi), canonical e hreflang reciproci a posto. Dati strutturati: ogni sede punta alla sua pagina (prima a
+`/dove-siamo`, che è un 301) e il logo è un PNG (prima l'icona .ico). Foto guardate a vista, 38 su 38 tra quelle di
+ambiente: nessun marchio leggibile; alcune auto restano riconoscibili dalla forma.
+
+### Codici 409 del gestionale 1.0.261
+
+`account_changed` (sessione chiusa: si torna all'accesso; ancora buona: si riprova) e `driver_changed` (si rilegge lo stato
+e si ricarica la foto), con testi nelle 9 lingue, test e gestionale finto.
+
+### Prove finali
+
+`tsc`, 171 test, `npm run lingue` (0 errori, 16 avvisi) e `npm run build` a posto; `prova-area`, `prova-percorso` e
+`prova-aiuto` in italiano, inglese e arabo a 1440 e 390 px: nessun problema. `prova-ingresso-anteprima` a posto su una copia
+della compilazione con la configurazione riscritta a mano come fa lo script di pubblicazione.
+
+Non verificato: la velocità dietro Cloudflare vero, Safari e Firefox, un telefono e un lettore di schermo veri, la CSP con
+gli invii di Google accesi.
+
+---
+
+# Primo giro — 14/12/2026
 
 Ramo `prenotazione-nativa`, in locale con il gestionale finto allineato alla 1.0.257 (`scripts/gestionale-finto.mjs`).
 Nulla è stato pubblicato. Pagine controllate: accedi, area-riservata, area (4 schede), registrati, checkin, aziende,
