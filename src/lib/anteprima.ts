@@ -428,5 +428,6 @@ export function percorsoDiFile(pathname: string): boolean {
 /** Nell'HTML delle pagine dell'anteprima: il nome di chi è entrato, per il nastro (vedi src/lib/ambiente.ts). */
 export function conUtenteNellaPagina(html: string, nome: string): string {
   const valore = JSON.stringify(nome).replace(/</g, "\\u003c");
-  return html.replace("window.__WERENT__={", `window.__WERENT__={"utente":${valore},`);
+  // Con una funzione: in un testo di sostituzione i segni «$» del nome avrebbero un significato.
+  return html.replace("window.__WERENT__={", () => `window.__WERENT__={"utente":${valore},`);
 }

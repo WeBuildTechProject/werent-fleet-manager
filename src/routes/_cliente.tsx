@@ -3,7 +3,6 @@ import { useQueryClient } from "@tanstack/react-query";
 import { LogOut } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import { supabase } from "@/integrations/supabase/client";
 import { PUBLIC_SITE_ONLY } from "@/lib/site-mode";
 
 /**
@@ -15,6 +14,8 @@ export const Route = createFileRoute("/_cliente")({
   ssr: false,
   beforeLoad: async () => {
     if (PUBLIC_SITE_ONLY) throw redirect({ to: "/" });
+    // Caricata solo qui: questa parte della rotta sta nel pacchetto di tutte le pagine (audit del 15/12/2026).
+    const { supabase } = await import("@/integrations/supabase/client");
     const { data, error } = await supabase.auth.getUser();
     if (error || !data.user) throw redirect({ to: "/area-clienti/accedi" });
     return { user: data.user };
@@ -29,6 +30,7 @@ function CustomerShell() {
   async function signOut() {
     await queryClient.cancelQueries();
     queryClient.clear();
+    const { supabase } = await import("@/integrations/supabase/client");
     await supabase.auth.signOut();
     navigate({ to: "/area-clienti/accedi", replace: true });
   }

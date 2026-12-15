@@ -12,20 +12,22 @@ import {
 } from "./lib/anteprima";
 import { consumeLastCapturedError } from "./lib/error-capture";
 import { percorsoPrivato } from "./lib/percorsi-privati";
+import { INTESTAZIONE_NONCE, nuovoNonce } from "./lib/nonce";
 import { creaSitemap } from "./lib/sitemap";
 import { renderErrorPage } from "./lib/error-page";
+import { flussoCodiceDopo } from "./lib/precedenze";
+import { linguaDaPercorso } from "./i18n/lingue";
 
 /**
  * Header di sicurezza + CSP, applicati solo agli host di produzione (apex,
  * www e il sottodominio *.workers.dev di collaudo) per non rompere ambienti
  * di sviluppo/preview con hostname diversi.
  *
- * NOTA: niente CSP a nonce/'strict-dynamic' qui — la versione installata di
- * @tanstack/react-start (1.168.32) non stampa alcun nonce sui tag <script>
- * generati, quindi uno script-src basato su nonce bloccherebbe l'intero
- * bundle. Si usa invece un allowlist esplicito, più permissivo su script-src
- * ma comunque efficace su frame-src/object-src/base-uri — da rivedere se in
- * futuro si aggiorna il framework con supporto nonce nativo.
+ * (audit del 15/12/2026) `script-src` con nonce e 'strict-dynamic': TanStack (dalla 1.168.61) scrive il nonce sui suoi
+ * script (src/router.tsx). Partono solo gli script della pagina con il nonce e quelli che caricano loro (pezzi del sito,
+ * tag di Google, Turnstile): uno script iniettato nell'HTML non parte. `https:` e 'unsafe-inline' li leggono solo i
+ * browser vecchi che non conoscono i nonce; gli altri li ignorano. Le risposte che non sono pagine del router (errore
+ * 500, pagine del cancello) non hanno script.
  */
 const PRODUCTION_HOSTS = new Set(["www.werentsrl.com", "werentsrl.com"]);
 
@@ -57,10 +59,12 @@ const GOOGLE_TAG_CONNECT = [
 // script da https sono già ammessi.
 const TURNSTILE_FRAME = " https://challenges.cloudflare.com";
 
-function contentSecurityPolicy(): string {
+function contentSecurityPolicy(nonce: string): string {
   return [
     "default-src 'self'",
-    "script-src 'self' 'unsafe-inline' https:",
+    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic' https: 'unsafe-inline'`,
+    // Niente gestori scritti negli attributi (onclick=…): il sito non ne ha.
+    "script-src-attr 'none'",
     // (P3, 14/12/2026) Caratteri serviti dal sito: niente più Google Fonts.
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob: https:",
@@ -83,7 +87,7 @@ function contentSecurityPolicy(): string {
 }
 
 /** Applica gli header di sicurezza a ogni risposta sugli host di produzione (e dell'anteprima). */
-function withSecurityHeaders(response: Response, request: Request, env: unknown): Response {
+function withSecurityHeaders(response: Response, request: Request, env: unknown, nonce = nuovoNonce()): Response {
   const headers = new Headers(response.headers);
   const host = new URL(request.url).hostname;
   const isProduction = isSecuredHost(host, env);
@@ -113,7 +117,7 @@ function withSecurityHeaders(response: Response, request: Request, env: unknown)
   if (isProduction) {
     headers.set("strict-transport-security", "max-age=63072000; includeSubDomains; preload");
     headers.set("x-frame-options", "SAMEORIGIN");
-    headers.set("content-security-policy", contentSecurityPolicy());
+    headers.set("content-security-policy", contentSecurityPolicy(nonce));
   }
 
   return new Response(response.body, {
@@ -143,6 +147,13 @@ function apexRedirect(request: Request): Response | null {
   return Response.redirect(url.toString(), 301);
 }
 
+/** Copia della richiesta (senza corpo) con un'intestazione in più; quella eventualmente mandata da fuori si perde. */
+function conIntestazione(request: Request, nome: string, valore: string): Request {
+  const headers = new Headers(request.headers);
+  headers.set(nome, valore);
+  return new Request(request.url, { method: request.method, headers, signal: request.signal, redirect: "manual" });
+}
+
 type ServerEntry = {
   fetch: (request: Request, env: unknown, ctx: unknown) => Promise<Response> | Response;
 };
@@ -160,7 +171,7 @@ async function getServerEntry(): Promise<ServerEntry> {
 
 // h3 swallows in-handler throws into a normal 500 Response with body
 // {"unhandled":true,"message":"HTTPError"} — try/catch alone never fires for those.
-async function normalizeCatastrophicSsrResponse(response: Response): Promise<Response> {
+async function normalizeCatastrophicSsrResponse(response: Response, request: Request): Promise<Response> {
   if (response.status < 500) return response;
   const contentType = response.headers.get("content-type") ?? "";
   if (!contentType.includes("application/json")) return response;
@@ -169,7 +180,7 @@ async function normalizeCatastrophicSsrResponse(response: Response): Promise<Res
   if (!isH3SwallowedErrorBody(body)) return response;
 
   console.error(consumeLastCapturedError() ?? new Error(`h3 swallowed SSR error: ${body}`));
-  return new Response(renderErrorPage(), {
+  return new Response(renderErrorPage(linguaDaPercorso(new URL(request.url).pathname)), {
     status: 500,
     headers: { "content-type": "text/html; charset=utf-8" },
   });
@@ -226,7 +237,16 @@ export default {
       }
 
       const handler = await getServerEntry();
-      let response = await normalizeCatastrophicSsrResponse(await handler.fetch(request, env, ctx));
+      // Solo per le pagine: le chiamate con un corpo (moduli, file) passano intatte.
+      const nonce = nuovoNonce();
+      const conNonce = request.method === "GET" && isSecuredHost(new URL(request.url).hostname, env);
+      const inoltrata = conNonce ? conIntestazione(request, INTESTAZIONE_NONCE, nonce) : request;
+      let response = await normalizeCatastrophicSsrResponse(await handler.fetch(inoltrata, env, ctx), request);
+      if (response.body && (response.headers.get("content-type") ?? "").includes("text/html")) {
+        const headers = new Headers(response.headers);
+        headers.delete("content-length");
+        response = new Response(response.body.pipeThrough(flussoCodiceDopo()), { status: response.status, statusText: response.statusText, headers });
+      }
       if (gate.tipo === "entra" && (response.headers.get("content-type") ?? "").includes("text/html")) {
         // Nome di chi è entrato, per il nastro dell'anteprima (solo nell'anteprima, pagine poco visitate).
         const html = conUtenteNellaPagina(await response.text(), gate.nome);
@@ -234,12 +254,12 @@ export default {
         headers.delete("content-length");
         response = new Response(html, { status: response.status, statusText: response.statusText, headers });
       }
-      return withSecurityHeaders(response, request, env);
+      return withSecurityHeaders(response, request, env, nonce);
     } catch (error) {
       console.error(error);
       // (revisione del 14/12/2026, punto basso) Anche la pagina d'errore con gli header di sicurezza (e il noindex
       // dell'anteprima, che withSecurityHeaders mette da solo).
-      const pagina = new Response(renderErrorPage(), {
+      const pagina = new Response(renderErrorPage(linguaDaPercorso(new URL(request.url).pathname)), {
         status: 500,
         headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" },
       });

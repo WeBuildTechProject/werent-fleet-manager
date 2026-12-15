@@ -17,7 +17,6 @@ import { useLingua } from "@/i18n/contesto";
 import { percorsoInLingua } from "@/i18n/lingue";
 import { ambienteSito } from "@/lib/ambiente";
 import { company } from "@/lib/company";
-import { legalDocumentsQuery } from "@/lib/legal.tsx";
 import { privacySections } from "@/lib/privacy";
 import { valoriAiuto, type Valori } from "@/lib/sito/aiuto";
 import { dataLunga } from "@/lib/sito/formati";
@@ -338,10 +337,11 @@ function DocumentoDiPrima({ slug }: { slug: "termini-e-condizioni" | "condizioni
   // L'archivio di prima può non rispondere affatto (prova del 14/12/2026: indirizzo non raggiungibile, la libreria
   // riprova da sola): dopo 8 secondi si mostra «testo non disponibile» con il contatto, invece di «Caricamento» infinito.
   const q = useQuery({
-    queryKey: legalDocumentsQuery.queryKey,
+    queryKey: ["legal-documents", "published"],
+    // Libreria dell'archivio di prima caricata solo se serve (audit del 15/12/2026).
     queryFn: () =>
       Promise.race([
-        legalDocumentsQuery.queryFn(),
+        import("@/lib/legal.tsx").then((m) => m.legalDocumentsQuery.queryFn()),
         new Promise<never>((_, no) => setTimeout(() => no(new Error("tempo_scaduto")), 8_000)),
       ]),
     retry: 0,

@@ -6,6 +6,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { COLLEGAMENTO_FILE_ANTEPRIMA, svuotaMemoriaAnteprima } from "./lib/anteprima";
+import { renderErrorPage } from "./lib/error-page";
 import server from "./server";
 
 const API = "https://gestionale.prova.test";
@@ -160,5 +161,21 @@ describe("pagina d'errore 500 (punto basso)", () => {
     expect(r.headers.get("x-frame-options")).toBe("SAMEORIGIN");
     expect(r.headers.get("x-robots-tag")).toBe("noindex, nofollow");
     expect(r.headers.get("cache-control")).toBe("private, no-store");
+  });
+});
+
+describe("CSP con nonce (audit del 15/12/2026)", () => {
+  const csp = async (p: string) => (await server.fetch(new Request(`https://www.werentsrl.com${p}`), {}, ctx)).headers.get("content-security-policy") ?? "";
+  it("nonce diverso a ogni risposta, 'strict-dynamic', niente gestori negli attributi", async () => {
+    const [a, b] = [await csp("/sitemap.xml"), await csp("/sitemap.xml")];
+    const nonce = (x: string) => /'nonce-([A-Za-z0-9+/]{24})'/.exec(x)?.[1];
+    expect(nonce(a)).toBeTruthy();
+    expect(nonce(a)).not.toBe(nonce(b));
+    expect(a).toContain("'strict-dynamic'");
+    expect(a).toContain("script-src-attr 'none'");
+  });
+  it("pagina d'errore: nella lingua dell'indirizzo e senza script", () => {
+    expect(renderErrorPage("ar")).toContain('dir="rtl"');
+    for (const l of ["it", "en", "zh"] as const) expect(renderErrorPage(l)).not.toMatch(/<script|\son[a-z]+=/);
   });
 });

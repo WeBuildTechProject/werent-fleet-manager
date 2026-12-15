@@ -1,8 +1,8 @@
 import { createStart, createCsrfMiddleware, createMiddleware } from "@tanstack/react-start";
 
+import { linguaDaPercorso } from "./i18n/lingue";
 import { renderErrorPage } from "./lib/error-page";
 import { fetchSito } from "./lib/sito/chiamate";
-import { attachSupabaseAuth } from "@/integrations/supabase/auth-attacher";
 
 const errorMiddleware = createMiddleware().server(async ({ next, request }) => {
   // Le rotte /lovable/* (webhook email, preview template) si autenticano da sole.
@@ -16,7 +16,7 @@ const errorMiddleware = createMiddleware().server(async ({ next, request }) => {
       throw error;
     }
     console.error(error);
-    return new Response(renderErrorPage(), {
+    return new Response(renderErrorPage(request ? linguaDaPercorso(new URL(request.url).pathname) : "it"), {
       status: 500,
       headers: { "content-type": "text/html; charset=utf-8" },
     });
@@ -36,7 +36,21 @@ const csrfMiddleware = createCsrfMiddleware({
 // chiamate della pagina: fetchSito lo riconosce e le pagine possono dire di ricaricare. Sul sito vero non cambia niente.
 const chiamateSito = createMiddleware({ type: "function" }).client(async ({ next }) => next({ fetch: fetchSito }));
 
+/**
+ * (audit del 15/12/2026) Sessione del gestionale e dell'area clienti di prima, da allegare alle funzioni del server che la
+ * chiedono. Fa quello che fa `attachSupabaseAuth` (src/integrations, file generato), ma solo nelle pagine che la usano e
+ * caricando la libreria in quel momento: prima i suoi 212 KB arrivavano in ogni pagina pubblica del sito.
+ */
+const PAGINE_CON_SESSIONE_DI_PRIMA = /^\/(gestionale|auth|area-clienti)(\/|$)/;
+const sessioneDiPrima = createMiddleware({ type: "function" }).client(async ({ next }) => {
+  if (typeof window === "undefined" || !PAGINE_CON_SESSIONE_DI_PRIMA.test(window.location.pathname)) return next();
+  const { supabase } = await import("@/integrations/supabase/client");
+  const { data } = await supabase.auth.getSession();
+  const token = data.session?.access_token;
+  return next({ headers: token ? { Authorization: `Bearer ${token}` } : {} });
+});
+
 export const startInstance = createStart(() => ({
-  functionMiddleware: [attachSupabaseAuth, chiamateSito],
+  functionMiddleware: [sessioneDiPrima, chiamateSito],
   requestMiddleware: [errorMiddleware, csrfMiddleware],
 }));

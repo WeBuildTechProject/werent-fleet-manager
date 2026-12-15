@@ -3,7 +3,13 @@ import { describe, expect, it } from "vitest";
 import { catena, testiPer } from "./dizionari.server";
 import { linguaDaPercorso, percorsoInLingua, percorsoSenzaLingua } from "./lingue";
 import { chiaveChiesta, creaTraduttore, riempi, risolviTesti } from "./risolvi";
+import testiSitoIt from "./sito/it.json";
+import { TESTI_NASTRO } from "@/components/sito/nastro";
 import { creaSitemap, PAGINE_DI_PRIMA_RIMANDATE, PAGINE_MULTILINGUA, PAGINE_SOLO_ITALIANO } from "@/lib/sitemap";
+
+it("nastro dell'anteprima: la riserva italiana è uguale al dizionario", () => {
+  for (const [k, v] of Object.entries(TESTI_NASTRO)) expect((testiSitoIt as Record<string, string>)[k]).toBe(v);
+});
 
 describe("indirizzi e lingue", () => {
   it("italiano senza prefisso, le altre con il prefisso", () => {

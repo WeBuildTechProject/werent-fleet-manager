@@ -1,8 +1,17 @@
 import { useEffect, useState } from "react";
 
 import { useLingua } from "@/i18n/contesto";
-import testiItaliani from "@/i18n/sito/it.json";
 import { ambienteSito } from "@/lib/ambiente";
+
+/**
+ * Riserva italiana per le pagine di prima, che non caricano i testi (gli stessi di src/i18n/sito/it.json: li confronta
+ * src/i18n/i18n.test.ts). (audit del 15/12/2026) Prima si importava tutto il dizionario: 67 KB in ogni pagina del sito.
+ */
+export const TESTI_NASTRO = {
+  "sito.anteprima.nastro": "Anteprima del nuovo sito",
+  "sito.anteprima.accesso_come": "accesso come {nome}",
+  "sito.anteprima.esci": "Esci",
+} as const;
 
 /**
  * Nastro in cima a ogni pagina, solo nell'anteprima (ANTEPRIMA=1): «Anteprima del nuovo sito — accesso come <nome>» e
@@ -17,8 +26,8 @@ export function NastroAnteprima() {
     setNome(window.__WERENT__?.utente ?? "");
   }, []);
   if (!ambienteSito().anteprima) return null;
-  const testo = (chiave: keyof typeof testiItaliani, valori?: Record<string, string>) =>
-    t(chiave, valori) || testiItaliani[chiave].replace(/\{nome\}/g, valori?.["nome"] ?? "");
+  const testo = (chiave: keyof typeof TESTI_NASTRO, valori?: Record<string, string>) =>
+    t(chiave, valori) || TESTI_NASTRO[chiave].replace(/\{nome\}/g, valori?.["nome"] ?? "");
   return (
     <div className="nastro-prova" role="note">
       <span>

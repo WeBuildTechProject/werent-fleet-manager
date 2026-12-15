@@ -7,26 +7,23 @@ import {
   HeadContent,
   Scripts,
 } from "@tanstack/react-router";
-import { useEffect, type ReactNode } from "react";
+import { Suspense, lazy, useEffect, type ReactNode } from "react";
 
-import { CookieBanner } from "@/components/cookie-banner";
 import { JsonLd } from "@/components/json-ld";
 import { NastroAnteprima } from "@/components/sito/nastro";
 import { PaginaErrore } from "@/components/sito/pagina-errore";
-import { SiteFooter } from "@/components/site-footer";
-import { SiteHeader } from "@/components/site-header";
-import { WhatsappFab } from "@/components/whatsapp-fab";
 import { infoLingua, linguaDaPercorso, percorsoSenzaLingua } from "@/i18n/lingue";
 import { ambienteSito } from "@/lib/ambiente";
 import { ePaginaMultilingua } from "@/lib/sitemap";
 import { I18nProvider } from "@/lib/i18n";
 import { absoluteUrl, buildAutoRentalJsonLd, buildOrganizationJsonLd } from "@/lib/seo";
 import { ConsentProvider } from "@/lib/tracking";
-import { Toaster } from "@/components/ui/sonner";
 
 import appCss from "../styles.css?url";
 import ogDefaultImage from "../assets/og-default.jpg";
 import { reportLovableError } from "../lib/lovable-error-reporting";
+
+const CorniceDiPrima = lazy(() => import("@/components/cornice-di-prima"));
 
 function NotFoundComponent() {
   return <PaginaErrore tipo="404" conLogo />;
@@ -84,14 +81,6 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { rel: "icon", href: "/favicon-32.png", type: "image/png", sizes: "32x32" },
       { rel: "icon", href: "/favicon.ico", type: "image/x-icon", sizes: "any" },
       { rel: "apple-touch-icon", href: "/apple-touch-icon.png" },
-      // (P3, 14/12/2026) Caratteri serviti dal sito, niente Google Fonts: si anticipa solo il file del testo latino.
-      {
-        rel: "preload",
-        href: "/font/inter-latin.woff2",
-        as: "font",
-        type: "font/woff2",
-        crossOrigin: "anonymous",
-      },
     ],
   }),
   shellComponent: RootShell,
@@ -105,15 +94,29 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
  * legge prima di partire (src/lib/ambiente.ts), così canonical e nastro dell'anteprima sono uguali nei due lati.
  */
 function ScriptAmbiente() {
+  const nonce = useRouter().options.ssr?.nonce;
   const valori = ambienteSito();
   const json = JSON.stringify(valori).replace(/</g, "\\u003c");
-  return <script dangerouslySetInnerHTML={{ __html: `window.__WERENT__=${json};` }} />;
+  return <script nonce={nonce} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: `window.__WERENT__=${json};` }} />;
+}
+
+/**
+ * (P3, 14/12/2026) Caratteri serviti dal sito, niente Google Fonts: si anticipa solo il file del testo. (audit del
+ * 15/12/2026) Quello della lingua della pagina: cirillico in russo; niente in arabo e cinese, che usano i caratteri del
+ * sistema (il file latino, se serve per numeri e nomi, lo chiede il foglio di stile).
+ */
+function AnticipoCarattere({ lingua }: { lingua: string }) {
+  if (lingua === "ar" || lingua === "zh") return null;
+  return <link rel="preload" href={`/font/inter-${lingua === "ru" ? "cyrillic" : "latin"}.woff2`} as="font" type="font/woff2" crossOrigin="anonymous" />;
 }
 
 /** (P2, 14/12/2026) Pagine rifatte con le 9 lingue: hanno testata e piè nuovi (src/routes/{-$lang}/route.tsx). */
 function eNuovaGrafica(pathname: string): boolean {
+  // Le pagine di prima sono solo in italiano: dentro una lingua c'è sempre il guscio nuovo, anche sulla 404 (audit del
+  // 15/12/2026: /en/pagina-sbagliata aveva due testate).
+  if (linguaDaPercorso(pathname) !== "it") return true;
   const primo = pathname.split("/")[1] ?? "";
-  const conPrefissoValido = linguaDaPercorso(pathname) !== "it" || primo === "" || !/^[a-z]{2}$/.test(primo);
+  const conPrefissoValido = primo === "" || !/^[a-z]{2}$/.test(primo);
   return conPrefissoValido && ePaginaMultilingua(percorsoSenzaLingua(pathname));
 }
 
@@ -125,6 +128,7 @@ function RootShell({ children }: { children: ReactNode }) {
     <html lang={lingua.tag} dir={lingua.dir}>
       <head>
         <ScriptAmbiente />
+        <AnticipoCarattere lingua={lingua.codice} />
         <HeadContent />
       </head>
       <body>
@@ -159,24 +163,16 @@ function RootComponent() {
       <I18nProvider lingua={legacyLang}>
         <ConsentProvider>
           {isAdminArea ? null : <JsonLd data={[buildOrganizationJsonLd(), ...buildAutoRentalJsonLd()]} />}
-          {isAdminArea || isLandingPage || isNewDesign ? (
-            // Area riservata, o landing page Google Ads: chrome minimo/proprio,
-            // niente header/footer/nav del sito principale (vedi rispettivamente
-            // AdminShell e components/landing/landing-chrome.tsx).
+          {/* Required: nested routes render in <Outlet />. Removing it breaks all child routes. */}
+          {isNewDesign ? (
             <Outlet />
           ) : (
-            <div className="flex min-h-screen flex-col">
-              <SiteHeader />
-              <main className="flex-1">
-                {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
+            <Suspense fallback={null}>
+              <CorniceDiPrima soloContenuto={isAdminArea || isLandingPage} cookie={!isAdminArea}>
                 <Outlet />
-              </main>
-              <SiteFooter />
-            </div>
+              </CorniceDiPrima>
+            </Suspense>
           )}
-          {isAdminArea || isLandingPage || isNewDesign ? null : <WhatsappFab />}
-          {isAdminArea || isNewDesign ? null : <CookieBanner />}
-          <Toaster />
         </ConsentProvider>
       </I18nProvider>
     </QueryClientProvider>
