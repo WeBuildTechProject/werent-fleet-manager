@@ -42,14 +42,20 @@ export function Calendario({
   // Il giorno con il fuoco segue le frecce, anche quando cambia il mese mostrato.
   useEffect(() => {
     if (!daTastiera.current) return;
+    const g = finestra.current?.querySelector<HTMLButtonElement>(`[data-giorno="${fuoco}"]`);
+    // Su telefono il secondo mese è nascosto: si gira pagina, e al giro dopo il giorno si vede.
+    if (g && !g.offsetParent && mese !== meseDi(fuoco)) return setMese(meseDi(fuoco));
     daTastiera.current = false;
-    finestra.current?.querySelector<HTMLButtonElement>(`[data-giorno="${fuoco}"]`)?.focus();
+    g?.focus();
   }, [fuoco, mese]);
 
   const limite = turno === "al" ? aggiungiGiorni(scelta.dal, 1) : min;
   const scegli = (g: string) => {
-    setFuoco(g);
     if (turno === "dal") {
+      // Il giorno del ritiro si spegne (la riconsegna parte dal giorno dopo): il fuoco passa al primo giorno utile.
+      daTastiera.current = true;
+      setFuoco(aggiungiGiorni(g, 1));
+      if (meseDi(aggiungiGiorni(g, 1)) > spostaMese(mese, 1)) setMese(spostaMese(mese, 1));
       setScelta({ dal: g, al: scelta.al > g ? scelta.al : aggiungiGiorni(g, 3) });
       setTurno("al");
     } else {
@@ -69,7 +75,7 @@ export function Calendario({
     if (!n) return;
     e.preventDefault();
     const g = aggiungiGiorni(fuoco, n);
-    if (g < min) return;
+    if (g < limite) return;
     daTastiera.current = true;
     setFuoco(g);
     if (meseDi(g) < mese || meseDi(g) > spostaMese(mese, 1)) setMese(meseDi(g));
@@ -78,7 +84,7 @@ export function Calendario({
     const m = spostaMese(mese, n);
     setMese(m);
     // Un giorno raggiungibile con Tab c'è sempre, anche dopo aver girato pagina.
-    setFuoco(`${m}-01` < min ? min : `${m}-01`);
+    setFuoco(`${m}-01` < limite ? limite : `${m}-01`);
   };
   const nomeGiorno = new Intl.DateTimeFormat(info.locale, {
     day: "numeric",
@@ -108,7 +114,17 @@ export function Calendario({
       </div>
       <div className="calendario__scelte">
         {(["dal", "al"] as const).map((k) => (
-          <button key={k} type="button" aria-pressed={turno === k} onClick={() => setTurno(k)}>
+          <button
+            key={k}
+            type="button"
+            aria-pressed={turno === k}
+            onClick={() => {
+              setTurno(k);
+              // La data già scelta è sempre un giorno attivo: da lì si riparte.
+              setFuoco(scelta[k]);
+              setMese(meseDi(scelta[k]));
+            }}
+          >
             <small>{k === "dal" ? t("ritiro") : t("riconsegna")}</small>
             <strong>
               {new Intl.DateTimeFormat(info.locale, {

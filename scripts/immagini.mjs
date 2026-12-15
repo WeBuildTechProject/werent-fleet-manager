@@ -86,6 +86,7 @@ const RIQUADRI = {
   "pt-officina": "pt-officina-tel",
   "pt-eventi": "pt-eventi-tel",
   "cs-aeroporto": "cs-aeroporto-2560",
+  "partner-villa": "partner-hotel-1920",
 };
 
 /** Parte della foto da usare, in frazioni della larghezza e dell'altezza (prima di ogni altra misura). */
@@ -160,7 +161,7 @@ for (const [nome, [largo, tel]] of Object.entries(LARGHE)) {
 }
 for (const [nome, file] of Object.entries(RIQUADRI)) {
   if (!voluta(nome)) continue;
-  await scrivi(await sorgente(file), path.join(DEST, `${nome}-800`), 800, 450);
+  await scrivi(await sorgente(file, nome), path.join(DEST, `${nome}-800`), 800, 450);
 }
 for (const nome of AUTO) {
   if (!voluta(nome)) continue;

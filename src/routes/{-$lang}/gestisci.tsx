@@ -52,6 +52,8 @@ function Contenuto({ config }: { config: WConfig | null }) {
       <CercaPrenotazione config={config} numeroIniziale={pronti.numero} />
       <div className="contenitore">
         <CosaPuoiFare
+          nascosto
+          titolo={t("paginaApp.cosa_puoi_fare")}
           voci={[
             ["checkin", t("paginaGestisci.check_in_online"), t("paginaGestisci.carica_patente_e_documenti_prima")],
             ["cal", t("sito.gestisci_cerca.canc_t"), t("sito.gestisci_cerca.canc_p")],

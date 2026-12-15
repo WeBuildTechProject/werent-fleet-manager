@@ -156,7 +156,7 @@ function quoteFor(b) {
   const d = days(b);
   const c = categoriesFull.find((x) => x.id === b.categoryId) ?? categoriesFull[0];
   const daily = c._daily;
-  const lines = [{ kind: "noleggio", code: null, label: `Noleggio ${d} giorni`, quantity: d, unitCents: daily, totalCents: d * daily }];
+  const lines = [{ kind: "noleggio", code: "noleggio", label: `Noleggio ${d} giorni`, quantity: d, unitCents: daily, totalCents: d * daily }];
   for (const e of b.extras ?? []) {
     const x = extras.find((y) => y.id === e.extraId);
     if (!x || !(e.quantity > 0)) continue;
@@ -164,7 +164,7 @@ function quoteFor(b) {
     lines.push({ kind: "extra", code: x.code, label: x.name, quantity: e.quantity, unitCents: unit, totalCents: unit * e.quantity });
   }
   const p = protections.find((x) => x.id === b.insurancePackageId);
-  if (p && p.dailyPriceCents > 0) lines.push({ kind: "protezione", code: p.code, label: p.name, quantity: d, unitCents: p.dailyPriceCents, totalCents: p.dailyPriceCents * d });
+  if (p && p.dailyPriceCents > 0) lines.push({ kind: "protezione", code: "protezione", label: `Protezione ${p.name}`, quantity: d, unitCents: p.dailyPriceCents, totalCents: p.dailyPriceCents * d });
   // Codice promo di prova: PROVA10 toglie il 10 % dal noleggio.
   if (b.couponCode && b.couponCode.toUpperCase() === "PROVA10") lines.push({ kind: "sconto", code: "PROVA10", label: "Coupon PROVA10 (10 %)", quantity: 1, unitCents: -Math.round(d * daily * 0.1), totalCents: -Math.round(d * daily * 0.1) });
   return { days: d, dailyRateCents: daily, lines, totalCents: lines.reduce((a, l) => a + l.totalCents, 0), afterHoursPickup: false, afterHoursReturn: false };

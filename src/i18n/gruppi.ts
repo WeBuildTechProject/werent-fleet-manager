@@ -276,6 +276,7 @@ export const CHIAVI_GESTISCI = [
   "sito.gestisci_cerca.",
   "paginaGestisci.",
   "paginaCheckin.nome_data_di_nascita_e",
+  "paginaApp.cosa_puoi_fare",
   "altriProdottiHTML.patente",
   "altriProdottiHTML.dati_del_conducente",
   "serve_2_t",

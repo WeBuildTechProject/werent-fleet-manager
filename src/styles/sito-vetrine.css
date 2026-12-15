@@ -95,6 +95,9 @@
     display: grid;
     gap: 20px;
   }
+  .centro-aiuto > * {
+    min-width: 0;
+  }
   .centro-aiuto h2 {
     margin: 0;
     font-family: var(--font-display);
@@ -610,7 +613,7 @@
     gap: 14px;
     padding-block: clamp(64px, 12vw, 150px);
   }
-  .pagina-errore__numero {
+  .pagina-errore p.pagina-errore__numero {
     margin: 0;
     font-family: var(--font-display);
     font-size: clamp(80px, 16vw, 200px);
@@ -1130,5 +1133,26 @@
     .calendario__mesi {
       grid-template-columns: 1fr 1fr;
     }
+  }
+}
+@layer components {
+  .sezione--scura .testo-lungo p {
+    color: #dfe5e1;
+  }
+  .sito--errore {
+    display: flex;
+    flex-direction: column;
+    min-height: 100dvh;
+  }
+  .sito--errore .pagina-errore {
+    flex: 1;
+  }
+}
+@layer components {
+  /* I collegamenti in mezzo al testo si riconoscono anche senza il colore. */
+  .gs-account a,
+  .avviso-riga a:not(.btn) {
+    text-decoration: underline;
+    text-underline-offset: 3px;
   }
 }

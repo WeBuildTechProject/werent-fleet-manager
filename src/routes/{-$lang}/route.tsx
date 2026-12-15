@@ -5,7 +5,7 @@
  * - lingua sconosciuta (`/xx`) → 404;
  * - `/it/...` → 301 alla stessa pagina senza prefisso (l'italiano non ha prefisso).
  */
-import { Outlet, createFileRoute, notFound, redirect } from "@tanstack/react-router";
+import { Outlet, createFileRoute, notFound, redirect, useRouterState } from "@tanstack/react-router";
 
 import { testiDellaPagina } from "@/i18n/carica";
 import { AvvisoProvider } from "@/components/sito/avviso";
@@ -36,8 +36,17 @@ export const Route = createFileRoute("/{-$lang}")({
   }),
   component: LayoutLingua,
   // Pagina che manca dentro una lingua (es. /en/sedi/xxx): 404 con testata e piè della lingua.
-  notFoundComponent: () => <PaginaErrore tipo="404" />,
+  notFoundComponent: NonTrovata,
 });
+
+/**
+ * Se è la lingua stessa a non esistere (es. /pagina-sbagliata) il guscio non c'è, perché i suoi testi non sono stati
+ * caricati: la pagina mette almeno il logo.
+ */
+function NonTrovata() {
+  const conGuscio = useRouterState({ select: (s) => s.matches.some((m) => m.routeId === "/{-$lang}" && m.loaderData !== undefined) });
+  return <PaginaErrore tipo="404" conLogo={!conGuscio} />;
+}
 
 function LayoutLingua() {
   const { lang } = Route.useParams();

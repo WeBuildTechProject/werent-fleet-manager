@@ -42,7 +42,7 @@ export const PAGINE_MULTILINGUA: Voce[] = [
 export const PREFISSI_MULTILINGUA = ["/prenota/", "/prenotazione/", "/sedi/", "/aiuto/", "/area/", "/checkin/"] as const;
 
 /** (P6, P7, P8) Pagine nuove fuori dalla sitemap (noindex), con la grafica nuova. */
-const ALTRE_NUOVE = ["/gestisci", "/privacy-policy", "/cookie-policy", "/accedi", "/registrati", "/area", "/area-riservata"];
+const ALTRE_NUOVE = ["/gestisci", "/checkin", "/privacy-policy", "/cookie-policy", "/accedi", "/registrati", "/area", "/area-riservata"];
 
 const PERCORSI_MULTILINGUA = new Set(PAGINE_MULTILINGUA.map((p) => p.percorso));
 /** Percorso senza lingua di una pagina nuova? */

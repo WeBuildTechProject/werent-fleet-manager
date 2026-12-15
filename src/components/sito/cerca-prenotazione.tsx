@@ -17,10 +17,10 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const NUMERO = /^[A-Za-z0-9-]{4,40}$/;
 
 /** Tre schede sotto il modulo (demo: «gs-cosa»). */
-export function CosaPuoiFare({ titolo, voci }: { titolo?: string; voci: readonly (readonly [NomeIcona, string, string])[] }) {
+export function CosaPuoiFare({ titolo, nascosto, voci }: { titolo: string; /** Titolo solo per i lettori di schermo. */ nascosto?: boolean; voci: readonly (readonly [NomeIcona, string, string])[] }) {
   return (
     <section className="gs-cosa" aria-label={titolo}>
-      {titolo ? <h2>{titolo}</h2> : null}
+      <h2 className={nascosto ? "sr" : undefined}>{titolo}</h2>
       <ul className="griglia-3">
         {voci.map(([icona, nome, testo]) => (
           <li className="carta" key={nome}>

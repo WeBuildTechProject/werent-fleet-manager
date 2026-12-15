@@ -44,6 +44,13 @@ l'accesso con Google.
 - **Elenco sedi per la sitemap**: cag, olb e lin sono scritte fisse in `src/lib/sitemap.ts`. Una sede nuova va aggiunta
   lì a mano.
 
+Dal confronto della notte del 15/12/2026 (`docs/confronto-demo-sito.md`) mancano anche, per pagine che la demo ha e il
+sito oggi dichiara «in preparazione» o manda alla sede:
+
+- **Segnalazioni** dall'area cliente (`/area/segnalazioni` dice cosa fare e chi chiamare, senza modulo).
+- **Listino del mensile**, **area aziende**, **area partner**, **iscrizione a First**, **cambio di date**, check-in con
+  **numero e cognome**.
+
 ## Testi della demo tolti o riscritti
 
 | Testo della demo | Ora |
@@ -83,8 +90,9 @@ Le foto della demo restano. Dalla foto del SUV è stato cancellato il marchio.
 8. **Sedi nella sitemap**: scritte fisse (cag, olb, lin).
 9. **Banner dei cookie**: dal P7 le pagine nuove hanno il banner nelle 9 lingue. Le pagine di prima (solo italiano)
    tengono quello di prima, in italiano o inglese.
-10. **Righe del preventivo** («Noleggio 3 giorni», nomi di protezioni ed extra): arrivano dal gestionale. Con il
-    gestionale finto sono in italiano. Bisogna controllare che quello vero le mandi nella lingua `lang`.
+10. ~~Righe del preventivo nella lingua della pagina~~: il gestionale le scrive in italiano e inglese; nelle altre 7
+    lingue il sito le traduce dal `code` (`src/lib/sito/righe.ts`, notte del 15/12/2026). Extra e codici sconto restano
+    come li manda il gestionale.
 
 ## Centro aiuto, pagine legali, banner dei cookie, Gestisci prenotazione (P6 e P7, 14/12/2026)
 

@@ -46,7 +46,7 @@ export function PaginaErrore({ tipo, conLogo, riprova }: { tipo: "404" | "errore
   );
   if (!conLogo) return corpo;
   return (
-    <div className="sito">
+    <div className="sito sito--errore">
       <header className="testata">
         <div className="testata__riga contenitore">
           <a className="testata__logo" href={vai("/")} aria-label="WeRent">

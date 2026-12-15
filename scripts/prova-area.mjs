@@ -191,6 +191,13 @@ for (const larghezza of process.env.SOLO_ANTEPRIMA ? [] : LARGHEZZE) {
     atteso(estranea.status() === 403, `${n("documenti")}: origine estranea accettata (${estranea.status()})`);
 
     // --- Sicurezza: password scelta, passkey «presto disponibili»
+    // Segnalazioni: nessun modulo finto, solo cosa fare e i telefoni (l'API non c'è ancora).
+    await vai("/area/segnalazioni");
+    await page.locator(".segnala-urgenza").waitFor({ timeout: 20_000 });
+    await controlla(page, n("area-segnalazioni"));
+    atteso((await page.locator("main form").count()) === 0, `${n("area-segnalazioni")}: c'è un modulo`);
+    await foto(page, n("p8-area-segnalazioni"));
+
     await vai("/area/sicurezza");
     const pw = page.locator('form.carta input[type="password"]');
     await pw.first().waitFor({ timeout: 20_000 });
