@@ -28,6 +28,8 @@ export const Route = createFileRoute("/{-$lang}/checkin/")({
       titolo: t("paginaGestisci.check_in_online"),
       descrizione: t("sito.gestisci_cerca.checkin_descrizione"),
       altriLink: precaricaFotoLarga(FOTO),
+      // Come Gestisci prenotazione: è una ricerca di dati personali, il Worker la tiene fuori dai motori di ricerca.
+      privata: true,
     });
   },
   component: Pagina,

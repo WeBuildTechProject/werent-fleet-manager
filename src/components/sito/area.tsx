@@ -22,6 +22,7 @@ export const SCHEDE_AREA = [
   { voce: "profilo", href: "/area/profilo" },
   { voce: "sicurezza", href: "/area/sicurezza" },
   { voce: "documenti", href: "/area/documenti" },
+  { voce: "segnalazioni", href: "/area/segnalazioni" },
 ] as const;
 export type SchedaArea = (typeof SCHEDE_AREA)[number]["voce"];
 
@@ -72,6 +73,7 @@ const FOTO_SCHEDA: Record<SchedaArea, string> = {
   panoramica: "area-costa",
   prenotazioni: "area-viaggi",
   documenti: "area-fatture",
+  segnalazioni: "aiuto-banco",
   profilo: "area-dati",
   sicurezza: "accedi-tech",
 };

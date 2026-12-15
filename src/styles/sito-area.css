@@ -656,3 +656,37 @@
     border-block-start: 1px solid var(--linea);
   }
 }
+@layer components {
+  .segnala-urgenza,
+  .segnala-sedi {
+    list-style: none;
+    margin: 12px 0 0;
+    padding: 0;
+    display: grid;
+    gap: 12px;
+  }
+  .segnala-urgenza li {
+    display: grid;
+    grid-template-columns: 64px 1fr;
+    gap: 14px;
+    align-items: center;
+  }
+  .segnala-urgenza .ic {
+    justify-self: center;
+  }
+  .segnala-urgenza__112 {
+    display: grid;
+    place-items: center;
+    min-height: 44px;
+    border-radius: 10px;
+    background: var(--rosso);
+    color: #fff;
+    font-weight: 700;
+    font-size: 20px;
+    text-decoration: none;
+  }
+  .segnala-sedi {
+    margin-block: 14px;
+    justify-items: start;
+  }
+}

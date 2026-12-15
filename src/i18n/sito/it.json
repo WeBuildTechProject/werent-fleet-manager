@@ -801,5 +801,9 @@
   "sito.riga.protezione": "Protezione {nome}",
   "sito.prenota.dettagli": "Dettagli",
   "sito.prenota.eta_min": "Conducente da {n} anni",
-  "sito.ricerca.apri_calendario": "Apri il calendario"
+  "sito.ricerca.apri_calendario": "Apri il calendario",
+  "sito.area.scheda.segnalazioni": "Segnalazioni",
+  "sito.area.segnalazioni_sotto": "Guasto, incidente o furto: cosa fare subito e chi chiamare.",
+  "sito.area.segnala_chiama_t": "Chiama la sede del noleggio",
+  "sito.area.segnala_chiama": "Per ora le segnalazioni non si inviano dal sito: chiama la sede, che apre la pratica con te."
 }

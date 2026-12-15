@@ -801,5 +801,9 @@
   "sito.riga.protezione": "Proteção {nome}",
   "sito.prenota.dettagli": "Detalhes",
   "sito.prenota.eta_min": "Condutor a partir dos {n} anos",
-  "sito.ricerca.apri_calendario": "Abrir o calendário"
+  "sito.ricerca.apri_calendario": "Abrir o calendário",
+  "sito.area.scheda.segnalazioni": "Comunicações",
+  "sito.area.segnalazioni_sotto": "Avaria, acidente ou furto: o que fazer primeiro e a quem ligar.",
+  "sito.area.segnala_chiama_t": "Ligue para a sede do aluguer",
+  "sito.area.segnala_chiama": "Por agora, as participações não se enviam pelo site: ligue para a sede, que abre o processo consigo."
 }

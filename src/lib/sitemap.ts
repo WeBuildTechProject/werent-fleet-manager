@@ -25,7 +25,6 @@ export const PAGINE_MULTILINGUA: Voce[] = [
   { percorso: "/partner", frequenza: "monthly", priorita: "0.4" },
   { percorso: "/first", frequenza: "monthly", priorita: "0.3" },
   { percorso: "/app", frequenza: "monthly", priorita: "0.3" },
-  { percorso: "/checkin", frequenza: "monthly", priorita: "0.5" },
   // (P7) Centro aiuto: pagina principale, 9 categorie e 33 articoli (src/lib/sito/aiuto.ts).
   { percorso: "/aiuto", frequenza: "monthly", priorita: "0.6" },
   ...CATEGORIE.map((c) => ({ percorso: `/aiuto/cat/${c.id}`, frequenza: "monthly" as const, priorita: "0.4" })),

@@ -801,5 +801,9 @@
   "sito.riga.protezione": "{nome} 保障",
   "sito.prenota.dettagli": "详情",
   "sito.prenota.eta_min": "驾驶人须年满 {n} 岁",
-  "sito.ricerca.apri_calendario": "打开日历"
+  "sito.ricerca.apri_calendario": "打开日历",
+  "sito.area.scheda.segnalazioni": "报告",
+  "sito.area.segnalazioni_sotto": "故障、事故或被盗：首先该做什么、联系谁。",
+  "sito.area.segnala_chiama_t": "致电您的租车门店",
+  "sito.area.segnala_chiama": "目前无法通过网站提交报告：请致电门店，由门店与您一起建立处理记录。"
 }

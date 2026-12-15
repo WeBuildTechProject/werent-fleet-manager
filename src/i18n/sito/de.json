@@ -801,5 +801,9 @@
   "sito.riga.protezione": "Schutz {nome}",
   "sito.prenota.dettagli": "Details",
   "sito.prenota.eta_min": "Fahrer ab {n} Jahren",
-  "sito.ricerca.apri_calendario": "Kalender öffnen"
+  "sito.ricerca.apri_calendario": "Kalender öffnen",
+  "sito.area.scheda.segnalazioni": "Meldungen",
+  "sito.area.segnalazioni_sotto": "Panne, Unfall oder Diebstahl: was zuerst zu tun ist und wen Sie anrufen.",
+  "sito.area.segnala_chiama_t": "Rufen Sie Ihre Mietstation an",
+  "sito.area.segnala_chiama": "Meldungen können derzeit nicht über die Website gesendet werden: Rufen Sie die Station an, die den Vorgang mit Ihnen aufnimmt."
 }

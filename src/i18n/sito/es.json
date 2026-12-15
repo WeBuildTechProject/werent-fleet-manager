@@ -801,5 +801,9 @@
   "sito.riga.protezione": "Protección {nome}",
   "sito.prenota.dettagli": "Detalles",
   "sito.prenota.eta_min": "Conductor desde {n} años",
-  "sito.ricerca.apri_calendario": "Abrir el calendario"
+  "sito.ricerca.apri_calendario": "Abrir el calendario",
+  "sito.area.scheda.segnalazioni": "Avisos",
+  "sito.area.segnalazioni_sotto": "Avería, accidente o robo: qué hacer primero y a quién llamar.",
+  "sito.area.segnala_chiama_t": "Llama a la sede del alquiler",
+  "sito.area.segnala_chiama": "Por ahora los avisos no se envían desde la web: llama a la sede, que abrirá el caso contigo."
 }

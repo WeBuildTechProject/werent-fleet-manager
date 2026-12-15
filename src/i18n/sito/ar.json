@@ -801,5 +801,9 @@
   "sito.riga.protezione": "حماية {nome}",
   "sito.prenota.dettagli": "التفاصيل",
   "sito.prenota.eta_min": "عمر السائق {n} سنة فأكثر",
-  "sito.ricerca.apri_calendario": "افتح التقويم"
+  "sito.ricerca.apri_calendario": "افتح التقويم",
+  "sito.area.scheda.segnalazioni": "البلاغات",
+  "sito.area.segnalazioni_sotto": "عطل أو حادث أو سرقة: ماذا تفعل أولاً وبمن تتصل.",
+  "sito.area.segnala_chiama_t": "اتصل بفرع الإيجار",
+  "sito.area.segnala_chiama": "لا يمكن حالياً إرسال البلاغات من الموقع: اتصل بالفرع وسيفتح الملف معك."
 }

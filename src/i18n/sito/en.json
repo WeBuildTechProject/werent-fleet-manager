@@ -801,5 +801,9 @@
   "sito.riga.protezione": "{nome} protection",
   "sito.prenota.dettagli": "Details",
   "sito.prenota.eta_min": "Driver aged {n} or over",
-  "sito.ricerca.apri_calendario": "Open the calendar"
+  "sito.ricerca.apri_calendario": "Open the calendar",
+  "sito.area.scheda.segnalazioni": "Reports",
+  "sito.area.segnalazioni_sotto": "Breakdown, accident or theft: what to do first and who to call.",
+  "sito.area.segnala_chiama_t": "Call your rental branch",
+  "sito.area.segnala_chiama": "For now, reports cannot be sent from the website: call the branch, which will open the case with you."
 }

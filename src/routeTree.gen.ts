@@ -61,6 +61,7 @@ import { Route as Char123LangChar125AreaIndexRouteImport } from './routes/{-$lan
 import { Route as Char123LangChar125AreaDocumentiRouteImport } from './routes/{-$lang}/area/documenti'
 import { Route as Char123LangChar125AreaPrenotazioniRouteImport } from './routes/{-$lang}/area/prenotazioni'
 import { Route as Char123LangChar125AreaProfiloRouteImport } from './routes/{-$lang}/area/profilo'
+import { Route as Char123LangChar125AreaSegnalazioniRouteImport } from './routes/{-$lang}/area/segnalazioni'
 import { Route as Char123LangChar125AreaSicurezzaRouteImport } from './routes/{-$lang}/area/sicurezza'
 import { Route as Char123LangChar125CheckinIndexRouteImport } from './routes/{-$lang}/checkin/index'
 import { Route as Char123LangChar125CheckinCodeRouteImport } from './routes/{-$lang}/checkin/$code'
@@ -375,6 +376,12 @@ const Char123LangChar125AreaProfiloRoute =
     path: '/area/profilo',
     getParentRoute: () => Char123LangChar125RouteRoute,
   } as any)
+const Char123LangChar125AreaSegnalazioniRoute =
+  Char123LangChar125AreaSegnalazioniRouteImport.update({
+    id: '/area/segnalazioni',
+    path: '/area/segnalazioni',
+    getParentRoute: () => Char123LangChar125RouteRoute,
+  } as any)
 const Char123LangChar125AreaSicurezzaRoute =
   Char123LangChar125AreaSicurezzaRouteImport.update({
     id: '/area/sicurezza',
@@ -538,6 +545,7 @@ export interface FileRoutesByFullPath {
   '/{-$lang}/area/documenti': typeof Char123LangChar125AreaDocumentiRoute
   '/{-$lang}/area/prenotazioni': typeof Char123LangChar125AreaPrenotazioniRoute
   '/{-$lang}/area/profilo': typeof Char123LangChar125AreaProfiloRoute
+  '/{-$lang}/area/segnalazioni': typeof Char123LangChar125AreaSegnalazioniRoute
   '/{-$lang}/area/sicurezza': typeof Char123LangChar125AreaSicurezzaRoute
   '/{-$lang}/checkin/$code': typeof Char123LangChar125CheckinCodeRoute
   '/{-$lang}/prenota/$passo': typeof Char123LangChar125PrenotaPassoRoute
@@ -609,6 +617,7 @@ export interface FileRoutesByTo {
   '/{-$lang}/area/documenti': typeof Char123LangChar125AreaDocumentiRoute
   '/{-$lang}/area/prenotazioni': typeof Char123LangChar125AreaPrenotazioniRoute
   '/{-$lang}/area/profilo': typeof Char123LangChar125AreaProfiloRoute
+  '/{-$lang}/area/segnalazioni': typeof Char123LangChar125AreaSegnalazioniRoute
   '/{-$lang}/area/sicurezza': typeof Char123LangChar125AreaSicurezzaRoute
   '/{-$lang}/checkin/$code': typeof Char123LangChar125CheckinCodeRoute
   '/{-$lang}/prenota/$passo': typeof Char123LangChar125PrenotaPassoRoute
@@ -684,6 +693,7 @@ export interface FileRoutesById {
   '/{-$lang}/area/documenti': typeof Char123LangChar125AreaDocumentiRoute
   '/{-$lang}/area/prenotazioni': typeof Char123LangChar125AreaPrenotazioniRoute
   '/{-$lang}/area/profilo': typeof Char123LangChar125AreaProfiloRoute
+  '/{-$lang}/area/segnalazioni': typeof Char123LangChar125AreaSegnalazioniRoute
   '/{-$lang}/area/sicurezza': typeof Char123LangChar125AreaSicurezzaRoute
   '/{-$lang}/checkin/$code': typeof Char123LangChar125CheckinCodeRoute
   '/{-$lang}/prenota/$passo': typeof Char123LangChar125PrenotaPassoRoute
@@ -759,6 +769,7 @@ export interface FileRouteTypes {
     | '/{-$lang}/area/documenti'
     | '/{-$lang}/area/prenotazioni'
     | '/{-$lang}/area/profilo'
+    | '/{-$lang}/area/segnalazioni'
     | '/{-$lang}/area/sicurezza'
     | '/{-$lang}/checkin/$code'
     | '/{-$lang}/prenota/$passo'
@@ -830,6 +841,7 @@ export interface FileRouteTypes {
     | '/{-$lang}/area/documenti'
     | '/{-$lang}/area/prenotazioni'
     | '/{-$lang}/area/profilo'
+    | '/{-$lang}/area/segnalazioni'
     | '/{-$lang}/area/sicurezza'
     | '/{-$lang}/checkin/$code'
     | '/{-$lang}/prenota/$passo'
@@ -904,6 +916,7 @@ export interface FileRouteTypes {
     | '/{-$lang}/area/documenti'
     | '/{-$lang}/area/prenotazioni'
     | '/{-$lang}/area/profilo'
+    | '/{-$lang}/area/segnalazioni'
     | '/{-$lang}/area/sicurezza'
     | '/{-$lang}/checkin/$code'
     | '/{-$lang}/prenota/$passo'
@@ -1321,6 +1334,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof Char123LangChar125AreaProfiloRouteImport
       parentRoute: typeof Char123LangChar125RouteRoute
     }
+    '/{-$lang}/area/segnalazioni': {
+      id: '/{-$lang}/area/segnalazioni'
+      path: '/area/segnalazioni'
+      fullPath: '/{-$lang}/area/segnalazioni'
+      preLoaderRoute: typeof Char123LangChar125AreaSegnalazioniRouteImport
+      parentRoute: typeof Char123LangChar125RouteRoute
+    }
     '/{-$lang}/area/sicurezza': {
       id: '/{-$lang}/area/sicurezza'
       path: '/area/sicurezza'
@@ -1545,6 +1565,7 @@ interface Char123LangChar125RouteRouteChildren {
   Char123LangChar125AreaDocumentiRoute: typeof Char123LangChar125AreaDocumentiRoute
   Char123LangChar125AreaPrenotazioniRoute: typeof Char123LangChar125AreaPrenotazioniRoute
   Char123LangChar125AreaProfiloRoute: typeof Char123LangChar125AreaProfiloRoute
+  Char123LangChar125AreaSegnalazioniRoute: typeof Char123LangChar125AreaSegnalazioniRoute
   Char123LangChar125AreaSicurezzaRoute: typeof Char123LangChar125AreaSicurezzaRoute
   Char123LangChar125CheckinCodeRoute: typeof Char123LangChar125CheckinCodeRoute
   Char123LangChar125PrenotaPassoRoute: typeof Char123LangChar125PrenotaPassoRoute
@@ -1586,6 +1607,8 @@ const Char123LangChar125RouteRouteChildren: Char123LangChar125RouteRouteChildren
     Char123LangChar125AreaPrenotazioniRoute:
       Char123LangChar125AreaPrenotazioniRoute,
     Char123LangChar125AreaProfiloRoute: Char123LangChar125AreaProfiloRoute,
+    Char123LangChar125AreaSegnalazioniRoute:
+      Char123LangChar125AreaSegnalazioniRoute,
     Char123LangChar125AreaSicurezzaRoute: Char123LangChar125AreaSicurezzaRoute,
     Char123LangChar125CheckinCodeRoute: Char123LangChar125CheckinCodeRoute,
     Char123LangChar125PrenotaPassoRoute: Char123LangChar125PrenotaPassoRoute,

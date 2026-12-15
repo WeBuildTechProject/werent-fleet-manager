@@ -801,5 +801,9 @@
   "sito.riga.protezione": "Защита {nome}",
   "sito.prenota.dettagli": "Подробнее",
   "sito.prenota.eta_min": "Водитель от {n} лет",
-  "sito.ricerca.apri_calendario": "Открыть календарь"
+  "sito.ricerca.apri_calendario": "Открыть календарь",
+  "sito.area.scheda.segnalazioni": "Сообщения о происшествиях",
+  "sito.area.segnalazioni_sotto": "Поломка, авария или угон: что делать сразу и кому звонить.",
+  "sito.area.segnala_chiama_t": "Позвоните в офис проката",
+  "sito.area.segnala_chiama": "Пока обращения нельзя отправить через сайт: позвоните в офис, и сотрудник оформит его вместе с вами."
 }

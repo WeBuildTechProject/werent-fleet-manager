@@ -292,6 +292,10 @@ export const CHIAVI_AREA = [
   // Ricerca nella panoramica e riquadri dell'accesso (notte del 15/12/2026)
   ...CHIAVI_RICERCA,
   "altriModiHTML.",
+  "segnalazioniHTML.prima_di_tutto",
+  "segnalazioniHTML.se_ci_sono_feriti_chiama",
+  "segnalazioniHTML.non_portare_il_mezzo_in",
+  "segnalazioniHTML.danni_e_incidenti_le_regole",
   "sito.home.mensile_riga",
   "sito.home.aziende_riga",
   "sito.area.",
