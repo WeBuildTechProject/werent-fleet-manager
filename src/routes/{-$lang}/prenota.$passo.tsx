@@ -1111,7 +1111,7 @@ function PassoDati({
         </div>
         <div className="campo">
           <label htmlFor={`${id}-codice`}>{t("sito.ricerca.codice_promo")}</label>
-          <span style={{ display: "flex", gap: 8 }}>
+          <span className="campo__riga">
             <input
               id={`${id}-codice`}
               value={codice}

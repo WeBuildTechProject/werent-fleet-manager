@@ -7,6 +7,14 @@
  */
 @layer components {
   /* ---------- sezioni ---------- */
+  /* (audit del 15/12/2026) Le sezioni lontane dalla prima schermata si disegnano quando ci si avvicina: meno lavoro
+     all'apertura sui telefoni lenti. Restano nel testo della pagina per lettori di schermo, ricerca e stampa. */
+  @media screen {
+    main > .sezione:nth-of-type(n + 4) {
+      content-visibility: auto;
+      contain-intrinsic-size: auto 700px;
+    }
+  }
   .sezione {
     padding-block: 48px 56px;
   }
@@ -1482,6 +1490,8 @@
   /* due colonne: contenuto e riepilogo */
   .due-colonne {
     display: grid;
+    /* minmax(0, …): a 320 px (zoom al 400 %) i campi si stringono, la pagina non scorre di lato (WCAG 1.4.10). */
+    grid-template-columns: minmax(0, 1fr);
     gap: 24px;
   }
   @media (min-width: 1024px) {
@@ -1697,6 +1707,7 @@
 
   /* modulo dati */
   .blocco {
+    grid-template-columns: minmax(0, 1fr);
     background: #fff;
     border: 1px solid var(--linea);
     border-radius: var(--r-grande);
@@ -1733,15 +1744,17 @@
   }
   .campi {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 12px;
   }
   @media (min-width: 700px) {
     .campi--2 {
-      grid-template-columns: 1fr 1fr;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     }
   }
   .campo {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 4px;
   }
   .campo label {
@@ -1764,7 +1777,9 @@
   .campo textarea {
     min-height: 90px;
   }
+  /* focus-within: in un campo data il fuoco può essere sul pulsante del calendario, dentro il campo. */
   .campo input:focus,
+  .campo input:focus-within,
   .campo textarea:focus,
   .campo select:focus {
     outline: 2px solid var(--inchiostro);
@@ -1773,6 +1788,16 @@
   }
   .campo input[aria-invalid="true"] {
     border-color: var(--rosso);
+  }
+  /* Campo con il suo pulsante (codice promozionale): a 320 px il pulsante va a capo. */
+  .campo__riga {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .campo__riga input {
+    flex: 1 1 140px;
+    min-width: 0;
   }
   .campo__aiuto {
     font-size: 13.5px;

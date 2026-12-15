@@ -67,7 +67,7 @@ function Contenuto({ config }: { config: WConfig | null }) {
           </div>
         </div>
       </Sezione>
-      <section className="sezione sezione--stretta sezione--scura" aria-label={t("paginaChiSiamo.chi_siamo")}>
+      <section className="sezione sezione--stretta sezione--scura">
         <dl className="contenitore fatti-numeri">
           {fatti.map(([n, testo]) => (
             <div key={testo}>

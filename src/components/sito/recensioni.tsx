@@ -30,7 +30,9 @@ export function Recensioni({ dati, branchId }: { dati: WRecensioni | null; branc
     const l = fila.current;
     if (!l) return;
     const rtl = getComputedStyle(l).direction === "rtl" ? -1 : 1;
-    l.scrollBy({ left: verso * rtl * l.clientWidth * 0.8, behavior: "smooth" });
+    // «Riduci i movimenti» del sistema vale anche per lo scorrimento comandato dal codice (audit del 15/12/2026).
+    const fermo = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    l.scrollBy({ left: verso * rtl * l.clientWidth * 0.8, behavior: fermo ? "auto" : "smooth" });
   };
   if (vuote(dati)) return null;
   const riepiloghi = branchId ? dati!.summaries.filter((s) => s.branchId === branchId) : dati!.summaries;

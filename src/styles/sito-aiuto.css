@@ -520,12 +520,12 @@
     letter-spacing: -0.02em;
     line-height: 1.25;
     margin: 32px 0 8px;
-    scroll-margin-top: calc(var(--testata-h) + 16px);
+    scroll-margin-top: 4px;
   }
   .legale-testo h3 {
     font-size: 18px;
     margin: 24px 0 6px;
-    scroll-margin-top: calc(var(--testata-h) + 16px);
+    scroll-margin-top: 4px;
   }
   .legale-testo h4 {
     font-size: 16.5px;
@@ -634,6 +634,27 @@
       align-items: center;
       gap: 24px;
       padding: 22px 24px;
+    }
+  }
+  /* (audit del 15/12/2026, WCAG 2.4.11) Finché il banner è aperto il piè si allunga, così i suoi ultimi link si possono
+     portare sopra il banner; e il banner sta sopra la barra del totale, non davanti. */
+  .sito:has(.banner-cookie) .piede {
+    padding-bottom: 360px;
+  }
+  .sito:has(.barra-basso):has(.banner-cookie) .piede {
+    padding-bottom: 460px;
+  }
+  .sito:has(.banner-cookie__scelte) .piede {
+    padding-bottom: 520px;
+  }
+  @media (min-width: 900px) {
+    .sito:has(.banner-cookie) .piede {
+      padding-bottom: 230px;
+    }
+  }
+  @media (max-width: 1023px) {
+    .sito:has(.barra-basso) .banner-cookie {
+      bottom: calc(88px + env(safe-area-inset-bottom));
     }
   }
   .banner-cookie h2 {

@@ -454,6 +454,9 @@
     justify-content: flex-end;
   }
   .cassetto__legali a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 24px;
     font-size: 12.5px;
     color: #5e6b63;
     text-decoration: none;
@@ -861,7 +864,47 @@
     transform: translate(-50%, 0);
   }
 
+  /* (audit del 15/12/2026, WCAG 2.4.11) Ciò che riceve il fuoco non finisce sotto la testata fissa, la barra del totale
+     o il banner dei cookie: il browser lascia questo margine quando porta l'elemento a vista. */
+  html:has(.testata) {
+    scroll-padding-top: calc(var(--testata-h, 64px) + 12px);
+  }
+  html:has(.barra-percorso) {
+    scroll-padding-top: calc(var(--testata-h, 64px) + 84px);
+  }
+  @media (max-width: 1023px) {
+    html:has(.barra-basso) {
+      scroll-padding-bottom: 120px;
+    }
+  }
+  html:has(.banner-cookie) {
+    scroll-padding-bottom: min(45vh, 320px);
+  }
+  @media (max-width: 1023px) {
+    html:has(.barra-basso):has(.banner-cookie) {
+      scroll-padding-bottom: min(55vh, 420px);
+    }
+  }
+  /* Contrasto elevato di Windows: le ombre spariscono, quindi l'anello dei campi diventa un contorno vero. */
+  @media (forced-colors: active) {
+    .campo-r:focus-within,
+    .aiuto-cerca:focus-within,
+    .centro-aiuto__cerca:focus-within {
+      outline: 2px solid Highlight;
+    }
+    .calendario__g.estremo {
+      outline: 2px solid SelectedItem;
+      outline-offset: -2px;
+    }
+  }
+
   @media (prefers-reduced-motion: reduce) {
+    .tessera img,
+    .prodotto img,
+    .schede-foto img,
+    .domanda .ic {
+      transition: none !important;
+    }
     .velo,
     .cassetto,
     .cas2-gr,

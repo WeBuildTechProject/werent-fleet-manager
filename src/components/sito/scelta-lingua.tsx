@@ -88,7 +88,6 @@ export function SceltaLingua({ dove }: { dove: "testata" | "piede" | "cassetto" 
         aria-haspopup="true"
         aria-expanded={aperto}
         aria-controls={id}
-        aria-label={`${info.codice.toUpperCase()}${dove === "testata" ? "" : ` · ${info.nome}`} · ${t("lingue.scegli")}`}
         onClick={() => (aperto ? setAperto(false) : apri())}
         onKeyDown={(e) => {
           if (e.key === "ArrowDown") {
@@ -101,12 +100,14 @@ export function SceltaLingua({ dove }: { dove: "testata" | "piede" | "cassetto" 
         }}
       >
         <Icona nome="globo" />
-        <span className="lingue__sigla">{info.codice.toUpperCase()}</span>
+        <span className="lingue__sigla">{info.codice.toUpperCase()}</span>{" "}
         {dove === "testata" ? null : (
           <span className="lingue__nome" lang={info.tag} dir={info.dir}>
             {info.nome}
           </span>
         )}
+        {/* Nome per i lettori di schermo: il testo a vista più «Lingua» (audit del 15/12/2026, WCAG 2.5.3). */}
+        <span className="sr"> {t("lingue.scegli")}</span>
       </button>
       <ul className="lingue__elenco" id={id} hidden={!aperto}>
         {LINGUE.map((l) => {
