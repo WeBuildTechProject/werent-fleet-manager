@@ -21,6 +21,37 @@ export default defineConfig({
     server: { entry: "server" },
   },
   vite: {
+    // (audit del 15/12/2026) Solo per il codice del browser: il telaio comune a tutte le pagine nuove (React, router,
+    // testata, piè, lingue) in due file invece di una trentina di pezzetti, che su un telefono lento arrivavano quasi
+    // in fila e ritardavano i prezzi della prenotazione. Cambia solo come si impacchetta, non il comportamento.
+    environments: {
+      client: {
+        build: {
+          rolldownOptions: {
+            output: {
+              codeSplitting: {
+                groups: [
+                  // A parte, così lo scarica solo chi controlla dati nel browser.
+                  { name: "zod", test: /node_modules[\\/]zod[\\/]/, priority: 3 },
+                  {
+                    name: "base",
+                    test: /node_modules[\\/](react|react-dom|scheduler|use-sync-external-store|@tanstack)[\\/]/,
+                    minShareCount: 12,
+                    priority: 2,
+                  },
+                  {
+                    name: "sito",
+                    test: /[\\/]src[\\/](components[\\/]sito[\\/](testata|piede|icona|menu|scelta-lingua|avviso|banner-cookie|nastro|foto|blocchi|hero|pagina-errore|sedi|aiuto)\.|i18n[\\/]|lib[\\/]sito[\\/](prenotazione|aiuto|fuso|formati)\.)/,
+                    minShareCount: 12,
+                    priority: 1,
+                  },
+                ],
+              },
+            },
+          },
+        },
+      },
+    },
     // Porta 3000: la 8080 è dell'API del gestionale sul Mac.
     server: { port: 3000 },
     resolve: {

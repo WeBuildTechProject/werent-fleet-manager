@@ -83,7 +83,7 @@ for (const lingua of LINGUE) {
     const errori = [];
     page.on("pageerror", (e) => errori.push(e.message));
     page.on("console", (m) => m.type() === "error" && !/Failed to load resource|favicon|gtag|googletag|google-analytics/i.test(m.text()) && errori.push(m.text()));
-    const foto = (nome) => page.screenshot({ path: path.join(out, `${lingua}-${w}-${nome}.png`), fullPage: true });
+    const foto = (nome) => page.screenshot({ path: path.join(out, `${lingua}-${w}-${nome}.png`), fullPage: true, style: "main > .sezione { content-visibility: visible !important }" });
     const tag = `${lingua} ${w}`;
 
     // Vetrine (tutte in italiano; nelle altre lingue home, sedi e aziende).

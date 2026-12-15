@@ -8,8 +8,8 @@
 @layer components {
   /* ---------- sezioni ---------- */
   /* (audit del 15/12/2026) Le sezioni lontane dalla prima schermata si disegnano quando ci si avvicina: meno lavoro
-     all'apertura sui telefoni lenti. Restano nel testo della pagina per lettori di schermo, ricerca e stampa. */
-  @media screen {
+     all'apertura sui telefoni lenti (LCP circa 0,2 s prima). Restano nel testo della pagina per lettori di schermo, ricerca e stampa. */
+  @media screen and (max-width: 1023px) {
     main > .sezione:nth-of-type(n + 4) {
       content-visibility: auto;
       contain-intrinsic-size: auto 700px;

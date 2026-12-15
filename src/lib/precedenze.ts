@@ -1,6 +1,6 @@
 /**
  * (audit del 15/12/2026) Ordine di scaricamento della pagina: prima stile, carattere e foto in alto, poi il codice.
- * Il router annuncia una trentina di file di codice con `modulepreload`, che il browser scarica con la precedenza più
+ * Il router annuncia una quindicina di file di codice con `modulepreload`, che il browser scarica con la precedenza più
  * alta, prima della foto grande: su un telefono lento la pagina si vedeva più tardi. Le pagine si leggono e si usano
  * anche prima del codice (l'HTML arriva completo dal server), quindi qui quegli annunci diventano a bassa precedenza.
  * Il router non ha un'opzione per dirlo: si completa l'HTML mentre passa, solo fino a `</head>`.

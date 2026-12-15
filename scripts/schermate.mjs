@@ -30,7 +30,7 @@ for (const [label, vp] of [["computer", { width: 1280, height: 900 }], ["telefon
   for (const [name, url] of PAGES) {
     const res = await page.goto(SITE + url, { waitUntil: "networkidle", timeout: 90_000 }).catch((e) => ({ status: () => `errore: ${e.message}` }));
     await page.waitForTimeout(600);
-    await page.screenshot({ path: path.join(out, `${label}-${name}.png`), fullPage: true });
+    await page.screenshot({ path: path.join(out, `${label}-${name}.png`), fullPage: true, style: "main > .sezione { content-visibility: visible !important }" });
     const wide = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
     report.push(`${label} ${name}: HTTP ${res.status()}${wide ? " · SCORRE IN ORIZZONTALE" : ""}${errors.length ? ` · errori: ${errors.splice(0).join(" | ")}` : ""}`);
   }
