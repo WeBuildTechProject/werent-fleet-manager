@@ -6,7 +6,7 @@
  */
 import { z } from "zod";
 
-import type { WBranch, WCategory, WConfig, WOrario } from "@/lib/werent-booking.functions";
+import type { WBranch, WCategory, WConfig, WOrario, WSearchRow } from "@/lib/werent-booking.functions";
 
 /* ------------------------------------------------------------------ stato della ricerca nell'indirizzo */
 
@@ -312,4 +312,30 @@ export function numeroWhatsapp(telefono: string): string | null {
 
 export function hrefTelefono(telefono: string): string {
   return `tel:${telefono.replace(/[^\d+]/g, "")}`;
+}
+
+/* ------------------------------------------------------------------ motivo di un'auto non disponibile */
+
+/**
+ * (revisione del 15/12/2026) Testo di un'auto che in quella ricerca non si può prenotare. `/search` manda in `reason` una
+ * frase italiana («Età minima 23 anni»), non un codice: si riconoscono quelle del gestionale, le altre diventano un «Non
+ * disponibile» senza dire perché (mai «esaurita» se il motivo è l'età). Con `reasonCode` (1.0.267) vale prima il codice,
+ * se ha un testo nostro.
+ */
+export function motivoNonDisponibile(
+  riga: Pick<WSearchRow, "reason" | "reasonCode"> | undefined,
+  minDriverAge?: number | null,
+): { chiave: string; valori?: Record<string, number> } {
+  const frase = riga?.reason ?? "";
+  const codice = riga?.reasonCode ?? "";
+  const eta = Number(/^Età minima (\d+) anni/i.exec(frase)?.[1] ?? minDriverAge ?? 0);
+  if (/^Età minima/i.test(frase) || codice === "driver_age")
+    return eta > 0 ? { chiave: "sito.motivo.eta_minima", valori: { n: eta } } : { chiave: "sito.motivo.non_disponibile" };
+  const giorni = /^Durata minima (\d+) giorni/i.exec(frase);
+  if (giorni) return { chiave: "sito.motivo.durata_minima", valori: { n: Number(giorni[1]) } };
+  // Testi lunghi o con valori da riempire (età, ore) non vanno bene sulla scheda: solo questi.
+  for (const c of [codice, frase]) if (["not_available", "price_unavailable", "branch_closed_season"].includes(c)) return { chiave: `sito.errori.${c}` };
+  if (/^Esaurita/i.test(frase)) return { chiave: "sito.errori.not_available" };
+  if (/^Non prenotabile online/i.test(frase)) return { chiave: "sito.errori.price_unavailable" };
+  return { chiave: "sito.motivo.non_disponibile" };
 }

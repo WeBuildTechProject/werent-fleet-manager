@@ -9,7 +9,7 @@ import { useLingua } from "@/i18n/contesto";
 import { company } from "@/lib/company";
 import { euro, giornoBreve, istante } from "@/lib/sito/formati";
 import { nomeRiga } from "@/lib/sito/righe";
-import { PASSI, chiaveErrore, fotoCategoria, type Passo } from "@/lib/sito/prenotazione";
+import { PASSI, chiaveErrore, fotoCategoria, motivoNonDisponibile, type Passo } from "@/lib/sito/prenotazione";
 import type { WBranch, WCategory, WFullQuote, WSearchRow } from "@/lib/werent-booking.functions";
 
 import { FotoAuto } from "./foto";
@@ -174,8 +174,8 @@ export function SchedaAuto({
   pigra: boolean;
 }) {
   const { t, tp, info } = useLingua();
-  const testoErrore = useTestoErrore();
   const disponibile = Boolean(riga?.available && riga.quote);
+  const motivo = motivoNonDisponibile(riga, categoria.minDriverAge);
   const automatico = categoria.transmission?.toLowerCase().startsWith("auto");
   return (
     <article
@@ -224,9 +224,10 @@ export function SchedaAuto({
           {categoria.minDriverAge ? (
             <Voce testo={t("sito.prenota.eta_min", { n: categoria.minDriverAge })} />
           ) : null}
-          {categoria.depositCents != null ? (
+          {/* (revisione del 15/12/2026) Quella della ricerca (sede e protezione di base), non quella del catalogo. */}
+          {riga?.depositCents != null ? (
             <Voce
-              testo={`${t("sito.prenota.cauzione")}: ${euro(categoria.depositCents, info.locale)}`}
+              testo={`${t("sito.prenota.cauzione")}: ${euro(riga.depositCents, info.locale)}, ${t("sito.prenota.cauzione_dipende")}`}
             />
           ) : null}
         </ul>
@@ -248,7 +249,7 @@ export function SchedaAuto({
           </>
         ) : (
           <span className="auto__motivo">
-            {riga?.reason ? testoErrore(riga.reason) : t("sito.errori.not_available")}
+            {t(motivo.chiave, motivo.valori)}
           </span>
         )}
       </div>

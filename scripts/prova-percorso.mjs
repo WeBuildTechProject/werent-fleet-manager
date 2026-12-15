@@ -109,6 +109,10 @@ for (const lingua of LINGUE) {
     await foto("1-auto-caricamento").catch(() => {});
     await page.waitForSelector(".auto__prezzo button");
     await controlla(page, `${tag} auto`);
+    // (revisione del 15/12/2026) Motivo dell'auto non disponibile: mai il testo generico d'errore.
+    const motivo = (await page.locator(".auto--esaurita .auto__motivo").first().textContent())?.trim();
+    const atteso = { it: "Non disponibile per queste date", en: "Not available for these dates" }[lingua];
+    if (!motivo || (atteso && motivo !== atteso)) problemi.push(`${tag} auto: motivo della non disponibilità «${motivo}»`);
     await foto("1-auto");
     await page.locator(".auto__prezzo button").first().click();
     await page.waitForURL(/\/prenota\/protezione/);

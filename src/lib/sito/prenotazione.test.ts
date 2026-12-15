@@ -14,6 +14,7 @@ import {
   giornoSettimana,
   inStagione,
   leggiRicerca,
+  motivoNonDisponibile,
   numeroWhatsapp,
   orariDelGiorno,
   perTipo,
@@ -142,6 +143,19 @@ describe("categorie, errori, sedi", () => {
     expect(chiaveErrore("boh")).toBe("sito.errori.generico");
     expect(eCodiceProva("PROVA-AB12CD34EF")).toBe(true);
     expect(eCodiceProva("WR-123")).toBe(false);
+  });
+  it("auto non disponibile: frasi vere di /search, mai «esaurita» se il motivo è un altro", () => {
+    const m = (reason: string | null, reasonCode?: string) => motivoNonDisponibile({ reason, ...(reasonCode ? { reasonCode } : {}) }, 21);
+    expect(m("Esaurita per queste date")).toEqual({ chiave: "sito.errori.not_available" });
+    expect(m("Età minima 23 anni")).toEqual({ chiave: "sito.motivo.eta_minima", valori: { n: 23 } });
+    expect(m("Durata minima 3 giorni in questo periodo")).toEqual({ chiave: "sito.motivo.durata_minima", valori: { n: 3 } });
+    expect(m("Non prenotabile online per queste date: contattaci")).toEqual({ chiave: "sito.errori.price_unavailable" });
+    expect(m("Riconsegna a Olbia non consentita per ritiri a Elmas")).toEqual({ chiave: "sito.motivo.non_disponibile" });
+    expect(m(null)).toEqual({ chiave: "sito.motivo.non_disponibile" });
+    // Codice della 1.0.267: vale prima della frase; uno che non si conosce lascia parlare la frase.
+    expect(m("Testo nuovo", "driver_age")).toEqual({ chiave: "sito.motivo.eta_minima", valori: { n: 21 } });
+    expect(m("Testo nuovo", "not_available")).toEqual({ chiave: "sito.errori.not_available" });
+    expect(m("Età minima 23 anni", "codice_mai_visto")).toEqual({ chiave: "sito.motivo.eta_minima", valori: { n: 23 } });
   });
   it("indirizzo della sede e numero WhatsApp", () => {
     expect(slugSede("Cagliari Elmas Aeroporto")).toBe("cagliari-elmas-aeroporto");
