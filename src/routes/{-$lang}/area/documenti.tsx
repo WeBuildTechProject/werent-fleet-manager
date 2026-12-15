@@ -1,16 +1,20 @@
 /**
- * Area cliente, «Documenti» (pacchetto P8): fatture emesse dal gestionale (`GET /member/invoices`: numero, data,
- * totale, stato; mai le bozze). Il PDF della fattura e il caricamento di patente e documento d'identità non hanno
- * ancora un'API: «in arrivo» (contratti in docs/differenze-demo-gestionale.md, P8).
+ * Area cliente, «Documenti e fatture» (pacchetto P8; gestionale 1.0.259, API-SITO §3quinquies punti 6 e 7):
+ * - fatture emesse (`GET /member/invoices`) con il PDF di ognuna (rotta /api/sito/area/fattura/$id, che lo chiede al
+ *   gestionale con la sessione del cookie);
+ * - patente e documento d'identità, fronte e retro: JPEG, PNG o PDF fino a 10 MB (rotta /api/sito/area/documenti). Il file
+ *   va nell'archivio del gestionale e resta «da verificare» finché lo staff non lo controlla. Il sito non mostra mai i file.
  */
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
+import { useState } from "react";
 
-import { ConSessione, InArrivo, NonRaggiungibile, TestaArea } from "@/components/sito/area";
+import { CaricaDocumento, ConSessione, NonRaggiungibile, TestaArea, mandaFile, useErroreArea } from "@/components/sito/area";
+import { Icona } from "@/components/sito/icona";
 import { LinguaProvider, useLingua } from "@/i18n/contesto";
 import { CHIAVI_AREA } from "@/i18n/gruppi";
-import { areaFatture } from "@/lib/sito/area";
+import { TIPI_DOCUMENTO, areaDocumenti, areaFatture, ultimoPerTipo } from "@/lib/sito/area";
 import { dataLunga, euro } from "@/lib/sito/formati";
 import { paginaPrivata } from "@/lib/sito/pagina";
 
@@ -35,21 +39,84 @@ function Contenuto() {
       <TestaArea scheda="documenti" titolo={t("sito.area.scheda.documenti")} sotto={t("sito.area.documenti_sotto")} />
       <div className="contenitore area-corpo">
         <ConSessione>
+          <Documenti />
           <Fatture />
-          <div className="area-griglia" style={{ marginTop: 24 }}>
-            <InArrivo titolo={t("sito.area.pdf_t")} testo={t("sito.area.pdf_p")} />
-            <InArrivo titolo={t("sito.area.carica_t")} testo={t("sito.area.carica_p")} />
-          </div>
         </ConSessione>
       </div>
     </main>
   );
 }
 
+function Documenti() {
+  const { t } = useLingua();
+  const leggi = useServerFn(areaDocumenti);
+  const qc = useQueryClient();
+  const q = useQuery({ queryKey: ["area-documenti"], queryFn: () => leggi(), retry: 0 });
+  const ultimi = q.data?.ok ? ultimoPerTipo(q.data.data) : {};
+  return (
+    <section aria-labelledby="t-documenti">
+      <h2 id="t-documenti" className="area-h2">{t("sito.area.carica_t")}</h2>
+      <p className="nota-piccola">{t("sito.documenti.regole")}</p>
+      {q.isPending ? (
+        <p className="nota-piccola">{t("sito.area.caricamento")}</p>
+      ) : !q.data?.ok ? (
+        <NonRaggiungibile />
+      ) : (
+        <div className="doc-griglia">
+          {TIPI_DOCUMENTO.map((k) => (
+            <CaricaDocumento
+              key={k}
+              titolo={t(`sito.documenti.tipo.${k}`)}
+              stato={ultimi[k]?.status ?? null}
+              caricatoIl={ultimi[k]?.uploadedAt ?? null}
+              invia={(f) => mandaFile(`/api/sito/area/documenti?kind=${k}`, f)}
+              dopo={() => void qc.invalidateQueries({ queryKey: ["area-documenti"] })}
+            />
+          ))}
+        </div>
+      )}
+      <p className="nota-piccola" style={{ marginTop: 12 }}>
+        {t("sito.documenti.al_banco")}
+      </p>
+    </section>
+  );
+}
+
 function Fatture() {
   const { t, info } = useLingua();
   const leggi = useServerFn(areaFatture);
+  const testoErrore = useErroreArea();
   const q = useQuery({ queryKey: ["area-fatture"], queryFn: () => leggi(), retry: 0 });
+  const [scarica, setScarica] = useState<string | null>(null);
+  const [errore, setErrore] = useState<string | null>(null);
+
+  // Il PDF si chiede con fetch (sessione nel cookie) e si salva: un errore resta nella pagina, non apre una pagina vuota.
+  const pdf = async (id: string, numero: string) => {
+    setErrore(null);
+    setScarica(id);
+    try {
+      const r = await fetch(`/api/sito/area/fattura/${encodeURIComponent(id)}`, { credentials: "same-origin" });
+      if (!r.ok || !(r.headers.get("content-type") ?? "").startsWith("application/pdf")) {
+        const j = (await r.json().catch(() => null)) as { code?: string } | null;
+        if (j?.code === "member_auth") return window.location.reload();
+        setErrore(testoErrore(j?.code ?? "unreachable"));
+        return;
+      }
+      const url = URL.createObjectURL(await r.blob());
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `${numero.replace(/[^A-Za-z0-9]/g, "_")}.pdf`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 10_000);
+    } catch {
+      setErrore(testoErrore("unreachable"));
+    } finally {
+      setScarica(null);
+    }
+  };
+
   return (
     <section aria-labelledby="t-fatture">
       <h2 id="t-fatture" className="area-h2">{t("sito.area.fatture_t")}</h2>
@@ -67,6 +134,7 @@ function Fatture() {
                 <th scope="col">{t("sito.area.fattura_numero")}</th>
                 <th scope="col">{t("sito.area.fattura_data")}</th>
                 <th scope="col">{t("riepilogoHTML.totale")}</th>
+                <th scope="col">PDF</th>
               </tr>
             </thead>
             <tbody>
@@ -77,12 +145,23 @@ function Fatture() {
                   </th>
                   <td>{dataLunga(f.issueDate, info.locale)}</td>
                   <td>{euro(f.totalCents, info.locale)}</td>
+                  <td>
+                    <button type="button" className="link-bottone" onClick={() => void pdf(f.id, f.number)} disabled={scarica !== null} aria-label={`${t("sito.documenti.scarica_pdf")} ${f.number}`}>
+                      {scarica === f.id ? <Icona nome="orologio" className="gira" /> : <Icona nome="scarica" />}
+                      {t("sito.documenti.scarica_pdf")}
+                    </button>
+                  </td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
       )}
+      {errore ? (
+        <p className="campo__errore" role="alert">
+          {errore}
+        </p>
+      ) : null}
     </section>
   );
 }

@@ -1,13 +1,21 @@
 /**
- * Area cliente, «I miei dati» (pacchetto P8, scheda «dati» della demo). Il gestionale oggi dà solo nome, email e
- * livello WeRent First (`/member/me`): si mostrano così come sono. Dati del conducente, cambio email, password,
- * passkey e consensi sono «in arrivo» (contratti in docs/differenze-demo-gestionale.md, P8). Nessun dato inventato.
+ * Area cliente, «I miei dati» (pacchetto P8, scheda «dati» della demo), collegata al gestionale 1.0.259 (API-SITO
+ * §3quinquies punto 5). Si cambiano solo telefono, lingua delle comunicazioni, indirizzo e consenso alle offerte (gli
+ * unici campi che `PATCH /member/profilo` accetta); nome, ragione sociale, codice fiscale, email e documenti si cambiano
+ * solo al banco (`lockedFields`) e qui restano in sola lettura. Si mandano solo i campi cambiati.
  */
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
+import { useServerFn } from "@tanstack/react-start";
+import { useEffect, useId, useState, type FormEvent } from "react";
 
-import { ConSessione, InArrivo, TestaArea, useMe } from "@/components/sito/area";
+import { AccessoScaduto, ConSessione, NonRaggiungibile, TestaArea, useErroreArea } from "@/components/sito/area";
+import { Icona } from "@/components/sito/icona";
 import { LinguaProvider, useLingua } from "@/i18n/contesto";
 import { CHIAVI_AREA } from "@/i18n/gruppi";
+import { CODICI_LINGUA, LINGUE } from "@/i18n/lingue";
+import { areaProfilo, areaProfiloSalva, type AreaProfilo, type ModificaProfilo } from "@/lib/sito/area";
+import { dataLunga } from "@/lib/sito/formati";
 import { paginaPrivata } from "@/lib/sito/pagina";
 
 export const Route = createFileRoute("/{-$lang}/area/profilo")({
@@ -38,31 +46,176 @@ function Contenuto() {
   );
 }
 
+type Valori = { phone: string; language: string; addressLine: string; postalCode: string; city: string; province: string; country: string; marketingConsent: boolean };
+const daProfilo = (p: AreaProfilo): Valori => ({
+  phone: p.phone ?? "",
+  language: p.language && (CODICI_LINGUA as readonly string[]).includes(p.language) ? p.language : "it",
+  addressLine: p.address.line ?? "",
+  postalCode: p.address.postalCode ?? "",
+  city: p.address.city ?? "",
+  province: p.address.province ?? "",
+  country: p.address.country ?? "",
+  marketingConsent: p.consents.marketing,
+});
+
+/** Solo i campi cambiati, nella forma che il gestionale accetta (testo vuoto = togli il dato). */
+function cambiati(prima: Valori, ora: Valori): ModificaProfilo {
+  const out: ModificaProfilo = {};
+  for (const k of ["phone", "addressLine", "postalCode", "city", "province"] as const) if (prima[k].trim() !== ora[k].trim()) out[k] = ora[k].trim() || null;
+  if (prima.language !== ora.language) out.language = ora.language as ModificaProfilo["language"];
+  if (prima.country.trim().toUpperCase() !== ora.country.trim().toUpperCase() && ora.country.trim()) out.country = ora.country.trim().toUpperCase();
+  if (prima.marketingConsent !== ora.marketingConsent) out.marketingConsent = ora.marketingConsent;
+  return out;
+}
+
 function Profilo() {
-  const { t } = useLingua();
-  const me = useMe();
-  const d = me.data?.ok ? me.data.data : null;
+  const { t, info } = useLingua();
+  const id = useId();
+  const leggi = useServerFn(areaProfilo);
+  const salva = useServerFn(areaProfiloSalva);
+  const testoErrore = useErroreArea();
+  const qc = useQueryClient();
+  const q = useQuery({ queryKey: ["area-profilo"], queryFn: () => leggi(), retry: 0 });
+  const p = q.data?.ok ? q.data.data : null;
+  const [valori, setValori] = useState<Valori | null>(null);
+  const [prova, setProva] = useState(false);
+  const [occupato, setOccupato] = useState(false);
+  const [errore, setErrore] = useState<string | null>(null);
+  const [salvato, setSalvato] = useState(false);
+  useEffect(() => {
+    if (p) setValori(daProfilo(p));
+  }, [p]);
+
+  if (q.isPending || (p && !valori)) return <p className="nota-piccola">{t("sito.area.caricamento")}</p>;
+  if (!p || !valori) return q.data && !q.data.ok && q.data.code === "member_auth" ? <AccessoScaduto /> : <NonRaggiungibile />;
+
+  const imposta = <K extends keyof Valori>(k: K, v: Valori[K]) => {
+    setSalvato(false);
+    setValori({ ...valori, [k]: v });
+  };
+  const telefonoSbagliato = valori.phone.trim() !== "" && valori.phone.trim().length < 5;
+  const paeseSbagliato = valori.country.trim() !== "" && !/^[A-Za-z]{2}$/.test(valori.country.trim());
+
+  const invia = async (e: FormEvent) => {
+    e.preventDefault();
+    setProva(true);
+    setErrore(null);
+    setSalvato(false);
+    if (telefonoSbagliato || paeseSbagliato || occupato) return;
+    const modifica = cambiati(daProfilo(p), valori);
+    if (!Object.keys(modifica).length) return setSalvato(true);
+    setOccupato(true);
+    try {
+      const r = await salva({ data: modifica });
+      if (r.ok) {
+        qc.setQueryData(["area-profilo"], r);
+        setValori(daProfilo(r.data));
+        setSalvato(true);
+        setProva(false);
+      } else if (r.code === "member_auth") window.location.reload();
+      else setErrore(testoErrore(r.code));
+    } catch {
+      setErrore(testoErrore("unreachable"));
+    } finally {
+      setOccupato(false);
+    }
+  };
+
+  const nome = p.kind === "azienda" ? p.companyName : [p.firstName, p.lastName].filter(Boolean).join(" ");
+  const campo = (k: "phone" | "addressLine" | "postalCode" | "city" | "province" | "country", extra: { auto?: string; max: number; ltr?: boolean; sbagliato?: boolean; aiuto?: string }) => (
+    <div className={`campo${k === "addressLine" ? " campo--largo" : ""}`}>
+      <label htmlFor={`${id}-${k}`}>{t(`sito.profilo.${k}`)}</label>
+      <input
+        id={`${id}-${k}`}
+        value={valori[k]}
+        maxLength={extra.max}
+        autoComplete={extra.auto ?? "off"}
+        type={k === "phone" ? "tel" : "text"}
+        dir={extra.ltr ? "ltr" : undefined}
+        autoCapitalize={k === "country" ? "characters" : undefined}
+        aria-invalid={(prova && extra.sbagliato) || undefined}
+        aria-describedby={extra.aiuto ? `${id}-${k}-aiuto` : undefined}
+        onChange={(e) => imposta(k, e.target.value)}
+      />
+      {extra.aiuto ? (
+        <span className="campo__aiuto" id={`${id}-${k}-aiuto`}>
+          {extra.aiuto}
+        </span>
+      ) : null}
+    </div>
+  );
+
   return (
-    <div className="area-griglia">
+    <div className="area-griglia area-griglia--larga">
       <section className="carta" aria-labelledby="t-dati">
         <h2 id="t-dati" className="area-h2">{t("sito.area.dati_t")}</h2>
         <dl className="orari">
-          <dt>{t("sito.area.nome")}</dt>
-          <dd>{d?.name || "—"}</dd>
+          <dt>{p.kind === "azienda" ? t("sito.profilo.ragione_sociale") : t("sito.area.nome")}</dt>
+          <dd>{nome || "—"}</dd>
           <dt>{t("sito.prenota.email")}</dt>
           <dd>
-            <bdi dir="ltr">{d?.email ?? "—"}</bdi>
+            <bdi dir="ltr">{p.email ?? "—"}</bdi>
           </dd>
-          <dt>WeRent First</dt>
-          <dd>{d?.label || t("sito.area.first_nessuno")}</dd>
         </dl>
         <p className="nota-piccola" style={{ marginTop: 12 }}>
-          {t("sito.area.dati_nota")}
+          <Icona nome="lucchetto" /> {t("sito.profilo.bloccati")}
         </p>
       </section>
-      <InArrivo titolo={t("sito.area.conducente_t")} testo={t("sito.area.conducente_p")} />
-      <InArrivo titolo={t("sito.area.sicurezza_t")} testo={t("sito.area.sicurezza_p")} />
-      <InArrivo titolo={t("sito.area.consensi_t")} testo={t("sito.area.consensi_p")} />
+      <form className="carta blocco" onSubmit={invia} noValidate aria-labelledby="t-modifica">
+        <h2 id="t-modifica" className="area-h2">{t("sito.profilo.modifica_t")}</h2>
+        <div className="campi campi--2">
+          {campo("phone", { auto: "tel", max: 40, ltr: true, sbagliato: telefonoSbagliato })}
+          <div className="campo">
+            <label htmlFor={`${id}-language`}>{t("sito.profilo.language")}</label>
+            <select id={`${id}-language`} value={valori.language} onChange={(e) => imposta("language", e.target.value)}>
+              {LINGUE.map((l) => (
+                <option key={l.codice} value={l.codice} lang={l.tag}>
+                  {l.nome}
+                </option>
+              ))}
+            </select>
+          </div>
+          {campo("addressLine", { auto: "street-address", max: 200 })}
+          {campo("postalCode", { auto: "postal-code", max: 20, ltr: true })}
+          {campo("city", { auto: "address-level2", max: 80 })}
+          {campo("province", { auto: "address-level1", max: 40 })}
+          {campo("country", { auto: "country", max: 2, ltr: true, sbagliato: paeseSbagliato, aiuto: t("sito.profilo.country_aiuto") })}
+        </div>
+        <fieldset className="profilo-consensi">
+          <legend>{t("sito.area.consensi_t")}</legend>
+          <p className="nota-piccola">
+            {p.consents.privacyNoticeAt ? t("sito.profilo.privacy_vista", { data: dataLunga(p.consents.privacyNoticeAt, info.locale) }) : t("sito.profilo.privacy_mai")}
+          </p>
+          <label className="consenso" htmlFor={`${id}-mkt`}>
+            <input id={`${id}-mkt`} type="checkbox" checked={valori.marketingConsent} onChange={(e) => imposta("marketingConsent", e.target.checked)} />
+            <span>{t("sito.registrati.offerte")}</span>
+          </label>
+        </fieldset>
+        {prova && (telefonoSbagliato || paeseSbagliato) ? (
+          <p className="campo__errore" role="alert">
+            {t("sito.registrati.controlla")}
+          </p>
+        ) : null}
+        {errore ? (
+          <p className="campo__errore" role="alert">
+            {errore}
+          </p>
+        ) : null}
+        <div aria-live="polite">
+          {salvato ? (
+            <p className="avviso-riga" role="status">
+              <Icona nome="check" />
+              <span>{t("sito.profilo.salvato")}</span>
+            </p>
+          ) : null}
+        </div>
+        <div>
+          <button type="submit" className="btn btn--primario" disabled={occupato} aria-disabled={occupato}>
+            {occupato ? <Icona nome="orologio" className="gira" /> : <Icona nome="check" />}
+            {t("sito.profilo.salva")}
+          </button>
+        </div>
+      </form>
     </div>
   );
 }

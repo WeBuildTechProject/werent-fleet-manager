@@ -101,62 +101,251 @@ for (const larghezza of process.env.SOLO_ANTEPRIMA ? [] : LARGHEZZE) {
       return r;
     };
 
-    // --- Accedi: link per email (unico modo attivo), altri modi «in arrivo»
+    const codicePer = (e) => fetch(`${FINTO}/__prova/codice?email=${encodeURIComponent(e)}`).then((x) => x.json());
+    const EMAIL = "cliente.prova@example.test";
+    const cookieArea = async () => (await ctx.cookies()).find((b) => b.name === "__Host-werent_area");
+    // La sessione non deve mai arrivare al browser: si guardano tutte le risposte del sito.
+    const perse = [];
+    const daLeggere = [];
+    page.on("response", (x) => {
+      if (!/_serverFn|\/api\/sito\//.test(x.url())) return;
+      daLeggere.push(x.text().then((b) => /sessione-finta|"session"/.test(b) && perse.push(x.url()), () => {}));
+    });
+
+    // --- Accedi con il codice via email
     let r = await vai("/accedi");
     atteso(r.headers()["x-robots-tag"]?.includes("noindex"), `${n("accedi")}: manca X-Robots-Tag`);
     const c = await controlla(page, n("accedi"));
     atteso(c.robots.includes("noindex"), `${n("accedi")}: manca noindex`);
     if (l === "ar") atteso(c.dir === "rtl", `${n("accedi")}: arabo non rtl`);
     await foto(page, n("p8-accedi"));
-    await page.locator("form button[type=submit]").click();
+    await page.locator(".accedi__modulo button[type=submit]").click();
     atteso(await page.locator("[aria-invalid=true]").count(), `${n("accedi")}: email vuota non segnalata`);
-    await page.locator("input[type=email]").fill("cliente.prova@example.test");
-    await page.locator("form button[type=submit]").click();
-    await page.locator(".esito").waitFor({ timeout: 20_000 });
-    await foto(page, n("p8-accedi-inviato"));
-    const link = await fetch(`${FINTO}/__prova/link-accesso?email=cliente.prova@example.test`).then((x) => x.json());
-    atteso(link.url, `${n("accedi")}: il gestionale finto non ha ricevuto la richiesta di link`);
-
-    // --- Arrivo dal link: niente scambio finché non si preme «Entra»; poi la sessione nel cookie HttpOnly
-    await page.goto(link.url.replace("http://localhost:3000", SITE).replace("/area-riservata", `${pref(l)}/area-riservata`), { waitUntil: "networkidle" });
-    atteso(!page.url().includes("accesso="), `${n("area-riservata")}: il codice resta nell'indirizzo`);
-    await controlla(page, n("area-riservata"));
-    await foto(page, n("p8-entra"));
-    await page.locator(".esito button").click();
+    await page.locator(".accedi__modulo input[type=email]").fill(EMAIL);
+    await page.locator(".accedi__modulo button[type=submit]").click();
+    await page.locator(".campo-codice").waitFor({ timeout: 20_000 });
+    await controlla(page, n("accedi-codice"));
+    await foto(page, n("p8-accedi-codice"));
+    const cod = await codicePer(EMAIL);
+    await page.locator(".campo-codice").fill(cod.code === "000000" ? "111111" : "000000");
+    await page.locator(".accedi__modulo button[type=submit]").click();
+    await page.locator(".accedi__modulo .campo__errore").waitFor({ timeout: 20_000 });
+    await page.locator(".campo-codice").fill(cod.code);
+    await page.locator(".accedi__modulo button[type=submit]").click();
     await page.waitForURL(/\/area$/, { timeout: 30_000 });
     await page.waitForLoadState("networkidle");
-    const biscotti = await ctx.cookies();
-    const sess = biscotti.find((b) => b.name === "__Host-werent_area");
+    const sess = await cookieArea();
     atteso(sess && sess.httpOnly && sess.secure && sess.sameSite === "Lax", `${n("area")}: cookie di sessione assente o non HttpOnly/Secure/Lax`);
     atteso(!(await page.evaluate(() => document.cookie.includes("werent_area"))), `${n("area")}: sessione leggibile dagli script`);
     await page.getByText("WR-PROVA-900001").first().waitFor({ timeout: 20_000 });
     await controlla(page, n("area"));
     await foto(page, n("p8-area"));
-    for (const s of ["prenotazioni", "profilo", "documenti"]) {
-      await vai(`/area/${s}`);
-      await page.locator(".area-corpo").waitFor();
-      await page.waitForTimeout(400);
-      await controlla(page, n(`area-${s}`));
-      await foto(page, n(`p8-area-${s}`));
-    }
-    atteso(await page.getByText("PROVA/2026/1").count(), `${n("documenti")}: fattura di prova non mostrata`);
-    // Uscita: il cookie se ne va e le pagine dell'area chiedono di entrare
+
+    // --- Prenotazioni: sede, categoria, link a Gestisci e al check-in
+    await vai("/area/prenotazioni");
+    const gestisci = page.locator('a[href*="/prenotazione/WR-PROVA-900001?t="]').first();
+    await gestisci.waitFor({ timeout: 20_000 });
+    atteso(await page.getByText(l === "it" ? "Compatte" : "Compact").count(), `${n("prenotazioni")}: categoria non mostrata`);
+    await controlla(page, n("area-prenotazioni"));
+    await foto(page, n("p8-area-prenotazioni"));
+    const hrefGestisci = await gestisci.getAttribute("href");
+    const hrefCheckin = await page.locator('a[href*="/checkin/WR-PROVA-900001?t="]').first().getAttribute("href");
+    atteso(hrefGestisci?.startsWith(`${pref(l)}/prenotazione/`), `${n("prenotazioni")}: Gestisci fuori dalla lingua (${hrefGestisci})`);
+
+    // --- Profilo: campi bloccati in sola lettura, si cambia la città
+    await vai("/area/profilo");
+    await page.locator("form.carta").waitFor({ timeout: 20_000 });
+    await controlla(page, n("area-profilo"));
+    await page.locator('input[id$="-city"]').fill("Olbia");
+    await page.locator("form.carta button[type=submit]").click();
+    await page.locator("form.carta .avviso-riga").waitFor({ timeout: 20_000 });
+    await foto(page, n("p8-area-profilo"));
+    atteso((await stato()).profili.some(([e, v]) => e === EMAIL && v.address.city === "Olbia" && v.address.line === "Via Inventata 1"), `${n("profilo")}: modifica non arrivata`);
+
+    // --- Documenti: formato sbagliato, poi JPEG e PDF; fattura in PDF
+    const JPG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3, 4]);
+    const PDF = Buffer.from("%PDF-1.4\n%%EOF\n");
+    await vai("/area/documenti");
+    const carica = page.locator('.doc-slot input[type="file"]');
+    await carica.first().waitFor({ state: "attached", timeout: 20_000 });
+    atteso((await carica.count()) === 4, `${n("documenti")}: caselle ${await carica.count()} invece di 4`);
+    await carica.nth(0).setInputFiles({ name: "finta.jpg", mimeType: "image/jpeg", buffer: Buffer.from("GIF89a prova") });
+    await page.locator(".doc-slot .campo__errore").first().waitFor({ timeout: 20_000 });
+    await carica.nth(0).setInputFiles({ name: "fronte.jpg", mimeType: "image/jpeg", buffer: JPG });
+    await page.locator(".doc-slot").nth(0).locator(".stato").waitFor({ timeout: 20_000 });
+    await carica.nth(3).setInputFiles({ name: "retro.pdf", mimeType: "application/pdf", buffer: PDF });
+    await page.locator(".doc-slot").nth(3).locator(".stato").waitFor({ timeout: 20_000 });
+    atteso((await stato()).caricati.map((x) => x.kind).join() === "patente_fronte,documento_retro", `${n("documenti")}: file arrivati al gestionale sbagliati`);
+    const [scaricato] = await Promise.all([page.waitForEvent("download", { timeout: 20_000 }), page.locator("table .link-bottone").first().click()]);
+    atteso(/\.pdf$/.test(scaricato.suggestedFilename()), `${n("documenti")}: PDF della fattura non scaricato`);
+    await controlla(page, n("area-documenti"));
+    await foto(page, n("p8-area-documenti"));
+    // Chiamata da un'altra origine: rifiutata
+    const estranea = await ctx.request.post(`${SITE}/api/sito/area/documenti?kind=patente_fronte`, { headers: { origin: "https://altro.example", "content-type": "image/jpeg" }, data: JPG });
+    atteso(estranea.status() === 403, `${n("documenti")}: origine estranea accettata (${estranea.status()})`);
+
+    // --- Sicurezza: password scelta, passkey «presto disponibili»
+    await vai("/area/sicurezza");
+    const pw = page.locator('form.carta input[type="password"]');
+    await pw.first().waitFor({ timeout: 20_000 });
+    atteso(await page.locator("#t-passkey .bollo").count(), `${n("sicurezza")}: passkey senza «presto disponibili»`);
+    await pw.nth(0).fill("corta");
+    await pw.nth(1).fill("corta");
+    await page.locator("form.carta button[type=submit]").click();
+    await page.locator("form.carta .campo__errore").waitFor({ timeout: 20_000 });
+    await pw.nth(0).fill("frase lunga di prova");
+    await pw.nth(1).fill("frase lunga di prova");
+    await page.locator("form.carta button[type=submit]").click();
+    await page.locator("form.carta .avviso-riga").waitFor({ timeout: 20_000 });
+    await controlla(page, n("area-sicurezza"));
+    await foto(page, n("p8-area-sicurezza"));
+
+    // --- Uscita: il cookie se ne va e le pagine dell'area chiedono di entrare
     await page.locator(".area-esci").click();
     await page.waitForURL(/accedi\?uscito=1$/, { timeout: 30_000 });
-    atteso(!(await ctx.cookies()).some((b) => b.name === "__Host-werent_area"), `${n("esci")}: cookie rimasto`);
+    atteso(!(await cookieArea()), `${n("esci")}: cookie rimasto`);
     await vai("/area/prenotazioni");
     await page.locator(".avviso-riga").first().waitFor();
     atteso(await page.locator(`a[href$="/accedi"]`).count(), `${n("area senza sessione")}: manca il rimando ad Accedi`);
     await foto(page, n("p8-area-scaduta"));
+    const senza = await ctx.request.post(`${SITE}/api/sito/area/documenti?kind=patente_fronte`, { headers: { origin: SITE, "content-type": "image/jpeg" }, data: JPG });
+    atteso(senza.status() === 401, `${n("documenti senza sessione")}: risposta ${senza.status()}`);
+
+    // --- Accedi con password (sbagliata e giusta), passkey, password dimenticata
+    await vai("/accedi");
+    if (await page.locator(".accedi__passkey button").count()) {
+      await page.locator(".accedi__passkey button").click();
+      await page.locator(".accedi__passkey [role=status], .accedi__passkey [role=alert], .accedi__passkey .avviso-riga").first().waitFor({ timeout: 20_000 });
+    } else problemi.push(`${n("accedi")}: manca il bottone delle passkey`);
+    await foto(page, n("p8-accedi-passkey"));
+    await page.locator(".scelta-modo button").nth(1).click();
+    await page.locator(".accedi__modulo input[type=email]").fill(EMAIL);
+    await page.locator(".accedi__modulo input[type=password]").fill("sbagliata di prova");
+    await page.locator(".accedi__modulo button[type=submit]").click();
+    await page.locator(".accedi__modulo .campo__errore").waitFor({ timeout: 20_000 });
+    await foto(page, n("p8-accedi-password"));
+    await page.locator(".accedi__modulo .link-bottone").click();
+    await page.locator(".accedi__modulo input[type=email]").fill(EMAIL);
+    await page.locator(".accedi__modulo button[type=submit]").click();
+    await page.locator(".campo-codice").waitFor({ timeout: 20_000 });
+    const cod2 = await codicePer(EMAIL);
+    atteso(cod2.purpose === "password", `${n("recupero")}: scopo del codice ${cod2.purpose}`);
+    await page.locator(".campo-codice").fill(cod2.code);
+    const pw2 = page.locator('.accedi__box input[type="password"]');
+    await pw2.nth(0).fill("altra frase di prova");
+    await pw2.nth(1).fill("altra frase di prova");
+    await controlla(page, n("recupero"));
+    await foto(page, n("p8-recupero"));
+    await page.locator(".accedi__modulo button[type=submit]").first().click();
+    await page.waitForURL(/\/area$/, { timeout: 30_000 });
+    await page.waitForLoadState("networkidle");
+    await page.locator(".area-esci").click();
+    await page.waitForURL(/accedi\?uscito=1$/, { timeout: 30_000 });
+    await page.locator(".scelta-modo button").nth(1).click();
+    await page.locator(".accedi__modulo input[type=email]").fill(EMAIL);
+    await page.locator(".accedi__modulo input[type=password]").fill("altra frase di prova");
+    await page.locator(".accedi__modulo button[type=submit]").click();
+    await page.waitForURL(/\/area$/, { timeout: 30_000 });
+    await page.waitForLoadState("networkidle");
+    await page.locator(".area-esci").click();
+    await page.waitForURL(/accedi\?uscito=1$/, { timeout: 30_000 });
+
+    // --- Registrazione con verifica dell'email
+    const NUOVA = `nuova.${l}.${larghezza}@example.test`;
     await vai("/registrati");
     await controlla(page, n("registrati"));
+    const reg = page.locator(".accedi__modulo");
+    await reg.locator("button[type=submit]").click();
+    atteso((await reg.locator("[aria-invalid=true]").count()) >= 4, `${n("registrati")}: campi obbligatori non segnalati`);
+    await reg.locator('input[autocomplete="given-name"]').fill("Persona");
+    await reg.locator('input[autocomplete="family-name"]').fill("Di Prova");
+    await reg.locator("input[type=email]").fill(NUOVA);
+    await reg.locator(".consenso input").first().check();
     await foto(page, n("p8-registrati"));
+    await reg.locator("button[type=submit]").click();
+    await page.locator(".campo-codice").waitFor({ timeout: 20_000 });
+    await page.locator(".campo-codice").fill((await codicePer(NUOVA)).code);
+    await page.locator(".accedi__modulo button[type=submit]").click();
+    await page.waitForTimeout(1500);
+    atteso(await cookieArea(), `${n("registrati")}: nessuna sessione dopo la verifica`);
+    await controlla(page, n("registrati-fatto"));
+    await foto(page, n("p8-registrati-fatto"));
+    const lingueCodici = (await stato()).codiciMandati;
+    atteso(lingueCodici.length === 3 && lingueCodici.every((x) => x.lang === l), `${n("codici")}: ${JSON.stringify(lingueCodici.map((x) => [x.purpose, x.lang]))}`);
 
-    // --- Check-in online (P11): pagina «in arrivo», codice tolto dall'indirizzo
-    await vai("/checkin/WR-PROVA-900001?t=codice-di-gestione-finto-0001");
+    // --- Vecchio link di accesso (email già mandate)
+    await fetch(`${FINTO}/api/public/v1/member/access`, { method: "POST", headers: { authorization: "Bearer wr_prova_chiave-finta", "content-type": "application/json", "cf-connecting-ip": IP_PROVA, "x-werent-visitor": IP_PROVA }, body: JSON.stringify({ email: EMAIL }) });
+    const link = await fetch(`${FINTO}/__prova/link-accesso?email=${EMAIL}`).then((x) => x.json());
+    await page.goto(link.url.replace(/^https?:\/\/[^/]+/, SITE).replace("/area-riservata", `${pref(l)}/area-riservata`), { waitUntil: "networkidle" });
+    atteso(!page.url().includes("accesso="), `${n("area-riservata")}: il codice resta nell'indirizzo`);
+    await controlla(page, n("area-riservata"));
+    await page.locator(".esito button").click();
+    await page.waitForURL(/\/area$/, { timeout: 30_000 });
+
+    // --- Check-in online (P11): dati, documenti, condizioni; gettone tolto dall'indirizzo e ricarica
+    await page.goto(SITE + hrefCheckin, { waitUntil: "networkidle" });
+    await page.locator("form.checkin-modulo").waitFor({ timeout: 20_000 });
     atteso(!page.url().includes("t="), `${n("checkin")}: il codice resta nell'indirizzo`);
+    await page.reload({ waitUntil: "networkidle" });
+    const mod = page.locator("form.checkin-modulo");
+    await mod.waitFor({ timeout: 20_000 });
     await controlla(page, n("checkin"));
-    await foto(page, n("p11-checkin"));
+    await mod.locator("button[type=submit]").click();
+    atteso((await mod.locator("[aria-invalid=true]").count()) === 10, `${n("checkin")}: obbligatori segnalati ${await mod.locator("[aria-invalid=true]").count()}`);
+    await foto(page, n("p11-checkin-dati"));
+    const dati = { firstName: "Persona", lastName: "Di Prova", birthDate: "2015-01-01", licenseNumber: "PROVA12345", licenseCountry: "IT", licenseIssuedBy: "Ufficio di prova", licenseExpiresOn: "2031-01-01", idDocumentNumber: "AA00000", idDocumentExpiresOn: "2031-01-01" };
+    for (const [k, v] of Object.entries(dati)) await mod.locator(`input[id$="-${k}"]`).fill(v);
+    await mod.locator('select[id$="-idDocumentType"]').selectOption({ index: 1 });
+    await mod.locator("button[type=submit]").click();
+    await mod.locator(".campo__errore").waitFor({ timeout: 20_000 });
+    await mod.locator('input[id$="-birthDate"]').fill("1990-01-01");
+    await mod.locator("button[type=submit]").click();
+    const docs = page.locator('.checkin-doc-conducente input[type="file"]');
+    await docs.first().waitFor({ state: "attached", timeout: 20_000 });
+    atteso(!(await page.locator("main").innerText()).includes("PROVA12345"), `${n("checkin")}: numero della patente per intero`);
+    for (let i = 0; i < 4; i++) {
+      await docs.nth(i).setInputFiles({ name: "f.jpg", mimeType: "image/jpeg", buffer: JPG });
+      await page.locator(".checkin-doc-conducente .doc-slot").nth(i).locator(".stato").waitFor({ timeout: 20_000 });
+    }
+    const cond = page.locator('section[aria-labelledby="t-condizioni"]');
+    await cond.locator("form").waitFor({ timeout: 20_000 });
+    await cond.locator("button[type=submit]").click();
+    atteso(await cond.locator(".campo__errore").count(), `${n("checkin")}: accettazione mancante non segnalata`);
+    atteso((await cond.innerText()).includes("0.9-prova"), `${n("checkin")}: versione delle condizioni non mostrata`);
+    await controlla(page, n("checkin-condizioni"));
+    await foto(page, n("p11-checkin-condizioni"));
+    const spunte = cond.locator('input[type="checkbox"]');
+    await spunte.nth(0).check();
+    await spunte.nth(1).check();
+    await spunte.last().check();
+    await cond.locator('input[autocomplete="name"]').fill("Persona Di Prova");
+    await cond.locator("button[type=submit]").click();
+    await page.locator(".esito").waitFor({ timeout: 20_000 });
+    await controlla(page, n("checkin-fatto"));
+    await foto(page, n("p11-checkin-fatto"));
+    const firmato = (await stato()).checkin.find(([x]) => x === "WR-PROVA-900001")?.[1];
+    atteso(firmato?.firma?.termsVersion === "condizioni_breve@0.9-prova" && firmato.documenti === 4, `${n("checkin")}: accettazione o documenti non arrivati`);
+    // Link «Gestisci» dell'area, anteprima (siteTest) e link scaduto
+    await page.goto(SITE + hrefGestisci, { waitUntil: "networkidle" });
+    atteso(await page.getByText("WR-PROVA-900001").count(), `${n("gestisci")}: prenotazione non aperta dal link dell'area`);
+    await finto({ siteTest: true });
+    await page.goto(SITE + hrefCheckin, { waitUntil: "networkidle" });
+    await page.locator(".area-corpo [role=alert]").waitFor({ timeout: 20_000 });
+    await foto(page, n("p11-checkin-anteprima"));
+    await finto({ siteTest: false });
+    await vai("/checkin/WR-PROVA-900001?t=gettone-sbagliato-0001");
+    await page.locator(`.esito a[href$="/gestisci"]`).waitFor({ timeout: 20_000 });
+    await Promise.all(daLeggere);
+    atteso(!perse.length, `${n("sessione")}: gettone del gestionale nelle risposte al browser: ${[...new Set(perse)].join(", ")}`);
+
+    // --- Recapiti (15/12/2026): numeri di Cagliari/Olbia e Milano Linate in contatti, riquadro aiuto e piè
+    await vai("/contatti");
+    for (const dove of [".contatto-grande", ".aiuto-box", "footer"]) {
+      const testo = dove === ".contatto-grande" ? (await page.locator(dove).allInnerTexts()).join(" ") : await (dove === "footer" ? page.locator(dove) : page.locator(dove)).first().innerText().catch(() => null);
+      if (dove === ".aiuto-box" && testo === null) continue;
+      atteso(/\+39/.test(testo ?? ""), `${n("recapiti")}: nessun numero in ${dove}`);
+    }
+    await foto(page, n("p9-contatti"));
 
     // --- Moduli (P12): aziende con errori e poi buono, contatti con il gestionale giù (dati tenuti), lavoro buono
     await vai("/aziende");

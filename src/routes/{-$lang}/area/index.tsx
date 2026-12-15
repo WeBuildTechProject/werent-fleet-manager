@@ -1,16 +1,15 @@
 /**
  * Area cliente, panoramica (pacchetto P8, scheda «prenota» della demo): saluto, livello WeRent First e prossimo
- * noleggio, solo dal gestionale (`/member/me`, `/member/rentals`). Senza sessione: rimando all'accesso.
+ * noleggio con sede, categoria e check-in online se aperto, solo dal gestionale (`/member/me`, `/member/rentals`,
+ * 1.0.259). Senza sessione: rimando all'accesso.
  */
-import { useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
-import { useServerFn } from "@tanstack/react-start";
 
-import { ConSessione, NonRaggiungibile, TestaArea, useMe } from "@/components/sito/area";
+import { ConSessione, NonRaggiungibile, TestaArea, useHrefLink, useMe, useNoleggi } from "@/components/sito/area";
 import { Icona } from "@/components/sito/icona";
 import { LinguaProvider, useLingua } from "@/i18n/contesto";
 import { CHIAVI_AREA } from "@/i18n/gruppi";
-import { areaNoleggi, gruppoNoleggio } from "@/lib/sito/area";
+import { gruppoNoleggio } from "@/lib/sito/area";
 import { istante } from "@/lib/sito/formati";
 import { paginaPrivata } from "@/lib/sito/pagina";
 
@@ -47,8 +46,8 @@ function Contenuto() {
 function Panoramica() {
   const { t, info, percorso } = useLingua();
   const me = useMe();
-  const leggi = useServerFn(areaNoleggi);
-  const q = useQuery({ queryKey: ["area-noleggi"], queryFn: () => leggi(), retry: 0 });
+  const q = useNoleggi();
+  const href = useHrefLink();
   const dati = me.data?.ok ? me.data.data : null;
   const prossimi = q.data?.ok ? q.data.data.filter((r) => gruppoNoleggio(r.status) === "prossimi").sort((a, b) => a.pickupAt.localeCompare(b.pickupAt)) : [];
   const prossimo = prossimi[0];
@@ -64,12 +63,30 @@ function Panoramica() {
           <>
             <p className="area-codice" dir="ltr">{prossimo.code}</p>
             <dl className="orari">
+              {prossimo.categoryName ? (
+                <>
+                  <dt>{t("sito.area.categoria")}</dt>
+                  <dd>{prossimo.categoryName}</dd>
+                </>
+              ) : null}
               <dt>{t("ritiro")}</dt>
-              <dd>{istante(prossimo.pickupAt, info.locale)}</dd>
+              <dd>
+                {istante(prossimo.pickupAt, info.locale)}
+                {prossimo.pickupBranchName ? ` · ${prossimo.pickupBranchName}` : ""}
+              </dd>
               <dt>{t("riconsegna")}</dt>
-              <dd>{istante(prossimo.returnAt, info.locale)}</dd>
+              <dd>
+                {istante(prossimo.returnAt, info.locale)}
+                {prossimo.returnBranchName ? ` · ${prossimo.returnBranchName}` : ""}
+              </dd>
             </dl>
-            <p style={{ marginTop: 12 }}>
+            <p className="area-azioni">
+              {prossimo.checkin ? (
+                <a className="btn btn--primario" href={href(prossimo.checkin, "checkin")}>
+                  <Icona nome="checkin" />
+                  {t("sito.area.fai_checkin")}
+                </a>
+              ) : null}
               <a className="btn btn--contorno" href={percorso("/area/prenotazioni")}>
                 {t("sito.area.scheda.prenotazioni")}
                 <Icona nome="freccia" />

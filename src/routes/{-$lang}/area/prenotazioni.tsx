@@ -1,16 +1,16 @@
 /**
- * Area cliente, «Le mie prenotazioni» (pacchetto P8): elenco dal gestionale (`GET /member/rentals`: numero, stato,
- * ritiro, riconsegna, totale, giorni), diviso in prossime, passate e annullate secondo lo STATO del gestionale.
- * Sede, auto e link di gestione non sono nell'API: «Gestisci» porta alla pagina con numero ed email già scritti.
+ * Area cliente, «Le mie prenotazioni» (pacchetto P8): elenco dal gestionale (`GET /member/rentals?lang=`, 1.0.259:
+ * numero, stato, ritiro e riconsegna con le sedi, categoria nella lingua, totale, link «Gestisci» e del check-in a tempo),
+ * diviso in prossime, passate e annullate secondo lo STATO del gestionale. Niente link per le prenotazioni dei broker o
+ * finite da più di 30 giorni: lì resta la pagina «Gestisci prenotazione» con numero ed email.
  */
-import { useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
-import { useServerFn } from "@tanstack/react-start";
 
-import { ConSessione, NonRaggiungibile, TestaArea } from "@/components/sito/area";
+import { ConSessione, NonRaggiungibile, TestaArea, useHrefLink, useNoleggi } from "@/components/sito/area";
+import { Icona } from "@/components/sito/icona";
 import { LinguaProvider, useLingua } from "@/i18n/contesto";
 import { CHIAVI_AREA } from "@/i18n/gruppi";
-import { areaNoleggi, gruppoNoleggio, type AreaNoleggio } from "@/lib/sito/area";
+import { gruppoNoleggio, type AreaNoleggio } from "@/lib/sito/area";
 import { euro, istante } from "@/lib/sito/formati";
 import { paginaPrivata } from "@/lib/sito/pagina";
 
@@ -46,8 +46,7 @@ const GRUPPI = ["prossimi", "passati", "annullati"] as const;
 
 function Elenco() {
   const { t, percorso } = useLingua();
-  const leggi = useServerFn(areaNoleggi);
-  const q = useQuery({ queryKey: ["area-noleggi"], queryFn: () => leggi(), retry: 0 });
+  const q = useNoleggi();
   if (q.isPending) return <p className="nota-piccola">{t("sito.area.caricamento")}</p>;
   if (!q.data || !q.data.ok) return <NonRaggiungibile />;
   const tutti = q.data.data;
@@ -87,18 +86,28 @@ function Elenco() {
 
 function Riga({ r }: { r: AreaNoleggio }) {
   const { t, info, percorso } = useLingua();
-  const gestisci = `${percorso("/gestisci")}?numero=${encodeURIComponent(r.code)}`;
+  const href = useHrefLink();
+  // Senza link a tempo (broker, prenotazioni vecchie): la ricerca con numero ed email.
+  const gestisci = r.gestisci ? href(r.gestisci, "prenotazione") : `${percorso("/gestisci")}?numero=${encodeURIComponent(r.code)}`;
+  const diversa = r.returnBranchName && r.returnBranchName !== r.pickupBranchName;
   return (
     <li className="carta area-riga">
       <div className="area-riga__testa">
         <strong dir="ltr">{r.code}</strong>
         <span className="stato">{t(`sito.area.stato.${r.status}`) || r.status}</span>
+        {r.categoryName ? <span className="nota-piccola">{r.categoryName}</span> : null}
       </div>
       <dl className="orari">
         <dt>{t("ritiro")}</dt>
-        <dd>{istante(r.pickupAt, info.locale)}</dd>
+        <dd>
+          {istante(r.pickupAt, info.locale)}
+          {r.pickupBranchName ? <span className="area-sede">{r.pickupBranchName}</span> : null}
+        </dd>
         <dt>{t("riconsegna")}</dt>
-        <dd>{istante(r.returnAt, info.locale)}</dd>
+        <dd>
+          {istante(r.returnAt, info.locale)}
+          {diversa ? <span className="area-sede">{r.returnBranchName}</span> : null}
+        </dd>
         {typeof r.totalCents === "number" ? (
           <>
             <dt>{t("riepilogoHTML.totale")}</dt>
@@ -106,8 +115,14 @@ function Riga({ r }: { r: AreaNoleggio }) {
           </>
         ) : null}
       </dl>
-      {gruppoNoleggio(r.status) === "prossimi" ? (
-        <p style={{ marginTop: 10 }}>
+      {r.gestisci || r.checkin || gruppoNoleggio(r.status) === "prossimi" ? (
+        <p className="area-azioni">
+          {r.checkin ? (
+            <a className="btn btn--primario" href={href(r.checkin, "checkin")}>
+              <Icona nome="checkin" />
+              {t("sito.area.fai_checkin")}
+            </a>
+          ) : null}
           <a className="btn btn--contorno" href={gestisci}>
             {t("gestisci")}
           </a>

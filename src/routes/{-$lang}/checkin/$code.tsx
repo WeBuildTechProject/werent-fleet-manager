@@ -1,18 +1,39 @@
 /**
- * Check-in online (pacchetto P11, `paginaCheckin` della demo). Nel gestionale oggi non c'è: la scheda della
- * prenotazione mostra «check-in online: no» (`reservation-card.ts`) e il check-in del gestionale è quello del banco al
- * rientro (`rental-ops.ts`). La pagina spiega cosa servirà (dati del conducente per CaRGOS, foto dei documenti, firma)
- * e rimanda alla prenotazione; nessun modulo che finge di salvare. Contratto dell'API che manca in
- * docs/differenze-demo-gestionale.md (P11). Il codice nel link (?t=) non va nella misurazione (tracking.tsx).
+ * Check-in online (pacchetto P11, `paginaCheckin` della demo) collegato al gestionale 1.0.259 (API-SITO §3quinquies
+ * punto 9; decisioni del responsabile del 14/12/2026). Si apre dal link «Gestisci» (email di conferma o area cliente) con
+ * il gettone `t`. Tre passi, ricalcolati dal gestionale a ogni risposta:
+ *  1. dati dei conducenti (principale e aggiuntivi fino a `maxDrivers`), con gli stessi controlli della consegna;
+ *  2. foto di patente e documento, fronte e retro, di ogni conducente (JPEG, PNG o PDF fino a 10 MB), «da verificare»;
+ *  3. presa visione e accettazione delle condizioni in vigore (testo e versione dal gestionale) con il nome scritto.
+ * Il contratto NON si firma online: si firma al banco, dove lo staff controlla gli originali.
+ * Il gettone non resta nell'indirizzo (né nella misurazione): la pagina lo toglie e lo tiene nella memoria della scheda
+ * (`sessionStorage`), così una ricarica non perde il check-in.
  */
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
-import { useEffect } from "react";
+import { useServerFn } from "@tanstack/react-start";
+import { useEffect, useId, useState, type FormEvent, type ReactNode } from "react";
 
-import { InArrivo } from "@/components/sito/area";
+import { CaricaDocumento, mandaFile, useErroreArea } from "@/components/sito/area";
 import { AiutoBox } from "@/components/sito/blocchi";
 import { Icona } from "@/components/sito/icona";
+import { TestoMarkdown } from "@/components/sito/legale";
+import { Riquadro } from "@/components/sito/percorso";
 import { LinguaProvider, useLingua } from "@/i18n/contesto";
 import { CHIAVI_AREA } from "@/i18n/gruppi";
+import { TIPI_DOCUMENTO } from "@/lib/sito/area";
+import {
+  CAMPI_OBBLIGATORI,
+  TIPI_DOCUMENTO_IDENTITA,
+  campiConducenteSbagliati,
+  checkinFirma,
+  checkinLeggi,
+  checkinSalvaConducente,
+  passoAttivo,
+  type CheckinConducente,
+  type CheckinStato,
+} from "@/lib/sito/checkin";
+import { dataLunga, istante } from "@/lib/sito/formati";
 import { datiPagina, paginaPrivata } from "@/lib/sito/pagina";
 
 export const Route = createFileRoute("/{-$lang}/checkin/$code")({
@@ -31,18 +52,28 @@ function Pagina() {
   );
 }
 
-const PASSI = ["dati", "documenti", "firma"] as const;
+const memoria = (numero: string) => `werent-checkin:${numero}`;
 
 function Contenuto() {
-  const { t, percorso } = useLingua();
+  const { t } = useLingua();
   const { code } = Route.useParams();
-  const { t: gettone } = Route.useSearch();
+  const { t: dalLink } = Route.useSearch();
   const numero = /^[A-Za-z0-9-]{4,40}$/.test(code) ? code.toUpperCase() : null;
-  // Il link di gestione porta alla pagina della prenotazione con lo stesso codice.
-  const prenotazione = numero && gettone ? `${percorso(`/prenotazione/${encodeURIComponent(numero)}`)}?t=${encodeURIComponent(gettone)}` : percorso("/gestisci");
+  // undefined = ancora da leggere (prima del rendering nel browser), null = nessun gettone.
+  const [gettone, setGettone] = useState<string | null | undefined>(undefined);
   useEffect(() => {
-    if (gettone) window.history.replaceState(null, "", window.location.pathname);
-  }, [gettone]);
+    if (!numero) return setGettone(null);
+    let g = dalLink ?? null;
+    try {
+      if (g) sessionStorage.setItem(memoria(numero), g);
+      else g = sessionStorage.getItem(memoria(numero));
+    } catch {
+      // memoria della scheda non disponibile (navigazione privata rigida): vale il gettone del link
+    }
+    setGettone(g && /^[A-Za-z0-9._~-]{10,64}$/.test(g) ? g : null);
+    if (dalLink) window.history.replaceState(null, "", window.location.pathname);
+  }, [numero, dalLink]);
+
   return (
     <main id="contenuto" tabIndex={-1}>
       <section className="testa-pagina testa-pagina--senza-foto" aria-labelledby="t-pagina">
@@ -53,27 +84,518 @@ function Contenuto() {
         </div>
       </section>
       <div className="contenitore area-corpo">
-        <InArrivo livello="h2" titolo={t("sito.checkin.arrivo_t")} testo={t("sito.checkin.arrivo_p")}>
-          <p style={{ marginTop: 12 }}>
-            <a className="btn btn--primario" href={prenotazione}>
-              {t("sito.checkin.vai_prenotazione")}
-              <Icona nome="freccia" />
-            </a>
+        {gettone === undefined ? (
+          <p className="nota-piccola" role="status">
+            {t("sito.area.caricamento")}
           </p>
-        </InArrivo>
-        <ol className="passi-numerati" style={{ marginTop: 24 }}>
-          {PASSI.map((p) => (
-            <li key={p}>
-              <h3>{t(`sito.checkin.${p}_t`)}</h3>
-              <p>{t(`sito.checkin.${p}_p`)}</p>
-            </li>
-          ))}
-        </ol>
-        <p className="nota-piccola" style={{ marginTop: 16 }}>
-          {t("sito.checkin.al_banco")}
-        </p>
+        ) : !numero || !gettone ? (
+          <LinkNonValido codice="not_found" />
+        ) : (
+          <Checkin numero={numero} gettone={gettone} />
+        )}
       </div>
       <AiutoBox />
     </main>
+  );
+}
+
+function LinkNonValido({ codice }: { codice: string }) {
+  const { t, percorso } = useLingua();
+  const testoErrore = useErroreArea();
+  return (
+    <Riquadro segno="errore" livello="h2" titolo={t("sito.checkin.link_t")} testo={testoErrore(codice)}>
+      <div className="esito__azioni">
+        <a className="btn btn--bianco" href={percorso("/gestisci")}>
+          {t("sito.errori.link_expired_btn")}
+        </a>
+      </div>
+    </Riquadro>
+  );
+}
+
+function Checkin({ numero, gettone }: { numero: string; gettone: string }) {
+  const { t, lingua, info } = useLingua();
+  const leggi = useServerFn(checkinLeggi);
+  const testoErrore = useErroreArea();
+  const chiave = ["checkin", numero, lingua];
+  const q = useQuery({ queryKey: chiave, queryFn: () => leggi({ data: { code: numero, t: gettone, lang: lingua } }), retry: 0 });
+  const qc = useQueryClient();
+  const aggiorna = (st: CheckinStato) => qc.setQueryData(chiave, { ok: true, data: st });
+  const rileggi = () => void qc.invalidateQueries({ queryKey: chiave });
+
+  if (q.isPending)
+    return (
+      <p className="nota-piccola" role="status">
+        {t("sito.area.caricamento")}
+      </p>
+    );
+  if (!q.data?.ok) {
+    const c = q.data?.code ?? "unreachable";
+    if (c === "not_found" || c === "link_expired") return <LinkNonValido codice={c} />;
+    return (
+      <div className={`avviso-riga${c === "site_test_checkin" ? "" : " avviso-riga--errore"}`} role="alert">
+        <Icona nome="info" />
+        <p>{testoErrore(c)}</p>
+      </div>
+    );
+  }
+  const st = q.data.data;
+  const passo = passoAttivo(st);
+  // Il motivo della chiusura arriva in italiano dal gestionale: nelle altre lingue un testo generico.
+  const chiuso = lingua === "it" && st.closedReason ? st.closedReason : t("sito.errori.checkin_closed");
+
+  return (
+    <>
+      <section className="carta checkin-testa" aria-label={t("sito.checkin.prenotazione")}>
+        <dl className="orari">
+          {st.categoryName ? (
+            <>
+              <dt>{t("sito.area.categoria")}</dt>
+              <dd>{st.categoryName}</dd>
+            </>
+          ) : null}
+          <dt>{t("ritiro")}</dt>
+          <dd>
+            {istante(st.pickupAt, info.locale)}
+            {st.pickupBranchName ? ` · ${st.pickupBranchName}` : ""}
+          </dd>
+          <dt>{t("riconsegna")}</dt>
+          <dd>{istante(st.returnAt, info.locale)}</dd>
+        </dl>
+      </section>
+      {st.completed ? (
+        <Riquadro segno="ok" livello="h2" titolo={t("sito.checkin.fatto_t")} testo={st.verified ? t("sito.checkin.verificato") : t("sito.checkin.fatto_p")} />
+      ) : !st.open ? (
+        <div className="avviso-riga avviso-riga--errore" role="status">
+          <Icona nome="info" />
+          <p>{chiuso}</p>
+        </div>
+      ) : null}
+      <ol className="checkin-passi" aria-label={t("sito.checkin.passi")}>
+        {(["dati", "documenti", "firma"] as const).map((p, i) => (
+          <li key={p} className={st.steps[p] ? "fatto" : passo === p ? "attivo" : undefined} aria-current={passo === p ? "step" : undefined}>
+            <span className="checkin-passi__n" aria-hidden="true">
+              {st.steps[p] ? <Icona nome="check" /> : i + 1}
+            </span>
+            <span>
+              {t(`sito.checkin.${p}_t`)}
+              <span className="sr"> — {st.steps[p] ? t("sito.checkin.passo_fatto") : t("sito.checkin.passo_da_fare")}</span>
+            </span>
+          </li>
+        ))}
+      </ol>
+      {st.warnings.length ? (
+        <div className="avviso-riga" role="status">
+          <Icona nome="info" />
+          <p>{lingua === "it" ? st.warnings.join(" · ") : t("sito.checkin.avviso_scadenza")}</p>
+        </div>
+      ) : null}
+      <Conducenti st={st} numero={numero} gettone={gettone} aggiorna={aggiorna} />
+      <Documenti st={st} numero={numero} gettone={gettone} rileggi={rileggi} />
+      <Condizioni st={st} numero={numero} gettone={gettone} aggiorna={aggiorna} />
+      <p className="avviso-riga">
+        <Icona nome="patente" />
+        <span>{t("sito.checkin.al_banco")}</span>
+      </p>
+    </>
+  );
+}
+
+/* ------------------------------------------------------------------ 1. conducenti */
+
+type Campo =
+  | "firstName"
+  | "lastName"
+  | "birthDate"
+  | "birthPlace"
+  | "nationality"
+  | "email"
+  | "phone"
+  | "licenseNumber"
+  | "licenseCountry"
+  | "licenseCategory"
+  | "licenseIssuedBy"
+  | "licenseIssuedOn"
+  | "licenseExpiresOn"
+  | "idDocumentType"
+  | "idDocumentNumber"
+  | "idDocumentIssuedBy"
+  | "idDocumentIssuedOn"
+  | "idDocumentExpiresOn"
+  | "residenceAddress"
+  | "residenceCountry";
+
+const GRUPPI: { titolo: string; campi: Campo[] }[] = [
+  { titolo: "persona", campi: ["firstName", "lastName", "birthDate", "birthPlace", "nationality"] },
+  { titolo: "patente", campi: ["licenseNumber", "licenseCountry", "licenseCategory", "licenseIssuedBy", "licenseIssuedOn", "licenseExpiresOn"] },
+  { titolo: "documento", campi: ["idDocumentType", "idDocumentNumber", "idDocumentIssuedBy", "idDocumentIssuedOn", "idDocumentExpiresOn"] },
+  { titolo: "contatti", campi: ["email", "phone", "residenceAddress", "residenceCountry"] },
+];
+const DATE: Campo[] = ["birthDate", "licenseIssuedOn", "licenseExpiresOn", "idDocumentIssuedOn", "idDocumentExpiresOn"];
+const SINISTRA: Campo[] = ["email", "phone", "licenseNumber", "licenseCountry", "idDocumentNumber"];
+const AUTO: Partial<Record<Campo, string>> = { firstName: "given-name", lastName: "family-name", birthDate: "bday", email: "email", phone: "tel", residenceAddress: "street-address" };
+
+const vuoto = (): Record<Campo, string> => Object.fromEntries(GRUPPI.flatMap((g) => g.campi).map((c) => [c, ""])) as Record<Campo, string>;
+/** Per modificare un conducente già salvato: i numeri arrivano mascherati e vanno riscritti. */
+const daConducente = (d: CheckinConducente): Record<Campo, string> => ({
+  ...vuoto(),
+  firstName: d.firstName ?? "",
+  lastName: d.lastName ?? "",
+  birthDate: d.birthDate ?? "",
+  licenseCountry: d.licenseCountry ?? "",
+  licenseExpiresOn: d.licenseExpiresOn ?? "",
+  idDocumentType: d.idDocumentType ?? "",
+  idDocumentExpiresOn: d.idDocumentExpiresOn ?? "",
+});
+
+function Sezione({ id, titolo, fatto, children }: { id: string; titolo: string; fatto: boolean; children: ReactNode }) {
+  const { t } = useLingua();
+  return (
+    <section className="carta blocco checkin-sezione" aria-labelledby={id}>
+      <h2 id={id} className="area-h2">
+        {titolo}
+        {fatto ? <span className="stato stato--ok">{t("sito.checkin.passo_fatto")}</span> : null}
+      </h2>
+      {children}
+    </section>
+  );
+}
+
+function Conducenti({ st, numero, gettone, aggiorna }: { st: CheckinStato; numero: string; gettone: string; aggiorna: (s: CheckinStato) => void }) {
+  const { t, info } = useLingua();
+  const [aperto, setAperto] = useState<number | null>(st.drivers.length ? null : 1);
+  const liberi = Array.from({ length: st.maxDrivers }, (_, i) => i + 1).filter((n) => !st.drivers.some((d) => d.n === n));
+  return (
+    <Sezione id="t-conducenti" titolo={`1. ${t("sito.checkin.dati_t")}`} fatto={st.steps.dati}>
+      <p>{t("sito.checkin.dati_p")}</p>
+      {st.drivers.length ? (
+        <ul className="area-elenco">
+          {st.drivers.map((d) => (
+            <li key={d.n} className="checkin-conducente">
+              <div>
+                <strong>
+                  {d.n === 1 ? t("sito.checkin.principale") : t("sito.checkin.aggiuntivo", { n: d.n - 1 })}: {[d.firstName, d.lastName].filter(Boolean).join(" ")}
+                </strong>
+                <p className="nota-piccola">
+                  {t("sito.checkin.campo.licenseNumber")} <bdi dir="ltr">{d.licenseNumber ?? "—"}</bdi>
+                  {d.licenseExpiresOn ? ` · ${t("sito.checkin.scade", { data: dataLunga(d.licenseExpiresOn, info.locale) })}` : ""}
+                </p>
+              </div>
+              {st.open && aperto !== d.n ? (
+                <button type="button" className="btn btn--contorno" onClick={() => setAperto(d.n)}>
+                  {t("sito.checkin.modifica")}
+                </button>
+              ) : null}
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      {st.open && aperto !== null ? (
+        <ModuloConducente
+          key={aperto}
+          n={aperto}
+          iniziale={st.drivers.find((d) => d.n === aperto)}
+          numero={numero}
+          gettone={gettone}
+          fatto={(s) => {
+            aggiorna(s);
+            setAperto(null);
+          }}
+          annulla={st.drivers.length ? () => setAperto(null) : undefined}
+        />
+      ) : null}
+      {st.open && aperto === null && liberi.length ? (
+        <div>
+          <button type="button" className="btn btn--contorno" onClick={() => setAperto(liberi[0]!)}>
+            <Icona nome="piu" />
+            {st.drivers.some((d) => d.n === 1) ? t("sito.checkin.aggiungi_conducente") : t("sito.checkin.inserisci_principale")}
+          </button>
+          {st.drivers.some((d) => d.n === 1) ? <p className="nota-piccola">{t("sito.checkin.aggiuntivi_nota", { n: st.maxDrivers - 1 })}</p> : null}
+        </div>
+      ) : null}
+    </Sezione>
+  );
+}
+
+function ModuloConducente({
+  n,
+  iniziale,
+  numero,
+  gettone,
+  fatto,
+  annulla,
+}: {
+  n: number;
+  iniziale: CheckinConducente | undefined;
+  numero: string;
+  gettone: string;
+  fatto: (s: CheckinStato) => void;
+  annulla: (() => void) | undefined;
+}) {
+  const { t } = useLingua();
+  const id = useId();
+  const salva = useServerFn(checkinSalvaConducente);
+  const testoErrore = useErroreArea();
+  const [v, setV] = useState<Record<Campo, string>>(() => (iniziale ? daConducente(iniziale) : vuoto()));
+  const [prova, setProva] = useState(false);
+  const [occupato, setOccupato] = useState(false);
+  const [errore, setErrore] = useState<string | null>(null);
+  const sbagliati = campiConducenteSbagliati(v);
+
+  const invia = async (e: FormEvent) => {
+    e.preventDefault();
+    setProva(true);
+    setErrore(null);
+    if (sbagliati.length || occupato) return;
+    setOccupato(true);
+    try {
+      const r = await salva({ data: { code: numero, t: gettone, n, driver: v } });
+      if (r.ok) return fatto(r.data);
+      setErrore(testoErrore(r.code));
+    } catch {
+      setErrore(testoErrore("unreachable"));
+    } finally {
+      setOccupato(false);
+    }
+  };
+
+  const campo = (c: Campo) => {
+    const fid = `${id}-${c}`;
+    const obbl = (CAMPI_OBBLIGATORI as readonly string[]).includes(c);
+    const comuni = {
+      id: fid,
+      value: v[c],
+      required: obbl,
+      "aria-invalid": (prova && sbagliati.includes(c)) || undefined,
+      onChange: (e: { target: { value: string } }) => setV((x) => ({ ...x, [c]: e.target.value })),
+    };
+    const aiuto = c === "licenseCountry" || c === "residenceCountry" ? t("sito.checkin.aiuto_paese") : (c === "licenseNumber" || c === "idDocumentNumber") && iniziale ? t("sito.checkin.riscrivi_numero") : null;
+    return (
+      <div className="campo" key={c}>
+        <label htmlFor={fid}>
+          {t(`sito.checkin.campo.${c}`)}
+          {obbl ? null : <span className="campo__facoltativo"> ({t("sito.richiesta.facoltativo")})</span>}
+        </label>
+        {c === "idDocumentType" ? (
+          <select {...comuni}>
+            <option value="">{t("sito.richiesta.scegli")}</option>
+            {TIPI_DOCUMENTO_IDENTITA.map((x, i) => (
+              <option key={x} value={x}>
+                {t(`sito.checkin.tipo_id.${i}`)}
+              </option>
+            ))}
+          </select>
+        ) : (
+          <input
+            {...comuni}
+            type={DATE.includes(c) ? "date" : c === "email" ? "email" : c === "phone" ? "tel" : "text"}
+            maxLength={c === "licenseCountry" ? 2 : c === "residenceAddress" ? 200 : 80}
+            autoComplete={AUTO[c] ?? "off"}
+            dir={SINISTRA.includes(c) || DATE.includes(c) ? "ltr" : undefined}
+            autoCapitalize={c === "licenseCountry" || c === "licenseNumber" || c === "idDocumentNumber" ? "characters" : undefined}
+            spellCheck={false}
+            aria-describedby={aiuto ? `${fid}-aiuto` : undefined}
+          />
+        )}
+        {aiuto ? (
+          <span className="campo__aiuto" id={`${fid}-aiuto`}>
+            {aiuto}
+          </span>
+        ) : null}
+      </div>
+    );
+  };
+
+  return (
+    <form className="checkin-modulo blocco" onSubmit={invia} noValidate aria-label={n === 1 ? t("sito.checkin.principale") : t("sito.checkin.aggiuntivo", { n: n - 1 })}>
+      <h3>{n === 1 ? t("sito.checkin.principale") : t("sito.checkin.aggiuntivo", { n: n - 1 })}</h3>
+      {GRUPPI.map((g) => (
+        <fieldset key={g.titolo}>
+          <legend>{t(`sito.checkin.gruppo.${g.titolo}`)}</legend>
+          <div className="campi campi--2">{g.campi.map(campo)}</div>
+        </fieldset>
+      ))}
+      {prova && sbagliati.length ? (
+        <p className="campo__errore" role="alert">
+          {t("sito.registrati.controlla")}
+        </p>
+      ) : null}
+      {errore ? (
+        <p className="campo__errore" role="alert">
+          {errore}
+        </p>
+      ) : null}
+      <div className="accedi__azioni">
+        <button type="submit" className="btn btn--primario" disabled={occupato} aria-disabled={occupato}>
+          {occupato ? <Icona nome="orologio" className="gira" /> : <Icona nome="check" />}
+          {t("sito.checkin.salva_conducente")}
+        </button>
+        {annulla ? (
+          <button type="button" className="btn btn--contorno" onClick={annulla}>
+            {t("sito.checkin.annulla")}
+          </button>
+        ) : null}
+      </div>
+    </form>
+  );
+}
+
+/* ------------------------------------------------------------------ 2. documenti */
+
+function Documenti({ st, numero, gettone, rileggi }: { st: CheckinStato; numero: string; gettone: string; rileggi: () => void }) {
+  const { t } = useLingua();
+  return (
+    <Sezione id="t-documenti" titolo={`2. ${t("sito.checkin.documenti_t")}`} fatto={st.steps.documenti}>
+      <p>{t("sito.checkin.documenti_p")}</p>
+      {!st.drivers.length ? (
+        <p className="nota-piccola">{t("sito.checkin.prima_dati")}</p>
+      ) : (
+        st.drivers.map((d) => (
+          <div key={d.n} className="checkin-doc-conducente">
+            <h3>{[d.firstName, d.lastName].filter(Boolean).join(" ") || t("sito.checkin.principale")}</h3>
+            <div className="doc-griglia">
+              {TIPI_DOCUMENTO.map((k) => {
+                const ultimo = d.documents.filter((x) => x.kind === k).sort((a, b) => b.uploadedAt.localeCompare(a.uploadedAt))[0];
+                return st.open ? (
+                  <CaricaDocumento
+                    key={k}
+                    titolo={t(`sito.documenti.tipo.${k}`)}
+                    stato={ultimo?.status ?? null}
+                    caricatoIl={ultimo?.uploadedAt ?? null}
+                    invia={(f) => mandaFile(`/api/sito/checkin/${encodeURIComponent(numero)}/documenti?n=${d.n}&kind=${k}`, f, { "x-checkin-t": gettone })}
+                    dopo={rileggi}
+                  />
+                ) : (
+                  <div key={k} className="carta doc-slot">
+                    <strong>{t(`sito.documenti.tipo.${k}`)}</strong>
+                    <p className="nota-piccola">{ultimo ? t(`sito.documenti.stato.${ultimo.status}`) : t("sito.documenti.mancante")}</p>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        ))
+      )}
+    </Sezione>
+  );
+}
+
+/* ------------------------------------------------------------------ 3. condizioni */
+
+function Condizioni({ st, numero, gettone, aggiorna }: { st: CheckinStato; numero: string; gettone: string; aggiorna: (s: CheckinStato) => void }) {
+  const { t, info, lingua } = useLingua();
+  const id = useId();
+  const firma = useServerFn(checkinFirma);
+  const testoErrore = useErroreArea();
+  const [nome, setNome] = useState("");
+  const [accetto, setAccetto] = useState(false);
+  const [spunte, setSpunte] = useState<Record<string, boolean>>({});
+  const [prova, setProva] = useState(false);
+  const [occupato, setOccupato] = useState(false);
+  const [errore, setErrore] = useState<string | null>(null);
+  const terms = st.terms;
+  const pronto = st.steps.dati && st.steps.documenti;
+  const mancano = terms ? terms.declarations.filter((d) => d.required && !spunte[d.key]) : [];
+
+  const invia = async (e: FormEvent) => {
+    e.preventDefault();
+    setProva(true);
+    setErrore(null);
+    if (!terms || nome.trim().length < 3 || !accetto || mancano.length || occupato) return;
+    setOccupato(true);
+    try {
+      const r = await firma({ data: { code: numero, t: gettone, name: nome.trim(), accept: true, acceptances: spunte, userAgent: navigator.userAgent.slice(0, 300) } });
+      if (r.ok) aggiorna(r.data);
+      else setErrore(testoErrore(r.code));
+    } catch {
+      setErrore(testoErrore("unreachable"));
+    } finally {
+      setOccupato(false);
+    }
+  };
+
+  return (
+    <Sezione id="t-condizioni" titolo={`3. ${t("sito.checkin.firma_t")}`} fatto={st.steps.firma}>
+      <p>{t("sito.checkin.firma_p")}</p>
+      <p className="avviso-riga">
+        <Icona nome="info" />
+        <span>{t("sito.checkin.contratto_al_banco")}</span>
+      </p>
+      {st.signature ? (
+        <p className="avviso-riga" role="status">
+          <Icona nome="check" />
+          <span>
+            {t("sito.checkin.accettate", { data: istante(st.signature.signedAt, info.locale), nome: st.signature.name ?? "" })}
+            {st.signature.termsVersion ? (
+              <>
+                {" "}
+                (<bdi dir="ltr">{st.signature.termsVersion}</bdi>)
+              </>
+            ) : null}
+          </span>
+        </p>
+      ) : !terms ? (
+        <p className="avviso-riga avviso-riga--errore">
+          <Icona nome="info" />
+          <span>{t("sito.errori.no_legal_text")}</span>
+        </p>
+      ) : (
+        <>
+          <h3>
+            {terms.title} <span className="nota-piccola">· {t("sito.checkin.versione", { v: terms.version })}</span>
+          </h3>
+          {lingua !== "it" ? <p className="nota-piccola">{t("sito.checkin.solo_italiano")}</p> : null}
+          <div className="checkin-condizioni" tabIndex={0} role="region" aria-label={terms.title} lang="it" dir="ltr">
+            <TestoMarkdown md={terms.body} />
+          </div>
+          {!pronto ? (
+            <p className="nota-piccola">{t("sito.checkin.prima_documenti")}</p>
+          ) : st.open ? (
+            <form className="blocco" onSubmit={invia} noValidate>
+              {terms.declarations.map((d) => (
+                <label key={d.key} className="consenso" htmlFor={`${id}-${d.key}`}>
+                  <input
+                    id={`${id}-${d.key}`}
+                    type="checkbox"
+                    checked={spunte[d.key] === true}
+                    aria-invalid={(prova && d.required && !spunte[d.key]) || undefined}
+                    onChange={(e) => setSpunte((x) => ({ ...x, [d.key]: e.target.checked }))}
+                  />
+                  <span lang="it">
+                    <strong>{d.title}</strong>
+                    {d.required ? null : <span className="campo__facoltativo"> ({t("sito.richiesta.facoltativo")})</span>}
+                    {d.text ? <> — {d.text}</> : null}
+                  </span>
+                </label>
+              ))}
+              <label className="consenso" htmlFor={`${id}-accetto`}>
+                <input id={`${id}-accetto`} type="checkbox" checked={accetto} required aria-invalid={(prova && !accetto) || undefined} onChange={(e) => setAccetto(e.target.checked)} />
+                <span>{t("sito.checkin.accetto", { v: terms.version })}</span>
+              </label>
+              <div className="campo">
+                <label htmlFor={`${id}-nome`}>{t("sito.checkin.nome_firma")}</label>
+                <input id={`${id}-nome`} value={nome} maxLength={160} autoComplete="name" required aria-invalid={(prova && nome.trim().length < 3) || undefined} onChange={(e) => setNome(e.target.value)} />
+              </div>
+              {prova && (mancano.length || !accetto || nome.trim().length < 3) ? (
+                <p className="campo__errore" role="alert">
+                  {t("sito.errori.acceptance_required")}
+                </p>
+              ) : null}
+              {errore ? (
+                <p className="campo__errore" role="alert">
+                  {errore}
+                </p>
+              ) : null}
+              <div>
+                <button type="submit" className="btn btn--primario btn--grande" disabled={occupato} aria-disabled={occupato}>
+                  {occupato ? <Icona nome="orologio" className="gira" /> : <Icona nome="check" />}
+                  {t("sito.checkin.conferma")}
+                </button>
+              </div>
+            </form>
+          ) : null}
+        </>
+      )}
+    </Sezione>
   );
 }

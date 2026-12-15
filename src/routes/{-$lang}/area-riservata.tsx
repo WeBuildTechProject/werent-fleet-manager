@@ -86,7 +86,7 @@ function Contenuto() {
           <Riquadro segno="errore" titolo={t("sito.accedi.link_non_valido_t")} testo={t("sito.accedi.link_non_valido")}>
             <div className="esito__azioni">
               <a className="btn btn--bianco" href={percorso("/accedi")}>
-                {t("sito.accedi.manda_link")}
+                {t("sito.area.vai_accedi")}
               </a>
             </div>
           </Riquadro>

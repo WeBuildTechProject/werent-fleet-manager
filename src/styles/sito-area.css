@@ -250,6 +250,263 @@
     gap: 4px;
   }
 
+  /* ---------- accesso con codice, password, passkey (gestionale 1.0.259) ---------- */
+  .scelta-modo {
+    display: flex;
+    gap: 6px;
+    padding: 5px;
+    border-radius: 12px;
+    background: var(--nebbia);
+  }
+  .scelta-modo button {
+    flex: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 46px;
+    padding-inline: 12px;
+    border: 0;
+    border-radius: 9px;
+    background: none;
+    font: inherit;
+    font-weight: 600;
+    color: var(--salvia);
+    cursor: pointer;
+  }
+  .scelta-modo button.attivo {
+    background: #fff;
+    color: var(--inchiostro);
+    box-shadow: 0 1px 3px rgb(0 0 0 / 0.12);
+  }
+  .scelta-modo .ic {
+    width: 18px;
+    height: 18px;
+  }
+  .accedi__modulo {
+    display: grid;
+    gap: 14px;
+  }
+  .accedi__azioni {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-block-start: 8px;
+  }
+  .campo-codice {
+    max-width: 220px;
+    font-size: 24px !important;
+    font-weight: 700;
+    letter-spacing: 0.3em;
+    font-variant-numeric: tabular-nums;
+    text-align: center;
+  }
+  .link-bottone {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    padding: 0;
+    border: 0;
+    background: none;
+    font: inherit;
+    font-weight: 600;
+    color: var(--bosco);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    cursor: pointer;
+  }
+  .link-bottone:disabled {
+    cursor: progress;
+    opacity: 0.6;
+  }
+  .link-bottone .ic {
+    width: 18px;
+    height: 18px;
+  }
+  .accedi__passkey {
+    display: grid;
+    gap: 10px;
+    justify-items: start;
+  }
+
+  /* ---------- area: profilo, sicurezza, documenti, link ---------- */
+  .area-azioni {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-block-start: 12px;
+  }
+  .area-azioni .btn {
+    margin-block-start: 0;
+  }
+  .area-sede {
+    display: block;
+    color: var(--salvia);
+    font-size: 14px;
+  }
+  @media (min-width: 900px) {
+    .area-griglia--larga {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
+      align-items: start;
+    }
+  }
+  .profilo-consensi {
+    border: 1px solid var(--linea);
+    border-radius: 12px;
+    padding: 14px 16px;
+    display: grid;
+    gap: 10px;
+  }
+  .profilo-consensi legend {
+    padding-inline: 6px;
+    font-weight: 700;
+  }
+  .passkey-riga {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    align-items: center;
+    gap: 12px;
+    padding-block: 10px;
+    border-block-end: 1px solid var(--linea);
+  }
+  .passkey-riga .ic {
+    width: 20px;
+    height: 20px;
+  }
+  .passkey-riga .btn {
+    margin-block-start: 0;
+  }
+  .doc-griglia {
+    display: grid;
+    gap: 14px;
+    margin-block-start: 14px;
+  }
+  @media (min-width: 640px) {
+    .doc-griglia {
+      grid-template-columns: 1fr 1fr;
+    }
+  }
+  .doc-slot {
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    justify-items: start;
+  }
+  .doc-slot__testa {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .doc-slot__testa .ic {
+    width: 20px;
+    height: 20px;
+    color: var(--bosco);
+  }
+  .doc-slot .btn {
+    margin-block-start: 4px;
+  }
+  .stato--ok {
+    background: #e3f3e8;
+    color: #14532d;
+  }
+
+  /* ---------- check-in online (P11) ---------- */
+  .checkin-passi {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 8px;
+  }
+  @media (min-width: 700px) {
+    .checkin-passi {
+      grid-template-columns: repeat(3, 1fr);
+    }
+  }
+  .checkin-passi li {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 14px;
+    border: 1px solid var(--linea);
+    border-radius: 12px;
+    font-weight: 600;
+    color: var(--salvia);
+  }
+  .checkin-passi li.attivo {
+    border-color: var(--primario);
+    color: var(--inchiostro);
+  }
+  .checkin-passi li.fatto {
+    background: #f1f8f3;
+    color: var(--inchiostro);
+  }
+  .checkin-passi__n {
+    display: inline-grid;
+    place-items: center;
+    width: 30px;
+    height: 30px;
+    flex: none;
+    border-radius: 999px;
+    background: var(--nebbia);
+    font-weight: 700;
+  }
+  .checkin-passi li.fatto .checkin-passi__n {
+    background: #14532d;
+    color: #fff;
+  }
+  .checkin-passi__n .ic {
+    width: 16px;
+    height: 16px;
+  }
+  .checkin-sezione,
+  .checkin-modulo {
+    display: grid;
+    gap: 14px;
+  }
+  .checkin-modulo {
+    padding: 16px;
+    border-radius: 14px;
+    background: var(--nebbia);
+  }
+  .checkin-modulo fieldset {
+    border: 0;
+    margin: 0;
+    padding: 0;
+  }
+  .checkin-modulo legend {
+    font-weight: 700;
+    margin-block-end: 8px;
+  }
+  .checkin-modulo h3,
+  .checkin-doc-conducente h3 {
+    margin: 0 0 6px;
+    font-size: 17px;
+  }
+  .checkin-conducente {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 12px 14px;
+    border: 1px solid var(--linea);
+    border-radius: 12px;
+  }
+  .checkin-conducente .btn {
+    margin-block-start: 0;
+  }
+  .checkin-condizioni {
+    max-height: 380px;
+    overflow-y: auto;
+    padding: 16px 18px;
+    border: 1px solid var(--linea);
+    border-radius: 12px;
+    background: #fff;
+    font-size: 14.5px;
+  }
+
   /* ---------- moduli di richiesta (P12) ---------- */
   .richiesta__modulo {
     max-width: 880px;

@@ -24,8 +24,16 @@
 //   POST /api/public/v1/prenotazioni/cerca       (P6, 1.0.257) numero + email: sempre 202 {"ok": true}
 //   POST /api/public/v1/richieste                (P12, 1.0.257) 201 {"ok": true, "code": "RS-…", "siteTest"}
 //   GET  /api/public/v1/recensioni               (P13, 1.0.257) quelle di {"recensioni"}; di partenza liste vuote
-//   /api/public/v1/member/*                      (P8) area riservata: access, activate, me, rentals, invoices, logout
+//   /api/public/v1/member/*                      (P8, 1.0.259 §3quinquies) area cliente: codice via email, password,
+//                                                passkey, registrazione, profilo, documenti, noleggi, fatture e PDF;
+//                                                resta il vecchio link (access, activate)
+//   /api/public/v1/checkin/:code                 (P11, 1.0.259) check-in online: stato, conducenti, documenti, firma
+//        {"passkey": true}                       passkey accese (di partenza 503 passkeys_unavailable); la verifica
+//                                                è finta: accetta qualunque risposta del browser
+//        {"condizioni": false}                   check-in senza condizioni pubblicate (409 no_legal_text)
+//        {"siteTest": true}                      registrazione senza account e check-in 409 site_test_checkin
 //   GET  /__prova/link-accesso?email=…           ultimo link di accesso «mandato» a quell'email (al posto dell'email)
+//   GET  /__prova/codice?email=…                 ultimo codice di 6 cifre «mandato» a quell'email
 //   GET  /anteprima-accesso?ritorno=/percorso    pagina di passaggio finta del gestionale (bottone «Entra»)
 import { createServer } from "node:http";
 import { generateKeyPairSync, randomBytes, randomUUID, sign } from "node:crypto";
@@ -77,14 +85,40 @@ function firmaGettone(utente) {
 }
 const UTENTE_PROVA = { id: "99999999-9999-4999-8999-999999999999", nome: "Persona di prova" };
 
-const iniziale = () => ({ online: true, esito: "confermata", siteTest: false, turnstile: null, errori: {}, anteprimaAttivo: true, legali: true, recensioni: { summaries: [], reviews: [] }, richiesteGiu: false, linkScaduto: false, bookings: [], calls: [], ricerche: [], richieste: [], accessi: [], counter: 0, contaRichieste: 0 });
+// (1.0.259) Prenotazione del cliente di prova aperta al check-in, con il gettone del link «Gestisci».
+const CODICE_AREA = "WR-PROVA-900001";
+const GETTONE_AREA = "gettone-di-gestione-area-0001";
+const GETTONE_GESTIONE = "codice-di-gestione-finto-0001";
+const PRENOTAZIONE_AREA = { pickupAt: "2027-03-01T09:00:00.000Z", returnAt: "2027-03-05T09:00:00.000Z", pickupBranchId: "11111111-1111-4111-8111-111111111111", returnBranchId: "11111111-1111-4111-8111-111111111111", categoryId: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", extras: [] };
+const DICHIARAZIONI = [
+  { key: "condizioni", title: "Condizioni generali", text: "Dichiarazione di prova: ho letto le condizioni.", required: true },
+  { key: "multe", title: "Multe e pedaggi", text: "Dichiarazione di prova: spese di gestione di 30,00 € per ogni multa.", required: true },
+  { key: "offerte", title: "Comunicazioni", text: "Dichiarazione di prova facoltativa.", required: false },
+];
+const TIPI_DOC = ["patente_fronte", "patente_retro", "documento_fronte", "documento_retro"];
+const areaIniziale = () => ({
+  codici: new Map(),
+  passwords: new Map(),
+  sessioni: new Map(),
+  clienti: new Map([["cliente.prova@example.test", { firstName: "Cliente", lastName: "Di Prova" }]]),
+  profili: new Map(),
+  documenti: [],
+  passkey: [],
+  checkin: new Map(),
+});
+
+const iniziale = () => ({ passkey: false, condizioni: true, caricati: [], codiciMandati: [], online: true, esito: "confermata", siteTest: false, turnstile: null, errori: {}, anteprimaAttivo: true, legali: true, recensioni: { summaries: [], reviews: [] }, richiesteGiu: false, linkScaduto: false, bookings: [], calls: [], ricerche: [], richieste: [], accessi: [], counter: 0, contaRichieste: 0 });
 
 // (P8) Area riservata di prova: un solo cliente inventato, con due noleggi e una fattura inventati.
 const CLIENTE_AREA = { email: "cliente.prova@example.test", name: "Cliente Di Prova" };
-const NOLEGGI_AREA = [
-  { code: "WR-PROVA-900001", status: "confermata", pickupAt: "2027-03-01T09:00:00.000Z", returnAt: "2027-03-05T09:00:00.000Z", totalCents: 24000, days: 4 },
-  { code: "WR-PROVA-900000", status: "chiusa", pickupAt: "2026-08-10T08:00:00.000Z", returnAt: "2026-08-12T08:00:00.000Z", totalCents: 12000, days: 2 },
-];
+const noleggiArea = (lang) => {
+  const nomi = lang === "it" ? ["Cagliari Elmas Aeroporto (prova)", "Compatte"] : ["Cagliari Elmas Airport (test)", "Compact"];
+  const gestisci = `${SITE}/prenotazione/${CODICE_AREA}?t=${GETTONE_AREA}`;
+  return [
+    { code: CODICE_AREA, status: "confermata", pickupAt: PRENOTAZIONE_AREA.pickupAt, returnAt: PRENOTAZIONE_AREA.returnAt, totalCents: 24000, days: 4, pickupBranchName: nomi[0], returnBranchName: nomi[0], branchName: nomi[0], categoryCode: "COMPATTE", categoryName: nomi[1], manageUrl: gestisci, checkinUrl: `${SITE}/checkin/${CODICE_AREA}?t=${GETTONE_AREA}`, linkExpiresAt: new Date(Date.now() + 1_800_000).toISOString() },
+    { code: "WR-PROVA-900000", status: "chiusa", pickupAt: "2026-08-10T08:00:00.000Z", returnAt: "2026-08-12T08:00:00.000Z", totalCents: 12000, days: 2, pickupBranchName: nomi[0], returnBranchName: "Olbia Aeroporto (prova)", branchName: nomi[0], categoryCode: "ECONOMY", categoryName: "Economy", manageUrl: null, checkinUrl: null, linkExpiresAt: null },
+  ];
+};
 const FATTURE_AREA = [{ id: "f0f0f0f0-f0f0-4f0f-8f0f-f0f0f0f0f0f0", number: "PROVA/2026/1", issueDate: "2026-08-12", totalCents: 12000, status: "emessa" }];
 
 // (P7) Testi legali di PROVA (inventati, nessun valore legale), per vedere la resa del Markdown semplice.
@@ -94,7 +128,7 @@ const TESTI_LEGALI = Object.fromEntries(
     `# Testo di prova (${tipo})\n\nQuesto è un testo **inventato** per le prove del sito: non ha valore legale.\n\n## A. Prima sezione\n\n### A.1 Prima clausola\n\nUn paragrafo con un [collegamento](https://www.example.com) e un *corsivo*.\n\n- prima voce\n- seconda voce\n\n1. primo passo\n2. secondo passo\n\n### A.10 Clausola con l'ancora\n\nTesto della clausola. Un collegamento non ammesso resta testo: [prova](javascript:alert(1)).`,
   ]),
 );
-const state = { ...iniziale(), idempotency: new Map(), holds: new Map(), codiciAnteprima: new Map(), linkArea: new Map(), sessioniArea: new Set() };
+const state = { ...iniziale(), area: areaIniziale(), idempotency: new Map(), holds: new Map(), codiciAnteprima: new Map(), linkArea: new Map(), sessioniArea: new Set() };
 
 const days = (b) => Math.max(1, Math.ceil((new Date(b.returnAt) - new Date(b.pickupAt)) / 86_400_000));
 const giornoMese = (iso) => new Date(iso).toISOString().slice(5, 10);
@@ -154,17 +188,25 @@ const percorsoSicuro = (v) => (typeof v === "string" && v.startsWith("/") && !v.
 
 createServer(async (req, res) => {
   const url = new URL(req.url, ORIGINE);
-  let raw = "";
-  for await (const chunk of req) raw += chunk;
+  const pezzi = [];
+  for await (const chunk of req) pezzi.push(chunk);
+  const grezzo = Buffer.concat(pezzi);
+  // (1.0.259) I file dell'area cliente e del check-in arrivano come corpo binario, non in JSON.
+  const binario = /^(image\/|application\/(pdf|octet-stream))/.test(req.headers["content-type"] ?? "");
   let body = null;
-  try {
-    body = raw ? JSON.parse(raw) : null;
-  } catch {
-    return fail(res, 400, "invalid", "Corpo non valido");
-  }
+  if (!binario)
+    try {
+      body = grezzo.length ? JSON.parse(grezzo.toString("utf8")) : null;
+    } catch {
+      return fail(res, 400, "invalid", "Corpo non valido");
+    }
   const p = url.pathname;
 
-  if (p === "/__prova/stato") return send(res, 200, { online: state.online, siteTest: state.siteTest, bookings: state.bookings, calls: state.calls, ricerche: state.ricerche, richieste: state.richieste, accessi: state.accessi, holds: [...state.holds.values()] });
+  if (p === "/__prova/codice") {
+    const v = state.area.codici.get(url.searchParams.get("email"));
+    return v ? send(res, 200, { code: v.code, purpose: v.purpose }) : fail(res, 404, "not_found", "Nessun codice");
+  }
+  if (p === "/__prova/stato") return send(res, 200, { caricati: state.caricati, codiciMandati: state.codiciMandati, checkin: [...state.area.checkin.entries()].map(([k, v]) => [k, { ...v, documenti: v.documenti.length }]), profili: [...state.area.profili.entries()], online: state.online, siteTest: state.siteTest, bookings: state.bookings, calls: state.calls, ricerche: state.ricerche, richieste: state.richieste, accessi: state.accessi, holds: [...state.holds.values()] });
   if (p === "/__prova/link-accesso") {
     const v = [...state.linkArea.entries()].reverse().find(([, e]) => e === url.searchParams.get("email"));
     return v ? send(res, 200, { url: `${SITE}/area-riservata?accesso=${encodeURIComponent(v[0])}` }) : fail(res, 404, "not_found", "Nessun link");
@@ -176,6 +218,7 @@ createServer(async (req, res) => {
     state.codiciAnteprima.clear();
     state.linkArea.clear();
     state.sessioniArea.clear();
+    state.area = areaIniziale();
     return send(res, 200, { ok: true });
   }
   if (p === "/__prova/config" && req.method === "POST") {
@@ -273,15 +316,198 @@ createServer(async (req, res) => {
     state.sessioniArea.add(sessione);
     return send(res, 200, { session: sessione });
   }
+  // (1.0.259, §3quinquies) Area cliente: codice via email, password, passkey, registrazione (dati inventati).
+  const A = state.area;
+  const email = String(body?.email ?? "").trim().toLowerCase();
+  const turnstileNo = () => state.turnstile && body?.turnstileToken !== GETTONE_PROVA_TURNSTILE;
+  const nuovaSessione = (e) => {
+    const x = `s.sessione-finta-${randomBytes(16).toString("hex")}`;
+    A.sessioni.set(x, e);
+    state.sessioniArea.add(x);
+    return x;
+  };
+  const mandaCodice = (purpose, extra = {}) => {
+    const code = String(100000 + Math.floor(Math.random() * 900000));
+    A.codici.set(email, { code, purpose, scade: Date.now() + 600_000, tentativi: 0, ...extra });
+    state.codiciMandati.push({ email, purpose, lang: body?.lang ?? null });
+  };
+  const usaCodice = (purpose) => {
+    const c = A.codici.get(email);
+    if (!c || c.purpose !== purpose || c.scade < Date.now() || ++c.tentativi > 5 || c.code !== body?.code) return null;
+    A.codici.delete(email);
+    return c;
+  };
+  if (path === "/member/codice" && req.method === "POST") {
+    if (turnstileNo()) return fail(res, 400, "turnstile_failed", "Verifica anti-robot non riuscita");
+    if (A.clienti.has(email)) mandaCodice(body?.purpose === "password" ? "password" : "accesso");
+    return send(res, 202, { ok: true });
+  }
+  if (path === "/member/codice/verifica" && req.method === "POST") {
+    if (!usaCodice("accesso")) return fail(res, 400, "invalid_code", "Codice non valido o scaduto");
+    return send(res, 200, { session: nuovaSessione(email) });
+  }
+  if (path === "/member/password/login" && req.method === "POST") {
+    if (turnstileNo()) return fail(res, 400, "turnstile_failed", "Verifica anti-robot non riuscita");
+    if (!A.passwords.has(email) || A.passwords.get(email) !== body?.password) return fail(res, 401, "invalid_credentials", "Email o password non corrette");
+    return send(res, 200, { session: nuovaSessione(email) });
+  }
+  if (path === "/member/password/reimposta" && req.method === "POST") {
+    if (String(body?.password ?? "").length < 12 || String(body?.password).toLowerCase() === email) return fail(res, 422, "weak_password", "Password troppo debole");
+    if (!usaCodice("password")) return fail(res, 400, "invalid_code", "Codice non valido o scaduto");
+    A.passwords.set(email, body.password);
+    return send(res, 200, { session: nuovaSessione(email) });
+  }
+  if (path === "/member/registrazione" && req.method === "POST") {
+    if (turnstileNo()) return fail(res, 400, "turnstile_failed", "Verifica anti-robot non riuscita");
+    if (body?.acceptPrivacy !== true || !body?.firstName || !body?.lastName || !/^[^\s@]+@[^\s@]+$/.test(email)) return fail(res, 422, "invalid_data", "Dati non validi");
+    mandaCodice("registrazione", { firstName: body.firstName, lastName: body.lastName, marketing: body.marketingConsent === true });
+    return send(res, 202, { ok: true });
+  }
+  if (path === "/member/registrazione/verifica" && req.method === "POST") {
+    const c = usaCodice("registrazione");
+    if (!c) return fail(res, 400, "invalid_code", "Codice non valido o scaduto");
+    if (state.siteTest) return send(res, 200, { created: false, siteTest: true, session: null });
+    const nuovo = !A.clienti.has(email);
+    if (nuovo) A.clienti.set(email, { firstName: c.firstName, lastName: c.lastName, marketing: c.marketing });
+    return send(res, nuovo ? 201 : 200, { created: nuovo, siteTest: false, session: nuovaSessione(email) });
+  }
+  if (path === "/member/passkey/accesso/opzioni" && req.method === "POST") {
+    if (!state.passkey) return fail(res, 503, "passkeys_unavailable", "Accesso con passkey non ancora disponibile");
+    return send(res, 200, { options: { challenge: randomBytes(32).toString("base64url"), rpId: new URL(SITE).hostname, allowCredentials: [], timeout: 60000, userVerification: "preferred" } });
+  }
+  if (path === "/member/passkey/accesso" && req.method === "POST") {
+    if (!state.passkey) return fail(res, 503, "passkeys_unavailable", "Accesso con passkey non ancora disponibile");
+    return A.passkey.length ? send(res, 200, { session: nuovaSessione(CLIENTE_AREA.email) }) : fail(res, 400, "invalid_passkey", "Passkey non riconosciuta");
+  }
   if (path.startsWith("/member/")) {
     const tok = req.headers["x-member-token"];
-    if (!tok || !state.sessioniArea.has(tok)) return fail(res, 401, "member_auth", "Accesso all'area riservata scaduto: entra di nuovo dal collegamento");
-    if (path === "/member/me") return send(res, 200, { name: CLIENTE_AREA.name, email: CLIENTE_AREA.email, level: null, label: null, daysThisYear: 2, daysLastYear: 0, next: null, benefits: [] });
-    if (path === "/member/rentals") return send(res, 200, { rentals: NOLEGGI_AREA });
-    if (path === "/member/invoices") return send(res, 200, { invoices: FATTURE_AREA });
+    const chi = A.sessioni.get(tok) ?? (state.sessioniArea.has(tok) ? CLIENTE_AREA.email : null);
+    if (!tok || !chi) return fail(res, 401, "member_auth", "Accesso all'area riservata scaduto: entra di nuovo dal collegamento");
+    const cliente = A.clienti.get(chi) ?? { firstName: "Cliente", lastName: "Di Prova" };
+    const profilo = A.profili.get(chi) ?? { phone: "+39 000 000 0100", language: "it", address: { line: "Via Inventata 1", postalCode: "09100", city: "Cagliari", province: "CA", country: "IT" }, marketing: cliente.marketing === true };
+    if (path === "/member/me") return send(res, 200, { name: `${cliente.firstName} ${cliente.lastName}`, email: chi, level: null, label: null, daysThisYear: 2, daysLastYear: 0, next: null, benefits: [] });
+    if (path === "/member/rentals") return send(res, 200, { rentals: chi === CLIENTE_AREA.email ? noleggiArea(url.searchParams.get("lang") === "it" || !url.searchParams.get("lang") ? "it" : "en") : [] });
+    if (path === "/member/invoices") return send(res, 200, { invoices: chi === CLIENTE_AREA.email ? FATTURE_AREA : [] });
+    const pdf = /^\/member\/invoices\/([0-9a-f-]{36})\/pdf$/.exec(path);
+    if (pdf) {
+      if (chi !== CLIENTE_AREA.email || pdf[1] !== FATTURE_AREA[0].id) return fail(res, 404, "not_found", "Fattura non trovata");
+      res.writeHead(200, { "content-type": "application/pdf", "cache-control": "private, no-store", "content-disposition": 'attachment; filename="PROVA_2026_1.pdf"' });
+      return res.end(Buffer.from("%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 100]>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF\n"));
+    }
+    if (path === "/member/metodi") return send(res, 200, { email: chi, password: { set: A.passwords.has(chi), setAt: A.passwords.has(chi) ? "2026-12-15T09:00:00.000Z" : null }, passkeys: A.passkey.length, passkeysAvailable: state.passkey });
+    if (path === "/member/password" && req.method === "POST") {
+      if (A.passwords.has(chi) && !body?.currentPassword) return fail(res, 403, "current_password_required", "Serve la password attuale");
+      if (A.passwords.has(chi) && A.passwords.get(chi) !== body.currentPassword) return fail(res, 403, "invalid_password", "Password attuale sbagliata");
+      if (String(body?.password ?? "").length < 12) return fail(res, 422, "weak_password", "Password troppo debole");
+      A.passwords.set(chi, body.password);
+      for (const [k, v] of A.sessioni) if (v === chi) A.sessioni.delete(k);
+      return send(res, 200, { session: nuovaSessione(chi) });
+    }
+    if (path === "/member/passkey" && req.method === "GET") return send(res, 200, { passkeys: A.passkey });
+    if (path === "/member/passkey/registrazione/opzioni") {
+      if (!state.passkey) return fail(res, 503, "passkeys_unavailable", "Accesso con passkey non ancora disponibile");
+      return send(res, 200, { options: { challenge: randomBytes(32).toString("base64url"), rp: { id: new URL(SITE).hostname, name: "We Rent" }, user: { id: Buffer.from(chi).toString("base64url"), name: chi, displayName: `${cliente.firstName} ${cliente.lastName}` }, pubKeyCredParams: [{ type: "public-key", alg: -7 }, { type: "public-key", alg: -257 }], timeout: 60000, attestation: "none", authenticatorSelection: { residentKey: "preferred", userVerification: "preferred" }, excludeCredentials: [] } });
+    }
+    if (path === "/member/passkey/registrazione" && req.method === "POST") {
+      if (!state.passkey) return fail(res, 503, "passkeys_unavailable", "Accesso con passkey non ancora disponibile");
+      const k = { id: randomUUID(), name: body?.name ?? null, rpId: new URL(SITE).hostname, createdAt: new Date().toISOString(), lastUsedAt: null, revokedAt: null };
+      A.passkey.push(k);
+      return send(res, 201, k);
+    }
+    const togli = /^\/member\/passkey\/([0-9a-f-]{36})$/.exec(path);
+    if (togli && req.method === "DELETE") {
+      A.passkey = A.passkey.filter((k) => k.id !== togli[1]);
+      return send(res, 200, { ok: true });
+    }
+    if (path === "/member/profilo") {
+      if (req.method === "PATCH") {
+        const ammessi = ["phone", "language", "addressLine", "postalCode", "city", "province", "country", "marketingConsent"];
+        if (!body || Object.keys(body).some((k) => !ammessi.includes(k))) return fail(res, 422, "invalid_data", "Campo non modificabile");
+        const a = { ...profilo.address };
+        if ("addressLine" in body) a.line = body.addressLine;
+        for (const k of ["postalCode", "city", "province", "country"]) if (k in body) a[k] = body[k];
+        A.profili.set(chi, { ...profilo, ...("phone" in body ? { phone: body.phone } : {}), ...(body.language ? { language: body.language } : {}), address: a, ...("marketingConsent" in body ? { marketing: body.marketingConsent } : {}) });
+      }
+      const x = A.profili.get(chi) ?? profilo;
+      return send(res, 200, { kind: "privato", firstName: cliente.firstName, lastName: cliente.lastName, companyName: null, email: chi, phone: x.phone, language: x.language, address: x.address, consents: { privacyNoticeAt: "2026-08-10T08:00:00.000Z", marketing: x.marketing, marketingConsentAt: x.marketing ? "2026-12-15T09:00:00.000Z" : null }, lockedFields: ["firstName", "lastName", "companyName", "fiscalCode", "email", "documents"] });
+    }
+    if (path === "/member/documenti" && req.method === "GET") return send(res, 200, { documents: A.documenti.filter((d) => d.chi === chi).map(({ chi: _c, ...d }) => d) });
+    if (path === "/member/documenti" && req.method === "POST") {
+      const r = caricaFile(url.searchParams.get("kind"));
+      if (r.errore) return fail(res, ...r.errore);
+      A.documenti.push({ ...r.doc, chi });
+      return send(res, 201, r.doc);
+    }
     if (path === "/member/logout" && req.method === "POST") {
       state.sessioniArea.clear();
+      A.sessioni.clear();
       return send(res, 200, { ok: true });
+    }
+  }
+  function caricaFile(kind) {
+    if (!TIPI_DOC.includes(kind)) return { errore: [422, "invalid_data", "Tipo di documento non valido"] };
+    if (!binario || grezzo.length === 0) return { errore: [415, "invalid_file_type", "Manda il file come corpo della richiesta"] };
+    if (grezzo.length > 10 * 1024 * 1024) return { errore: [413, "file_too_large", "File troppo grande"] };
+    const magic = grezzo.subarray(0, 4).toString("hex");
+    if (!(magic.startsWith("ffd8ff") || magic === "89504e47" || magic === "25504446")) return { errore: [415, "invalid_file_type", "Formato non ammesso"] };
+    const doc = { id: randomUUID(), kind, status: "da_verificare", uploadedAt: new Date().toISOString(), via: path.startsWith("/checkin") ? "checkin_online" : "area_cliente" };
+    state.caricati.push({ kind, via: doc.via, byte: grezzo.length, tipo: req.headers["content-type"] });
+    return { doc };
+  }
+  // (P11, 1.0.259) Check-in online della prenotazione del cliente di prova o di una prenotazione pagata qui.
+  const ci = /^\/checkin\/([A-Z0-9-]+)(?:\/(conducenti)\/(\d)|\/(documenti|firma))?$/.exec(path);
+  if (ci) {
+    const t = req.method === "GET" || binario ? url.searchParams.get("t") : body?.t;
+    if (state.siteTest || ci[1].startsWith("PROVA-")) return fail(res, 409, "site_test_checkin", "Il check-in online non si prova con la chiave dell'anteprima");
+    const h = [...state.holds.values()].find((x) => x.code === ci[1]);
+    const buono = ci[1] === CODICE_AREA ? t === GETTONE_AREA : h && t === GETTONE_GESTIONE;
+    if (!buono) return fail(res, 404, "not_found", "Prenotazione non trovata");
+    if (state.linkScaduto) return fail(res, 410, "link_expired", "Il link è scaduto");
+    const b = h ? h.body : PRENOTAZIONE_AREA;
+    if (!A.checkin.has(ci[1])) A.checkin.set(ci[1], { conducenti: [], documenti: [], firma: null });
+    const c = A.checkin.get(ci[1]);
+    const aperto = new Date(b.pickupAt) > new Date();
+    const passi = () => {
+      const dati = c.conducenti.some((d) => d.n === 1);
+      return { dati, documenti: dati && c.conducenti.every((d) => TIPI_DOC.every((k) => c.documenti.some((x) => x.n === d.n && x.kind === k))), firma: Boolean(c.firma) };
+    };
+    const maschera = (v) => (v ? "•".repeat(Math.max(0, v.length - 3)) + v.slice(-3) : null);
+    const vista = (altro = {}) => {
+      const st = passi();
+      const cat = categories.find((x) => x.id === b.categoryId);
+      return { code: ci[1], status: "confermata", pickupAt: b.pickupAt, returnAt: b.returnAt, pickupBranchName: branches.find((x) => x.id === b.pickupBranchId)?.name ?? null, categoryCode: cat?.code ?? null, categoryName: cat?.name ?? null, open: aperto, closedReason: aperto ? null : "L'ora del ritiro è passata: completa il check-in al banco", maxDrivers: 4, steps: st, completed: st.dati && st.documenti && st.firma, verified: false, drivers: c.conducenti.map((d) => ({ n: d.n, firstName: d.firstName, lastName: d.lastName, birthDate: d.birthDate, licenseNumber: maschera(d.licenseNumber), licenseCountry: d.licenseCountry, licenseExpiresOn: d.licenseExpiresOn, idDocumentType: d.idDocumentType, idDocumentNumber: maschera(d.idDocumentNumber), idDocumentExpiresOn: d.idDocumentExpiresOn, documents: c.documenti.filter((x) => x.n === d.n).map(({ n: _n, ...x }) => x) })), terms: state.condizioni ? { code: "condizioni_breve", version: "0.9-prova", title: "Condizioni generali di prova", status: "pubblicato", body: TESTI_LEGALI.condizioni, declarations: DICHIARAZIONI } : null, signature: c.firma, contractSignedAtDesk: true, ...altro };
+    };
+    if (!ci[2] && !ci[4] && req.method === "GET") return send(res, 200, vista());
+    if (!aperto) return fail(res, 409, "checkin_closed", "Il check-in online è chiuso");
+    if (ci[2] && req.method === "PUT") {
+      const n = Number(ci[3]);
+      const d = body ?? {};
+      if (["firstName", "lastName", "birthDate", "licenseNumber", "licenseCountry", "licenseIssuedBy", "licenseExpiresOn", "idDocumentType", "idDocumentNumber", "idDocumentExpiresOn"].some((k) => !d[k])) return fail(res, 422, "invalid_data", "Dati non validi");
+      const ritiro = b.pickupAt.slice(0, 10);
+      const eta = Number(ritiro.slice(0, 4)) - Number(d.birthDate.slice(0, 4)) - (ritiro.slice(5) < d.birthDate.slice(5) ? 1 : 0);
+      if (eta < rules.driverAgeMin) return fail(res, 422, "driver_troppo_giovane", "Conducente non ammesso: età");
+      if (d.licenseExpiresOn < ritiro) return fail(res, 422, "driver_patente_scaduta", "Conducente non ammesso: patente già scaduta");
+      if (d.idDocumentExpiresOn < ritiro) return fail(res, 422, "driver_documento_scaduto", "Conducente non ammesso: documento già scaduto");
+      const { t: _t, ...dati } = d;
+      c.conducenti = [...c.conducenti.filter((x) => x.n !== n), { ...dati, n }].sort((x, y) => x.n - y.n);
+      const avvisi = d.licenseExpiresOn < b.returnAt.slice(0, 10) ? ["la patente scade prima della riconsegna"] : [];
+      return send(res, 200, vista({ warnings: avvisi }));
+    }
+    if (ci[4] === "documenti" && req.method === "POST") {
+      const n = Number(url.searchParams.get("n"));
+      if (!c.conducenti.some((d) => d.n === n)) return fail(res, 422, "driver_missing", "Prima inserisci i dati del conducente");
+      const r = caricaFile(url.searchParams.get("kind"));
+      if (r.errore) return fail(res, ...r.errore);
+      c.documenti.push({ ...r.doc, n });
+      return send(res, 201, { ...r.doc, n });
+    }
+    if (ci[4] === "firma" && req.method === "POST") {
+      const st = passi();
+      if (!st.dati || !st.documenti) return fail(res, 409, "checkin_incomplete", "Completa prima dati e documenti");
+      if (!state.condizioni) return fail(res, 409, "no_legal_text", "Condizioni non pubblicate");
+      if (body?.accept !== true || String(body?.name ?? "").trim().length < 3 || DICHIARAZIONI.some((x) => x.required && body?.acceptances?.[x.key] !== true)) return fail(res, 422, "acceptance_required", "Manca un'accettazione");
+      c.firma = { signedAt: new Date().toISOString(), name: body.name.trim(), termsVersion: "condizioni_breve@0.9-prova" };
+      return send(res, 200, vista());
     }
   }
 
@@ -330,9 +556,10 @@ createServer(async (req, res) => {
   const manage = /^\/bookings\/([A-Za-z0-9-]+)(\/cancel)?$/.exec(path);
   if (manage && state.linkScaduto) return fail(res, 410, "link_expired", "Il link è scaduto: chiedine uno nuovo dalla pagina «Gestisci prenotazione»");
   if (manage) {
-    const h = [...state.holds.values()].find((x) => x.code === manage[1]);
+    const area = manage[1] === CODICE_AREA ? { code: CODICE_AREA, body: PRENOTAZIONE_AREA, totalCents: 24000, payNowCents: 24000, siteTest: false } : null;
+    const h = area ?? [...state.holds.values()].find((x) => x.code === manage[1]);
     const t = req.method === "GET" ? url.searchParams.get("t") : body?.t;
-    if (!h || t !== "codice-di-gestione-finto-0001") return fail(res, 404, "not_found", "Prenotazione non trovata");
+    if (!h || t !== (area ? GETTONE_AREA : GETTONE_GESTIONE)) return fail(res, 404, "not_found", "Prenotazione non trovata");
     const b = h.body;
     const sede = (id) => {
       const s = branches.find((x) => x.id === id) ?? branches[0];

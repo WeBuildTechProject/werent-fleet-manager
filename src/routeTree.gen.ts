@@ -61,6 +61,7 @@ import { Route as Char123LangChar125AreaIndexRouteImport } from './routes/{-$lan
 import { Route as Char123LangChar125AreaDocumentiRouteImport } from './routes/{-$lang}/area/documenti'
 import { Route as Char123LangChar125AreaPrenotazioniRouteImport } from './routes/{-$lang}/area/prenotazioni'
 import { Route as Char123LangChar125AreaProfiloRouteImport } from './routes/{-$lang}/area/profilo'
+import { Route as Char123LangChar125AreaSicurezzaRouteImport } from './routes/{-$lang}/area/sicurezza'
 import { Route as Char123LangChar125CheckinCodeRouteImport } from './routes/{-$lang}/checkin/$code'
 import { Route as Char123LangChar125PrenotaPassoRouteImport } from './routes/{-$lang}/prenota.$passo'
 import { Route as Char123LangChar125PrenotazioneCodeRouteImport } from './routes/{-$lang}/prenotazione/$code'
@@ -72,10 +73,13 @@ import { Route as AuthenticatedGestionaleVeicoliVehicleIdRouteImport } from './r
 import { Route as ApiPublicCronCargosRouteImport } from './routes/api/public/cron/cargos'
 import { Route as ApiPublicCronNotificationsRouteImport } from './routes/api/public/cron/notifications'
 import { Route as ApiPublicStripeWebhookRouteImport } from './routes/api/public/stripe/webhook'
+import { Route as ApiSitoAreaDocumentiRouteImport } from './routes/api/sito/area/documenti'
 import { Route as LovableEmailAuthPreviewRouteImport } from './routes/lovable/email/auth/preview'
 import { Route as LovableEmailAuthWebhookRouteImport } from './routes/lovable/email/auth/webhook'
 import { Route as LovableEmailTransactionalPreviewRouteImport } from './routes/lovable/email/transactional/preview'
 import { Route as Char123LangChar125AiutoCatCategoriaRouteImport } from './routes/{-$lang}/aiuto/cat.$categoria'
+import { Route as ApiSitoAreaFatturaIdRouteImport } from './routes/api/sito/area/fattura.$id'
+import { Route as ApiSitoCheckinCodeDocumentiRouteImport } from './routes/api/sito/checkin/$code.documenti'
 
 const AuthenticatedRouteRoute = AuthenticatedRouteRouteImport.update({
   id: '/_authenticated',
@@ -370,6 +374,12 @@ const Char123LangChar125AreaProfiloRoute =
     path: '/area/profilo',
     getParentRoute: () => Char123LangChar125RouteRoute,
   } as any)
+const Char123LangChar125AreaSicurezzaRoute =
+  Char123LangChar125AreaSicurezzaRouteImport.update({
+    id: '/area/sicurezza',
+    path: '/area/sicurezza',
+    getParentRoute: () => Char123LangChar125RouteRoute,
+  } as any)
 const Char123LangChar125CheckinCodeRoute =
   Char123LangChar125CheckinCodeRouteImport.update({
     id: '/checkin/$code',
@@ -434,6 +444,11 @@ const ApiPublicStripeWebhookRoute = ApiPublicStripeWebhookRouteImport.update({
   path: '/api/public/stripe/webhook',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiSitoAreaDocumentiRoute = ApiSitoAreaDocumentiRouteImport.update({
+  id: '/api/sito/area/documenti',
+  path: '/api/sito/area/documenti',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const LovableEmailAuthPreviewRoute = LovableEmailAuthPreviewRouteImport.update({
   id: '/lovable/email/auth/preview',
   path: '/lovable/email/auth/preview',
@@ -455,6 +470,17 @@ const Char123LangChar125AiutoCatCategoriaRoute =
     id: '/aiuto/cat/$categoria',
     path: '/aiuto/cat/$categoria',
     getParentRoute: () => Char123LangChar125RouteRoute,
+  } as any)
+const ApiSitoAreaFatturaIdRoute = ApiSitoAreaFatturaIdRouteImport.update({
+  id: '/api/sito/area/fattura/$id',
+  path: '/api/sito/area/fattura/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiSitoCheckinCodeDocumentiRoute =
+  ApiSitoCheckinCodeDocumentiRouteImport.update({
+    id: '/api/sito/checkin/$code/documenti',
+    path: '/api/sito/checkin/$code/documenti',
+    getParentRoute: () => rootRouteImport,
   } as any)
 
 export interface FileRoutesByFullPath {
@@ -505,6 +531,7 @@ export interface FileRoutesByFullPath {
   '/{-$lang}/area/documenti': typeof Char123LangChar125AreaDocumentiRoute
   '/{-$lang}/area/prenotazioni': typeof Char123LangChar125AreaPrenotazioniRoute
   '/{-$lang}/area/profilo': typeof Char123LangChar125AreaProfiloRoute
+  '/{-$lang}/area/sicurezza': typeof Char123LangChar125AreaSicurezzaRoute
   '/{-$lang}/checkin/$code': typeof Char123LangChar125CheckinCodeRoute
   '/{-$lang}/prenota/$passo': typeof Char123LangChar125PrenotaPassoRoute
   '/{-$lang}/prenotazione/$code': typeof Char123LangChar125PrenotazioneCodeRoute
@@ -519,11 +546,14 @@ export interface FileRoutesByFullPath {
   '/api/public/cron/cargos': typeof ApiPublicCronCargosRoute
   '/api/public/cron/notifications': typeof ApiPublicCronNotificationsRoute
   '/api/public/stripe/webhook': typeof ApiPublicStripeWebhookRoute
+  '/api/sito/area/documenti': typeof ApiSitoAreaDocumentiRoute
   '/lovable/email/auth/preview': typeof LovableEmailAuthPreviewRoute
   '/lovable/email/auth/webhook': typeof LovableEmailAuthWebhookRoute
   '/lovable/email/transactional/preview': typeof LovableEmailTransactionalPreviewRoute
   '/{-$lang}/aiuto/cat/$categoria': typeof Char123LangChar125AiutoCatCategoriaRoute
   '/gestionale/veicoli/': typeof AuthenticatedGestionaleVeicoliIndexRoute
+  '/api/sito/area/fattura/$id': typeof ApiSitoAreaFatturaIdRoute
+  '/api/sito/checkin/$code/documenti': typeof ApiSitoCheckinCodeDocumentiRoute
 }
 export interface FileRoutesByTo {
   '/': typeof ClienteRouteWithChildren
@@ -571,6 +601,7 @@ export interface FileRoutesByTo {
   '/{-$lang}/area/documenti': typeof Char123LangChar125AreaDocumentiRoute
   '/{-$lang}/area/prenotazioni': typeof Char123LangChar125AreaPrenotazioniRoute
   '/{-$lang}/area/profilo': typeof Char123LangChar125AreaProfiloRoute
+  '/{-$lang}/area/sicurezza': typeof Char123LangChar125AreaSicurezzaRoute
   '/{-$lang}/checkin/$code': typeof Char123LangChar125CheckinCodeRoute
   '/{-$lang}/prenota/$passo': typeof Char123LangChar125PrenotaPassoRoute
   '/{-$lang}/prenotazione/$code': typeof Char123LangChar125PrenotazioneCodeRoute
@@ -585,11 +616,14 @@ export interface FileRoutesByTo {
   '/api/public/cron/cargos': typeof ApiPublicCronCargosRoute
   '/api/public/cron/notifications': typeof ApiPublicCronNotificationsRoute
   '/api/public/stripe/webhook': typeof ApiPublicStripeWebhookRoute
+  '/api/sito/area/documenti': typeof ApiSitoAreaDocumentiRoute
   '/lovable/email/auth/preview': typeof LovableEmailAuthPreviewRoute
   '/lovable/email/auth/webhook': typeof LovableEmailAuthWebhookRoute
   '/lovable/email/transactional/preview': typeof LovableEmailTransactionalPreviewRoute
   '/{-$lang}/aiuto/cat/$categoria': typeof Char123LangChar125AiutoCatCategoriaRoute
   '/gestionale/veicoli': typeof AuthenticatedGestionaleVeicoliIndexRoute
+  '/api/sito/area/fattura/$id': typeof ApiSitoAreaFatturaIdRoute
+  '/api/sito/checkin/$code/documenti': typeof ApiSitoCheckinCodeDocumentiRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -641,6 +675,7 @@ export interface FileRoutesById {
   '/{-$lang}/area/documenti': typeof Char123LangChar125AreaDocumentiRoute
   '/{-$lang}/area/prenotazioni': typeof Char123LangChar125AreaPrenotazioniRoute
   '/{-$lang}/area/profilo': typeof Char123LangChar125AreaProfiloRoute
+  '/{-$lang}/area/sicurezza': typeof Char123LangChar125AreaSicurezzaRoute
   '/{-$lang}/checkin/$code': typeof Char123LangChar125CheckinCodeRoute
   '/{-$lang}/prenota/$passo': typeof Char123LangChar125PrenotaPassoRoute
   '/{-$lang}/prenotazione/$code': typeof Char123LangChar125PrenotazioneCodeRoute
@@ -655,11 +690,14 @@ export interface FileRoutesById {
   '/api/public/cron/cargos': typeof ApiPublicCronCargosRoute
   '/api/public/cron/notifications': typeof ApiPublicCronNotificationsRoute
   '/api/public/stripe/webhook': typeof ApiPublicStripeWebhookRoute
+  '/api/sito/area/documenti': typeof ApiSitoAreaDocumentiRoute
   '/lovable/email/auth/preview': typeof LovableEmailAuthPreviewRoute
   '/lovable/email/auth/webhook': typeof LovableEmailAuthWebhookRoute
   '/lovable/email/transactional/preview': typeof LovableEmailTransactionalPreviewRoute
   '/{-$lang}/aiuto/cat/$categoria': typeof Char123LangChar125AiutoCatCategoriaRoute
   '/_authenticated/gestionale/veicoli/': typeof AuthenticatedGestionaleVeicoliIndexRoute
+  '/api/sito/area/fattura/$id': typeof ApiSitoAreaFatturaIdRoute
+  '/api/sito/checkin/$code/documenti': typeof ApiSitoCheckinCodeDocumentiRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -711,6 +749,7 @@ export interface FileRouteTypes {
     | '/{-$lang}/area/documenti'
     | '/{-$lang}/area/prenotazioni'
     | '/{-$lang}/area/profilo'
+    | '/{-$lang}/area/sicurezza'
     | '/{-$lang}/checkin/$code'
     | '/{-$lang}/prenota/$passo'
     | '/{-$lang}/prenotazione/$code'
@@ -725,11 +764,14 @@ export interface FileRouteTypes {
     | '/api/public/cron/cargos'
     | '/api/public/cron/notifications'
     | '/api/public/stripe/webhook'
+    | '/api/sito/area/documenti'
     | '/lovable/email/auth/preview'
     | '/lovable/email/auth/webhook'
     | '/lovable/email/transactional/preview'
     | '/{-$lang}/aiuto/cat/$categoria'
     | '/gestionale/veicoli/'
+    | '/api/sito/area/fattura/$id'
+    | '/api/sito/checkin/$code/documenti'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -777,6 +819,7 @@ export interface FileRouteTypes {
     | '/{-$lang}/area/documenti'
     | '/{-$lang}/area/prenotazioni'
     | '/{-$lang}/area/profilo'
+    | '/{-$lang}/area/sicurezza'
     | '/{-$lang}/checkin/$code'
     | '/{-$lang}/prenota/$passo'
     | '/{-$lang}/prenotazione/$code'
@@ -791,11 +834,14 @@ export interface FileRouteTypes {
     | '/api/public/cron/cargos'
     | '/api/public/cron/notifications'
     | '/api/public/stripe/webhook'
+    | '/api/sito/area/documenti'
     | '/lovable/email/auth/preview'
     | '/lovable/email/auth/webhook'
     | '/lovable/email/transactional/preview'
     | '/{-$lang}/aiuto/cat/$categoria'
     | '/gestionale/veicoli'
+    | '/api/sito/area/fattura/$id'
+    | '/api/sito/checkin/$code/documenti'
   id:
     | '__root__'
     | '/_authenticated'
@@ -846,6 +892,7 @@ export interface FileRouteTypes {
     | '/{-$lang}/area/documenti'
     | '/{-$lang}/area/prenotazioni'
     | '/{-$lang}/area/profilo'
+    | '/{-$lang}/area/sicurezza'
     | '/{-$lang}/checkin/$code'
     | '/{-$lang}/prenota/$passo'
     | '/{-$lang}/prenotazione/$code'
@@ -860,11 +907,14 @@ export interface FileRouteTypes {
     | '/api/public/cron/cargos'
     | '/api/public/cron/notifications'
     | '/api/public/stripe/webhook'
+    | '/api/sito/area/documenti'
     | '/lovable/email/auth/preview'
     | '/lovable/email/auth/webhook'
     | '/lovable/email/transactional/preview'
     | '/{-$lang}/aiuto/cat/$categoria'
     | '/_authenticated/gestionale/veicoli/'
+    | '/api/sito/area/fattura/$id'
+    | '/api/sito/checkin/$code/documenti'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -884,9 +934,12 @@ export interface RootRouteChildren {
   ApiPublicCronCargosRoute: typeof ApiPublicCronCargosRoute
   ApiPublicCronNotificationsRoute: typeof ApiPublicCronNotificationsRoute
   ApiPublicStripeWebhookRoute: typeof ApiPublicStripeWebhookRoute
+  ApiSitoAreaDocumentiRoute: typeof ApiSitoAreaDocumentiRoute
   LovableEmailAuthPreviewRoute: typeof LovableEmailAuthPreviewRoute
   LovableEmailAuthWebhookRoute: typeof LovableEmailAuthWebhookRoute
   LovableEmailTransactionalPreviewRoute: typeof LovableEmailTransactionalPreviewRoute
+  ApiSitoAreaFatturaIdRoute: typeof ApiSitoAreaFatturaIdRoute
+  ApiSitoCheckinCodeDocumentiRoute: typeof ApiSitoCheckinCodeDocumentiRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -1255,6 +1308,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof Char123LangChar125AreaProfiloRouteImport
       parentRoute: typeof Char123LangChar125RouteRoute
     }
+    '/{-$lang}/area/sicurezza': {
+      id: '/{-$lang}/area/sicurezza'
+      path: '/area/sicurezza'
+      fullPath: '/{-$lang}/area/sicurezza'
+      preLoaderRoute: typeof Char123LangChar125AreaSicurezzaRouteImport
+      parentRoute: typeof Char123LangChar125RouteRoute
+    }
     '/{-$lang}/checkin/$code': {
       id: '/{-$lang}/checkin/$code'
       path: '/checkin/$code'
@@ -1332,6 +1392,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicStripeWebhookRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/sito/area/documenti': {
+      id: '/api/sito/area/documenti'
+      path: '/api/sito/area/documenti'
+      fullPath: '/api/sito/area/documenti'
+      preLoaderRoute: typeof ApiSitoAreaDocumentiRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/lovable/email/auth/preview': {
       id: '/lovable/email/auth/preview'
       path: '/lovable/email/auth/preview'
@@ -1359,6 +1426,20 @@ declare module '@tanstack/react-router' {
       fullPath: '/{-$lang}/aiuto/cat/$categoria'
       preLoaderRoute: typeof Char123LangChar125AiutoCatCategoriaRouteImport
       parentRoute: typeof Char123LangChar125RouteRoute
+    }
+    '/api/sito/area/fattura/$id': {
+      id: '/api/sito/area/fattura/$id'
+      path: '/api/sito/area/fattura/$id'
+      fullPath: '/api/sito/area/fattura/$id'
+      preLoaderRoute: typeof ApiSitoAreaFatturaIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/sito/checkin/$code/documenti': {
+      id: '/api/sito/checkin/$code/documenti'
+      path: '/api/sito/checkin/$code/documenti'
+      fullPath: '/api/sito/checkin/$code/documenti'
+      preLoaderRoute: typeof ApiSitoCheckinCodeDocumentiRouteImport
+      parentRoute: typeof rootRouteImport
     }
   }
 }
@@ -1444,6 +1525,7 @@ interface Char123LangChar125RouteRouteChildren {
   Char123LangChar125AreaDocumentiRoute: typeof Char123LangChar125AreaDocumentiRoute
   Char123LangChar125AreaPrenotazioniRoute: typeof Char123LangChar125AreaPrenotazioniRoute
   Char123LangChar125AreaProfiloRoute: typeof Char123LangChar125AreaProfiloRoute
+  Char123LangChar125AreaSicurezzaRoute: typeof Char123LangChar125AreaSicurezzaRoute
   Char123LangChar125CheckinCodeRoute: typeof Char123LangChar125CheckinCodeRoute
   Char123LangChar125PrenotaPassoRoute: typeof Char123LangChar125PrenotaPassoRoute
   Char123LangChar125PrenotazioneCodeRoute: typeof Char123LangChar125PrenotazioneCodeRoute
@@ -1483,6 +1565,7 @@ const Char123LangChar125RouteRouteChildren: Char123LangChar125RouteRouteChildren
     Char123LangChar125AreaPrenotazioniRoute:
       Char123LangChar125AreaPrenotazioniRoute,
     Char123LangChar125AreaProfiloRoute: Char123LangChar125AreaProfiloRoute,
+    Char123LangChar125AreaSicurezzaRoute: Char123LangChar125AreaSicurezzaRoute,
     Char123LangChar125CheckinCodeRoute: Char123LangChar125CheckinCodeRoute,
     Char123LangChar125PrenotaPassoRoute: Char123LangChar125PrenotaPassoRoute,
     Char123LangChar125PrenotazioneCodeRoute:
@@ -1530,9 +1613,12 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicCronCargosRoute: ApiPublicCronCargosRoute,
   ApiPublicCronNotificationsRoute: ApiPublicCronNotificationsRoute,
   ApiPublicStripeWebhookRoute: ApiPublicStripeWebhookRoute,
+  ApiSitoAreaDocumentiRoute: ApiSitoAreaDocumentiRoute,
   LovableEmailAuthPreviewRoute: LovableEmailAuthPreviewRoute,
   LovableEmailAuthWebhookRoute: LovableEmailAuthWebhookRoute,
   LovableEmailTransactionalPreviewRoute: LovableEmailTransactionalPreviewRoute,
+  ApiSitoAreaFatturaIdRoute: ApiSitoAreaFatturaIdRoute,
+  ApiSitoCheckinCodeDocumentiRoute: ApiSitoCheckinCodeDocumentiRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

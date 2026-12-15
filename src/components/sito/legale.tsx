@@ -258,6 +258,8 @@ function TestoAccessibilita() {
 const RIGHE_COOKIE: { nome: string; tipo: "tecnico" | "misurazione" | "marketing"; chiave: string }[] = [
   { nome: "werent.consent", tipo: "tecnico", chiave: "consenso" },
   { nome: "__Host-anteprima", tipo: "tecnico", chiave: "anteprima" },
+  { nome: "__Host-werent_area", tipo: "tecnico", chiave: "area" },
+  { nome: "werent-checkin:*", tipo: "tecnico", chiave: "checkin" },
   { nome: "werent.lingua · wr_avviso_lingua · werent.attribution · werent.utm · werent.conversions", tipo: "tecnico", chiave: "sessione" },
   { nome: "werent.lang", tipo: "tecnico", chiave: "lingua" },
   { nome: "Cloudflare Turnstile", tipo: "tecnico", chiave: "turnstile" },

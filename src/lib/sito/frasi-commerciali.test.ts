@@ -17,6 +17,8 @@ describe("frasi commerciali con numeri non confermati dal gestionale", () => {
     for (const f of ["i18n/it.json", "i18n/sito/it.json"]) {
       const d = JSON.parse(leggi(f)) as Record<string, unknown>;
       const trovate = Object.entries(d)
+        // Le durate dei cookie (es. sessione dell'area cliente, 30 giorni) non sono frasi commerciali.
+        .filter(([k]) => !k.startsWith("sito.cookie.d_"))
         .filter(([, v]) => NUMERI.test(Array.isArray(v) ? v.join(" ") : String(v)))
         .map(([k]) => k);
       expect(trovate, f).toEqual([]);

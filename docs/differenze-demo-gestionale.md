@@ -28,7 +28,8 @@ non c'è nessun numero commerciale. I testi della demo che contraddicono il gest
 | Testi legali (Markdown in `body`, `version`, `effectiveFrom`) | `GET /testi-legali/:tipo` (privacy, cookie, condizioni, termini) | Pagine legali in italiano |
 | Recensioni pubblicate dallo staff e riepilogo per sede | `GET /recensioni?branchId&lang` | Home, pagina della sede |
 | Richieste di aziende, partner, mensile, lavoro, contatti | `POST /richieste` → 201 `{ok, code, siteTest}` | Moduli delle 5 pagine |
-| Area riservata WeRent First | `/member/access`, `/member/activate`, `/member/me`, `/member/rentals`, `/member/invoices`, `/member/logout` | Accedi, Area |
+| Area cliente (1.0.259): accesso con codice o password, passkey, registrazione, profilo, documenti, noleggi, fatture e PDF | `/member/*` (tabella nella sezione P8–P13) | Accedi, Registrati, Area |
+| Check-in online (1.0.259) | `/checkin/:code` | Check-in |
 
 Il sito manda a `/bookings` anche `lang`, `gclid` e i campi `utm_*` della prima visita. Il Worker inoltra a ogni
 chiamata l'intestazione `CF-Connecting-IP` (indirizzo del visitatore), presa solo lato server.
@@ -36,7 +37,8 @@ chiamata l'intestazione `CF-Connecting-IP` (indirizzo del visitatore), presa sol
 ## Cosa manca nell'API (da chiedere al gestionale)
 
 Recensioni, richieste, punto d'incontro, navetta, WhatsApp per sede e quantità massima degli extra ora ci sono (1.0.257).
-Mancano ancora l'area cliente completa e il check-in online: i contratti proposti sono nella sezione P8–P13 più sotto.
+Area cliente completa e check-in online ci sono dalla 1.0.259 e il sito li usa (sezione P8–P13 più sotto). Manca ancora
+l'accesso con Google.
 
 - **WhatsApp per sede**: si usa il campo `whatsapp` della sede se c'è, altrimenti il numero di `company.ts`.
 - **Elenco sedi per la sitemap**: cag, olb e lin sono scritte fisse in `src/lib/sitemap.ts`. Una sede nuova va aggiunta
@@ -66,11 +68,14 @@ Le foto della demo restano. Dalla foto del SUV è stato cancellato il marchio.
 
 ## Da verificare
 
-1. **Sede legale** «Via Stamira 10, 09134 Cagliari (CA)» in `src/lib/company.ts`: da controllare con la visura.
-2. **Candidature**: arrivano al gestionale come richieste `lavoro`, senza allegati (il curriculum si chiede dopo).
-   Serve un modo per allegarlo?
-3. **Referente per le aziende e i partner**: le richieste arrivano nel gestionale; chi le segue lo decide l'ufficio.
-4. **WhatsApp per sede**: numeri di `company.ts` come riserva finché lo staff non compila `whatsapp` nel gestionale.
+1. ~~Sede legale~~: Via Stamira 10, 09134 Cagliari. Confermata dal responsabile il 15/12/2026.
+2. **Email per le candidature**: **da completare** (il responsabile la deve dare). Fino ad allora le candidature arrivano
+   al gestionale come richieste `lavoro`, senza allegati (il curriculum si chiede dopo).
+3. **Referente per aziende e partner**: **da completare** (il responsabile lo deve dare). Fino ad allora le richieste
+   arrivano al gestionale.
+4. ~~Telefono e WhatsApp delle sedi~~: confermati dal responsabile il 15/12/2026. Cagliari e Olbia +39 389 286 5597,
+   Milano Linate +39 392 899 3220. Stanno in `company.ts` e sono la riserva: se il gestionale manda `whatsapp` (o il
+   telefono) della sede in `/config`, vale quello. Si vedono in sedi, contatti, «Hai bisogno di aiuto?» e piè di pagina.
 5. **Punti d'incontro e navetta delle sedi**: li scrive lo staff nel gestionale; senza testo il sito non mostra nulla.
 6. **Quantità massima per extra**: dal gestionale (`maxQuantity`), il sito non va comunque oltre 5.
 7. **Vecchio percorso `/prenota`** (solo italiano): usa ancora la chiave Turnstile dell'ambiente, non quella di
@@ -118,7 +123,7 @@ prenotazione o al banco.
 | Riconsegna in ritardo | Tolleranza e regole di rimborso non verificate. |
 | Carburante | I 3 €/l della demo contraddicono il gestionale (2 €/l più servizio): niente cifre. |
 | Riconsegna in altra sede | I 100 € non sono un prezzo fisso. |
-| Check-in online | Non disponibile. |
+| Check-in online | Descrive il check-in del sito (dal 15/12/2026, gestionale 1.0.259). |
 | Cauzione | Importi da `/config`; tolti i 30 giorni. |
 | Carte | Falso che la carta non serva per prenotare; tolti i 30 giorni. |
 | Pagamento | Lo sconto 5 % e il pagamento al ritiro non esistono; acconto e saldo da `/config`. |
@@ -135,7 +140,7 @@ prenotazione o al banco.
 | Business e First | Il −15 % non esiste. |
 | Registrare l'azienda | Registrazione non disponibile. |
 | Fattura elettronica | Tolto il legame con Business. |
-| Account | Non disponibile: si usa Gestisci prenotazione. |
+| Account | Accesso con codice o password e registrazione (dal 15/12/2026); passkey «presto disponibili». |
 | App | Non pubblicata. |
 | First | Tolte le soglie. |
 
@@ -152,7 +157,7 @@ Restano come nella demo: categoria garantita, conducente aggiuntivo, viaggi all'
 3. **gclid e UTM**: stessa decisione; restano nella memoria della scheda e partono con la prenotazione. Descritti nelle
    informative, testi da validare col consulente privacy.
 4. **Turnstile**: quali dati tratta Cloudflare, da scrivere nell'informativa.
-5. **Sede legale**: Via Stamira (`company.ts`) o Via Archimede (demo).
+5. ~~Sede legale~~: Via Stamira 10, 09134 Cagliari (responsabile, 15/12/2026).
 6. **Email dell'assistenza**: booking@ (usata) o assistenza@ (demo).
 7. **Patente B per tutti i furgoni**: da confermare.
 8. **Carte**: circuiti accettati, carte aziendali, niente prepagate.
@@ -172,19 +177,25 @@ Restano come nella demo: categoria garantita, conducente aggiuntivo, viaggi all'
   (`#t-misurazione`): tag di Google con Consent Mode v2 avanzato e consenso negato di default, nessun cookie senza
   consenso; gclid e UTM nella memoria della scheda (`sessionStorage`) inviati con la prenotazione. Nell'anteprima il
   riquadro «Bozza da approvare» di privacy e cookie dice in più «da validare col consulente privacy».
-- **Accedi** `/{lingua}/accedi`: link per email (`POST /member/access`, risposta sempre uguale, campo trappola, limite 5
-  ogni 10 minuti per indirizzo). Codice via email, password, passkey e Google: «In arrivo» (decisione: niente Apple).
-- **Arrivo dal link** `/{lingua}/area-riservata?accesso=…`: il codice si toglie subito dall'indirizzo; il bottone «Entra»
-  chiama `POST /member/activate` e salva la sessione nel cookie `__Host-werent_area` (HttpOnly, Secure, SameSite=Lax,
-  30 giorni), mai leggibile dagli script.
-- **Area** `/{lingua}/area` con quattro schede: panoramica (prossimo noleggio, WeRent First, scorciatoie),
-  prenotazioni (`/member/rentals`, divise in prossime, passate e annullate, con il rimando a Gestisci), profilo
-  (`/member/me`: nome ed email, il resto «In arrivo»), documenti (`/member/invoices`; PDF e caricamento documenti «In
-  arrivo»). «Esci» chiama `/member/logout` e toglie il cookie comunque. Sessione scaduta (401): il cookie si toglie e la
-  pagina rimanda ad Accedi.
-- **Registrati** `/{lingua}/registrati`: «In arrivo», nessun modulo finto.
-- **Check-in online** `/{lingua}/checkin/<numero>?t=…`: il gestionale non lo ha (`onlineCheckin:false`; il «checkin» di
-  `rental-ops` è il rientro al banco). Pagina «In arrivo» con i tre passi e il link alla prenotazione.
+- **Accedi** `/{lingua}/accedi` (dal 15/12/2026, gestionale 1.0.259): codice di 6 cifre via email (vale 10 minuti),
+  password, «password dimenticata» con il codice, passkey. La risposta alla richiesta del codice è sempre uguale. Turnstile
+  con la chiave di `/config`, campo trappola, limiti per indirizzo. Google resta «In arrivo» (decisione: niente Apple).
+- **Sessione**: solo nel cookie `__Host-werent_area` (HttpOnly, Secure, SameSite=Lax, 30 giorni). Il gettone del
+  gestionale non arriva mai al browser, nemmeno nelle risposte: lo legge e lo scrive solo il server del sito.
+- **Vecchio link** `/{lingua}/area-riservata?accesso=…`: resta per le email già mandate (`POST /member/activate`).
+- **Registrati** `/{lingua}/registrati`: nome, cognome, email, privacy obbligatoria, offerte facoltative; poi il codice
+  via email. Nell'anteprima (`siteTest`) il gestionale non crea l'account e la pagina lo dice.
+- **Area** `/{lingua}/area` con cinque schede: panoramica, prenotazioni (sede, categoria, link a Gestisci e al check-in),
+  profilo (si cambiano solo telefono, lingua, residenza e consenso alle offerte; il resto è bloccato), documenti
+  (patente e documento d'identità, fronte e retro, JPEG, PNG o PDF fino a 10 MB, «da verificare»; fatture in PDF) e
+  accesso e sicurezza (password, passkey). Sessione scaduta: il cookie si toglie e la pagina rimanda ad Accedi.
+- **Passkey**: WebAuthn del browser, senza librerie (`src/lib/sito/passkey.ts`). Finché il gestionale risponde 503
+  `passkeys_unavailable` la pagina dice «presto disponibili»; quando saranno accese non serve cambiare il sito.
+- **File**: passano dal server del sito (`/api/sito/…`, solo dalla stessa origine, mai in cache, tipo controllato dal
+  contenuto). Il sito non li conserva e non li mostra.
+- **Check-in online** `/{lingua}/checkin/<numero>?t=…`: conducenti (fino a 4), foto dei documenti, accettazione delle
+  condizioni con testo, versione e dichiarazioni del gestionale. **Nessuna firma del contratto**: si firma al banco. Il
+  gettone si toglie dall'indirizzo e resta nella memoria della scheda (`werent-checkin:<numero>`, nella cookie policy).
 - **Moduli** (P12) in aziende, partner, mensile, lavora con noi, contatti, al posto dei `mailto:`. Campi minimi, privacy
   obbligatoria, Turnstile con la chiave di `/config`, campo trappola, controllo nel browser e di nuovo sul server (zod,
   stesse regole del gestionale). Tutta la chiamata in `src/lib/sito/richieste.ts`. Gestionale che non risponde: errore
@@ -196,31 +207,30 @@ Restano come nella demo: categoria garantita, conducente aggiuntivo, viaggi all'
   hanno `X-Robots-Tag: noindex, nofollow` e `Cache-Control: private, no-store` dal Worker (`src/lib/percorsi-privati.ts`).
   La misurazione toglie i parametri dagli indirizzi di prenotazione, area riservata e check-in in tutte le lingue.
 
-### API che mancano (contratto proposto, tutto sotto `/api/public/v1`, chiave del sito e `CF-Connecting-IP`)
-| Funzione | Metodo e percorso | Richiesta | Risposta |
-|---|---|---|---|
-| Codice via email | `POST /member/codice` | `{email, lang, turnstileToken}` | 202 `{ok:true}` sempre |
-| Verifica del codice | `POST /member/codice/verifica` | `{email, code}` (6 cifre) | 200 `{session}`; 400 `invalid_code`; 429 `too_many_attempts` |
-| Password: accesso | `POST /member/password/login` | `{email, password, turnstileToken}` | 200 `{session}`; 401 `invalid_credentials`; 429 |
-| Password: imposta o cambia | `POST /member/password` (`x-member-token`) | `{password, currentPassword?}` | 204 |
-| Passkey | `POST /member/passkey/registrazione/opzioni`, `POST /member/passkey/registrazione`, `POST /member/passkey/accesso/opzioni`, `POST /member/passkey/accesso`, `GET /member/passkey`, `DELETE /member/passkey/:id` | WebAuthn standard (opzioni → credenziale) | `{session}` all'accesso; elenco `{id, name, createdAt, lastUsedAt}` |
-| Google | `POST /member/google` | `{idToken}` | 200 `{session}`; 404 `no_customer` |
-| Registrazione | `POST /member/registrazione` | `{email, firstName, lastName, lang, acceptPrivacy:true, marketingConsent, turnstileToken}` | 202 `{ok:true}` sempre (email con il link) |
-| Profilo | `GET` e `PATCH /member/profilo` | anagrafica, residenza, patente (numero, scadenza, paese), documento, consensi | il profilo; 422 `invalid_data` |
-| Documenti | `GET /member/documenti`, `POST /member/documenti` (multipart) | `kind` (patente_fronte, patente_retro, documento), file jpg/png/pdf ≤ 10 MB | `{id, kind, status, uploadedAt}` |
-| PDF della fattura | `GET /member/invoices/:id/pdf` | — | `application/pdf` |
-| Noleggi dell'area più ricchi | `GET /member/rentals` | — | in più `branchName`, `categoryName`, `manageUrl` (link «a tempo» firmato) |
-| Lingua del link di accesso | `POST /member/access` | `lang` già mandato | link `<site_url>/<lingua>/area-riservata?accesso=…` |
-| Check-in online | `GET /checkin/:code?t&lang`; `PUT /checkin/:code/conducenti/:n`; `POST /checkin/:code/documenti` (multipart); `POST /checkin/:code/firma` | token della prenotazione `t`; dati del conducente; foto; firma `{accept:true, name}` | stato del check-in `{steps:{dati, documenti, firma}, completed}`; mappatura per CaRGOS lato gestionale |
+### API usate (gestionale 1.0.259, `API-SITO.md` §3quinquies, sotto `/api/public/v1`)
+| Funzione | Metodo e percorso |
+|---|---|
+| Codice via email | `POST /member/codice` (`purpose` accesso o password), `POST /member/codice/verifica` |
+| Password | `POST /member/password/login`, `/member/password`, `/member/password/reimposta`; `GET /member/metodi` |
+| Passkey (oggi 503) | `/member/passkey/registrazione[/opzioni]`, `/member/passkey/accesso[/opzioni]`, `GET` e `DELETE /member/passkey` |
+| Registrazione | `POST /member/registrazione`, `/member/registrazione/verifica` |
+| Profilo | `GET` e `PATCH /member/profilo` |
+| Documenti | `GET` e `POST /member/documenti?kind=` (il file è il corpo della richiesta) |
+| Noleggi e fatture | `GET /member/rentals?lang=`, `/member/invoices`, `/member/invoices/:id/pdf` |
+| Check-in | `GET /checkin/:code`, `PUT …/conducenti/:n`, `POST …/documenti`, `POST …/firma` |
+
+Manca ancora: `POST /member/google` (`{idToken}` → `{session}`).
 
 ### Da verificare (P8–P13)
 1. **Testi su Consent Mode, gclid e UTM** nelle informative: da validare col consulente privacy.
 2. ~~**`AggregateRating` con recensioni prese da Google**~~: deciso, tolto (vedi «Recensioni senza dati strutturati»).
 3. **Fasce dei noleggi al mese** nel modulo aziende (1-5, 6-10, 11-20, 21-50, 50+): scelte dal sito.
-4. **Lingua del link di accesso**: oggi il link dell'email porta a `/area-riservata` senza lingua (si apre in italiano).
-5. **rpId delle passkey**: anteprima e sito vero hanno host diversi.
-6. **`/member/access` senza Turnstile** nel gestionale: il sito limita per indirizzo, il gestionale dovrebbe fare lo stesso.
-7. **Articolo d'aiuto «account»** riscritto per l'accesso con link.
+4. ~~Lingua del link di accesso~~: si entra con il codice, non più con il link.
+5. **rpId delle passkey**: anteprima e sito vero hanno host diversi; da decidere prima di accenderle.
+6. **Testi solo in italiano nel check-in**: condizioni e dichiarazioni arrivano in italiano; nelle altre lingue la pagina lo
+   dice. Il motivo di chiusura e gli avvisi del gestionale si mostrano solo in italiano, altrove un testo generico tradotto.
+7. **Informative**: caricamento dei documenti, account e check-in vanno descritti nella privacy (consulente). La cookie
+   policy elenca già il cookie dell'area e la memoria del check-in.
 8. **Stato «aperta»** mostrato al cliente come «In attesa di conferma».
 
 ## Prove (14/12/2026, gestionale finto, in locale)

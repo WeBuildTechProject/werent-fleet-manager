@@ -1,14 +1,16 @@
 /**
- * Pezzi comuni dell'area cliente (pacchetto P8, `paginaArea` della demo): testata con le schede, uscita, riquadro
- * «in arrivo» per le funzioni che il gestionale non ha ancora, avviso di accesso scaduto. I dati arrivano solo dal
- * gestionale (src/lib/sito/area.ts): nessun dato di prova scritto nella pagina.
+ * Pezzi comuni dell'area cliente e del check-in (pacchetti P8 e P11, `paginaArea` della demo): testata con le schede,
+ * uscita, avviso di accesso scaduto, testi degli errori, campo del codice di 6 cifre, caricamento di un documento. I dati
+ * arrivano solo dal gestionale (src/lib/sito/area.ts): nessun dato di prova scritto nella pagina.
  */
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { useState, type ReactNode } from "react";
+import { useId, useRef, useState, type ReactNode } from "react";
 
 import { useLingua } from "@/i18n/contesto";
-import { areaEsci, areaMe } from "@/lib/sito/area";
+import { PASSWORD_MIN, areaEsci, areaMe, areaNoleggi, chiaveErroreArea, type CodiceErrore, type LinkSito } from "@/lib/sito/area";
+import { ACCEPT_FILE, MAX_FILE, problemaFile, tipoDaContenuto } from "@/lib/sito/file";
+import { dataLunga } from "@/lib/sito/formati";
 
 import { Icona } from "./icona";
 
@@ -16,6 +18,7 @@ export const SCHEDE_AREA = [
   { voce: "panoramica", href: "/area" },
   { voce: "prenotazioni", href: "/area/prenotazioni" },
   { voce: "profilo", href: "/area/profilo" },
+  { voce: "sicurezza", href: "/area/sicurezza" },
   { voce: "documenti", href: "/area/documenti" },
 ] as const;
 export type SchedaArea = (typeof SCHEDE_AREA)[number]["voce"];
@@ -29,6 +32,19 @@ export function useMe() {
     staleTime: 60_000,
     retry: 0,
   });
+}
+
+/** Noleggi del cliente (`GET /member/rentals`), con i nomi delle categorie nella lingua della pagina. */
+export function useNoleggi() {
+  const { lingua } = useLingua();
+  const leggi = useServerFn(areaNoleggi);
+  return useQuery({ queryKey: ["area-noleggi", lingua], queryFn: () => leggi({ data: { lang: lingua } }), retry: 0 });
+}
+
+/** Indirizzo nella lingua della pagina per «Gestisci» o per il check-in (il gettone vale 30 minuti). */
+export function useHrefLink() {
+  const { percorso } = useLingua();
+  return (l: LinkSito, tipo: "prenotazione" | "checkin") => `${percorso(`/${tipo}/${encodeURIComponent(l.code)}`)}?t=${encodeURIComponent(l.t)}`;
 }
 
 export function TestaArea({ scheda, titolo, sotto }: { scheda: SchedaArea; titolo: string; sotto?: string }) {
@@ -71,6 +87,146 @@ export function TestaArea({ scheda, titolo, sotto }: { scheda: SchedaArea; titol
   );
 }
 
+/** Testo di un errore dell'area nella lingua della pagina (mai il `message` italiano del gestionale nelle altre lingue). */
+export function useErroreArea() {
+  const { t } = useLingua();
+  return (codice: CodiceErrore | string) => t(chiaveErroreArea(codice)) || t("sito.errori.generico");
+}
+
+/** Campo del codice di 6 cifre arrivato per email: solo cifre, completamento automatico dal messaggio sul telefono. */
+export function CampoCodice({ id, valore, cambia, sbagliato, descritto }: { id: string; valore: string; cambia: (v: string) => void; sbagliato?: boolean; descritto?: string }) {
+  const { t } = useLingua();
+  return (
+    <div className="campo">
+      <label htmlFor={id}>{t("sito.accedi.codice_campo")}</label>
+      <input
+        id={id}
+        className="campo-codice"
+        value={valore}
+        inputMode="numeric"
+        autoComplete="one-time-code"
+        pattern="[0-9]{6}"
+        maxLength={6}
+        dir="ltr"
+        required
+        aria-invalid={sbagliato || undefined}
+        aria-describedby={descritto}
+        onChange={(e) => cambia(e.target.value.replace(/\D/g, "").slice(0, 6))}
+      />
+    </div>
+  );
+}
+
+export type EsitoCaricamento = { ok: true; data: Record<string, unknown> } | { ok: false; code: string };
+
+/** Manda un file a una rotta del sito (corpo = file). Prima controlla tipo e dimensione, come il gestionale. */
+export async function mandaFile(url: string, file: File, headers: Record<string, string> = {}): Promise<EsitoCaricamento> {
+  if (file.size > MAX_FILE) return { ok: false, code: "file_too_large" };
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  const p = problemaFile(bytes);
+  if (p) return { ok: false, code: p };
+  try {
+    const r = await fetch(url, { method: "POST", body: bytes, headers: { "content-type": tipoDaContenuto(bytes)!, ...headers }, credentials: "same-origin" });
+    const j = (await r.json().catch(() => null)) as EsitoCaricamento | null;
+    if (j && typeof j === "object" && "ok" in j) return j;
+    return { ok: false, code: "unreachable" };
+  } catch {
+    return { ok: false, code: "unreachable" };
+  }
+}
+
+/**
+ * Riquadro di un documento (patente o documento d'identità, fronte o retro): stato, data e bottone per caricare o
+ * sostituire. Il file resta «da verificare» finché lo staff non lo controlla al banco.
+ */
+export function CaricaDocumento({
+  titolo,
+  stato,
+  caricatoIl,
+  invia,
+  dopo,
+}: {
+  titolo: string;
+  stato: "da_verificare" | "verificato" | null;
+  caricatoIl: string | null;
+  invia: (file: File) => Promise<EsitoCaricamento>;
+  dopo: () => void;
+}) {
+  const { t, info } = useLingua();
+  const testoErrore = useErroreArea();
+  const id = useId();
+  const campo = useRef<HTMLInputElement>(null);
+  const [occupato, setOccupato] = useState(false);
+  const [errore, setErrore] = useState<string | null>(null);
+  const [fatto, setFatto] = useState(false);
+  const scelto = async (f: File | undefined) => {
+    if (!f) return;
+    setOccupato(true);
+    setErrore(null);
+    setFatto(false);
+    const r = await invia(f);
+    setOccupato(false);
+    if (campo.current) campo.current.value = "";
+    if (r.ok) {
+      setFatto(true);
+      dopo();
+    } else if (r.code === "member_auth") window.location.reload();
+    else setErrore(testoErrore(r.code));
+  };
+  return (
+    <div className="carta doc-slot">
+      <div className="doc-slot__testa">
+        <Icona nome={stato ? "check" : "patente"} />
+        <strong>{titolo}</strong>
+      </div>
+      <p className="nota-piccola">
+        {stato ? (
+          <>
+            <span className={`stato${stato === "verificato" ? " stato--ok" : ""}`}>{t(`sito.documenti.stato.${stato}`)}</span>{" "}
+            {caricatoIl ? t("sito.documenti.caricato_il", { data: dataLunga(caricatoIl, info.locale) }) : null}
+          </>
+        ) : (
+          t("sito.documenti.mancante")
+        )}
+      </p>
+      {/* Campo file nascosto: lo apre il bottone, che si raggiunge con la tastiera e ha il nome del documento. */}
+      <input ref={campo} id={id} type="file" accept={ACCEPT_FILE} hidden tabIndex={-1} onChange={(e) => void scelto(e.target.files?.[0])} />
+      <button type="button" className="btn btn--contorno" disabled={occupato} aria-disabled={occupato || undefined} aria-label={`${stato ? t("sito.documenti.sostituisci") : t("sito.documenti.carica")}: ${titolo}`} onClick={() => campo.current?.click()}>
+        {occupato ? <Icona nome="orologio" className="gira" /> : <Icona nome="foto" />}
+        {occupato ? t("sito.documenti.caricamento") : stato ? t("sito.documenti.sostituisci") : t("sito.documenti.carica")}
+      </button>
+      <div aria-live="polite">
+        {fatto ? <p className="nota-piccola">{t("sito.documenti.caricato")}</p> : null}
+        {errore ? (
+          <p className="campo__errore" role="alert">
+            {errore}
+          </p>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
+/** Password nuova due volte, con la regola del gestionale (almeno 12 caratteri, diversa dall'email). */
+export function CampiPasswordNuova({ id, nuova, setNuova, ripeti, setRipeti }: { id: string; nuova: string; setNuova: (v: string) => void; ripeti: string; setRipeti: (v: string) => void }) {
+  const { t } = useLingua();
+  return (
+    <>
+      <div className="campo">
+        <label htmlFor={`${id}-nuova`}>{t("sito.accedi.password_nuova")}</label>
+        <input id={`${id}-nuova`} type="password" value={nuova} minLength={PASSWORD_MIN} maxLength={200} autoComplete="new-password" required dir="ltr" aria-describedby={`${id}-regola`} onChange={(e) => setNuova(e.target.value)} />
+        <span className="campo__aiuto" id={`${id}-regola`}>
+          {t("sito.accedi.password_regola", { n: PASSWORD_MIN })}
+        </span>
+      </div>
+      <div className="campo">
+        <label htmlFor={`${id}-ripeti`}>{t("sito.accedi.password_ripeti")}</label>
+        <input id={`${id}-ripeti`} type="password" value={ripeti} maxLength={200} autoComplete="new-password" required dir="ltr" onChange={(e) => setRipeti(e.target.value)} />
+      </div>
+    </>
+  );
+}
+
 /** Funzione che il gestionale non ha ancora: riquadro con «In arrivo», mai un modulo finto. */
 export function InArrivo({ titolo, testo, children, livello = "h3" }: { titolo: string; testo: string; children?: ReactNode; livello?: "h2" | "h3" }) {
   const { t } = useLingua();
@@ -85,7 +241,7 @@ export function InArrivo({ titolo, testo, children, livello = "h3" }: { titolo: 
   );
 }
 
-/** Sessione mancante o scaduta: si rientra dal link per email. */
+/** Sessione mancante o scaduta: si rientra da Accedi. */
 export function AccessoScaduto() {
   const { t, percorso } = useLingua();
   return (
