@@ -36,9 +36,11 @@ aiuto c'è scritto di chiederla nelle note o al banco: le due cose vanno dette a
 | Aziende | A ogni noleggio ricevi la fattura elettronica intestata all'azienda, tramite codice SDI o PEC. | Ricevi la fattura elettronica intestata all'azienda: ci dai il codice SDI o la PEC quando prenoti o al banco. |
 | Aziende, «Come si comincia» | I colleghi ritirano in sede e la fattura elettronica arriva all'azienda. | Può restare, se la fattura si fa su richiesta. |
 | Aziende, area in preparazione | Ricevi la fattura elettronica intestata all'azienda | Può restare, se la fattura si fa su richiesta. |
+| Furgoni, «Furgoni per la tua azienda» | Fattura elettronica — Emessa per ogni noleggio. | Fattura elettronica — Intestata all'azienda, con codice SDI o PEC. |
 | Furgoni | Per le aziende prepariamo proposte su misura, con la fattura elettronica a ogni noleggio. Scrivici e ti ricontattiamo. | … proposte su misura, con la fattura elettronica. Scrivici e ti ricontattiamo. |
 | Chi siamo | Una proposta su misura e la fattura elettronica a ogni noleggio. | Una proposta su misura e la fattura elettronica. |
 | Centro aiuto, «Noleggio per le aziende» | Per le aziende prepariamo proposte su misura, con la fattura elettronica a ogni noleggio. | Per le aziende prepariamo proposte su misura, con la fattura elettronica. |
+| Centro aiuto, «Fattura elettronica per aziende» (anche tra le domande di Aziende) | Emettiamo la fattura elettronica: indica il codice SDI o la PEC quando ci scrivi o al banco. | Può restare, se è quello che succede: va detto allo stesso modo nelle altre righe. |
 | Centro aiuto, «Fattura» | Se ti serve la fattura intestata a un'azienda, scrivilo nelle note quando prenoti, con ragione sociale e partita IVA, oppure dillo al banco. | È la frase di riferimento: confermare che al banco si fa così. |
 
 ## 3. «Flotta sempre moderna»
@@ -48,8 +50,8 @@ aiuto c'è scritto di chiederla nelle note o al banco: le due cose vanno dette a
 
 | Pagina | Testo di oggi | Proposta, se non è confermato |
 |---|---|---|
-| Home, Furgoni (riquadro dei servizi) | Flotta sempre moderna | Auto, minibus e furgoni |
-| Home, Furgoni (riquadro dei servizi) | Una flotta curata, pronta per ogni viaggio. | Auto controllate prima di ogni ritiro. (solo se il controllo si fa sempre) |
+| Home, Furgoni, Mensile e pagina di ogni sede (riquadro dei servizi) | Flotta sempre moderna | Auto, minibus e furgoni |
+| Home, Furgoni, Mensile e pagina di ogni sede (riquadro dei servizi) | Una flotta curata, pronta per ogni viaggio. | Auto controllate prima di ogni ritiro. (solo se il controllo si fa sempre) |
 
 ## 4. Regole scritte nel centro aiuto
 
