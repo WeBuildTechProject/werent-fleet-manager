@@ -719,7 +719,7 @@
   "sito.errori.driver_patente_scaduta": "Le permis est expiré à la date de prise en charge : un permis valide est nécessaire.",
   "sito.errori.driver_documento_scaduto": "La pièce d'identité est expirée à la date de prise en charge : un document valide est nécessaire.",
   "sito.errori.invalid_driver": "Impossible d'enregistrer ce conducteur : vérifiez les informations ou contactez-nous.",
-  "sito.errori.site_test_member_write": "Ceci est l'aperçu du site : depuis l'aperçu, votre espace est en lecture seule. Le mot de passe, le profil et les documents ne peuvent pas être modifiés.",
+  "sito.errori.site_test_member_write": "Ceci est l'aperçu du site : depuis l'aperçu, votre espace est en lecture seule. Le mot de passe, les passkeys, le profil et les documents ne peuvent pas être modifiés.",
   "sito.errori.terms_changed": "Les conditions de location ont changé pendant votre lecture. Relisez ci-dessus la version en vigueur et acceptez-la de nouveau.",
   "sito.errori.too_many_uploads": "Vous avez atteint le nombre maximal de fichiers pour aujourd'hui : réessayez demain ou apportez les documents au comptoir.",
   "sito.errori.anteprima_scaduta": "L'accès à l'aperçu a expiré ou le système de gestion ne répond pas : rechargez la page.",
@@ -728,5 +728,7 @@
   "sito.checkin.passo_al_banco": "Au comptoir",
   "sito.accedi.uscito_qui": "Vous êtes déconnecté sur cet appareil. La déconnexion de vos autres appareils n'est pas confirmée : pour vous déconnecter partout, reconnectez-vous puis déconnectez-vous à nouveau.",
   "sito.area.esci_errore": "La déconnexion n'a pas abouti : vous êtes toujours connecté. Réessayez dans un instant.",
-  "sito.sicurezza.password_rientra": "Mot de passe enregistré. Pour continuer, reconnectez-vous avec le nouveau mot de passe."
+  "sito.sicurezza.password_rientra": "Mot de passe enregistré. Pour continuer, reconnectez-vous avec le nouveau mot de passe.",
+  "sito.checkin.rifai_foto": "Vous avez modifié un document : il nous faut à nouveau ses deux photos, recto et verso.",
+  "sito.checkin.rifai_firma": "Les données des conducteurs ont changé : lisez et acceptez à nouveau les conditions."
 }

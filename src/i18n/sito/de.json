@@ -719,7 +719,7 @@
   "sito.errori.driver_patente_scaduta": "Der Führerschein ist am Abholtag abgelaufen: Ein gültiger Führerschein ist nötig.",
   "sito.errori.driver_documento_scaduto": "Der Ausweis ist am Abholtag abgelaufen: Ein gültiges Dokument ist nötig.",
   "sito.errori.invalid_driver": "Wir können diesen Fahrer nicht speichern: Prüfe die Angaben oder kontaktiere uns.",
-  "sito.errori.site_test_member_write": "Dies ist die Vorschau der Website: In der Vorschau kannst du deinen Bereich nur ansehen. Passwort, Profil und Dokumente lassen sich nicht ändern.",
+  "sito.errori.site_test_member_write": "Dies ist die Vorschau der Website: In der Vorschau kannst du deinen Bereich nur ansehen. Passwort, Passkeys, Profil und Dokumente lassen sich nicht ändern.",
   "sito.errori.terms_changed": "Die Mietbedingungen haben sich geändert, während du sie gelesen hast. Lies oben die gültige Fassung noch einmal und akzeptiere sie erneut.",
   "sito.errori.too_many_uploads": "Du hast die Höchstzahl an Dateien für heute erreicht: Versuche es morgen wieder oder bring die Dokumente zum Schalter mit.",
   "sito.errori.anteprima_scaduta": "Dein Zugang zur Vorschau ist abgelaufen oder das Verwaltungssystem antwortet nicht: Lade die Seite neu.",
@@ -728,5 +728,7 @@
   "sito.checkin.passo_al_banco": "Am Schalter",
   "sito.accedi.uscito_qui": "Du bist auf diesem Gerät abgemeldet. Die Abmeldung auf deinen anderen Geräten ist nicht bestätigt: Um dich überall abzumelden, melde dich noch einmal an und wähle Abmelden.",
   "sito.area.esci_errore": "Die Abmeldung hat nicht geklappt: Du bist noch angemeldet. Versuche es gleich noch einmal.",
-  "sito.sicurezza.password_rientra": "Passwort gespeichert. Melde dich zum Fortfahren mit dem neuen Passwort an."
+  "sito.sicurezza.password_rientra": "Passwort gespeichert. Melde dich zum Fortfahren mit dem neuen Passwort an.",
+  "sito.checkin.rifai_foto": "Du hast ein Dokument geändert: Wir brauchen seine beiden Fotos noch einmal, Vorder- und Rückseite.",
+  "sito.checkin.rifai_firma": "Die Fahrerdaten haben sich geändert: Bitte lies und akzeptiere die Bedingungen noch einmal."
 }

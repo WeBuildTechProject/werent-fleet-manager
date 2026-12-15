@@ -114,6 +114,16 @@ export function pulisciCheckin(r: Record<string, unknown>): CheckinStato {
   };
 }
 
+/**
+ * (gestionale 1.0.260) Cosa deve rifare il cliente dopo aver salvato un conducente: le foto (cambiati numero o scadenza
+ * di patente o documento) e l'accettazione delle condizioni (cambiato qualunque dato, o un conducente in più).
+ */
+export function cosaRifare(prima: Pick<CheckinStato, "steps">, dopo: Pick<CheckinStato, "steps">): { foto: boolean; firma: boolean } | null {
+  const foto = prima.steps.documenti && !dopo.steps.documenti;
+  const firma = prima.steps.firma && !dopo.steps.firma;
+  return foto || firma ? { foto, firma } : null;
+}
+
 /** Passo da mostrare: il primo non fatto. Senza condizioni pubblicate (`terms` null) l'accettazione si fa al banco. */
 export function passoAttivo(st: Pick<CheckinStato, "steps"> & Partial<Pick<CheckinStato, "terms">>): "dati" | "documenti" | "firma" | "fatto" {
   if (!st.steps.dati) return "dati";

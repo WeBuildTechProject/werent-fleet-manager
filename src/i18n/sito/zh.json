@@ -719,7 +719,7 @@
   "sito.errori.driver_patente_scaduta": "驾照在取车日已过期：需要有效驾照。",
   "sito.errori.driver_documento_scaduto": "身份证件在取车日已过期：需要有效证件。",
   "sito.errori.invalid_driver": "无法保存该驾驶人：请检查信息或联系我们。",
-  "sito.errori.site_test_member_write": "这是网站预览版：在预览中只能查看个人专区，不能更改密码、个人资料和证件。",
+  "sito.errori.site_test_member_write": "这是网站预览版：在预览中只能查看个人专区，不能更改密码、通行密钥、个人资料和证件。",
   "sito.errori.terms_changed": "您阅读期间租车条款已更新。请重新阅读上方的现行版本并再次接受。",
   "sito.errori.too_many_uploads": "您今天上传的文件数量已达上限：请明天再试，或将证件带到柜台。",
   "sito.errori.anteprima_scaduta": "预览访问权限已过期，或管理系统没有响应：请刷新页面。",
@@ -728,5 +728,7 @@
   "sito.checkin.passo_al_banco": "在柜台办理",
   "sito.accedi.uscito_qui": "您已在此设备上退出。其他设备的退出尚未确认：如需在所有设备上退出，请重新登录后再次退出。",
   "sito.area.esci_errore": "未能退出：您仍处于登录状态。请稍后重试。",
-  "sito.sicurezza.password_rientra": "密码已保存。请使用新密码重新登录以继续。"
+  "sito.sicurezza.password_rientra": "密码已保存。请使用新密码重新登录以继续。",
+  "sito.checkin.rifai_foto": "您更改了一份证件：请重新上传该证件的正反两面照片。",
+  "sito.checkin.rifai_firma": "驾驶人信息已更改：请重新阅读并接受条款。"
 }

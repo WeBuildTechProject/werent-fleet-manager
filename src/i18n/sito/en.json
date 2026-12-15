@@ -719,7 +719,7 @@
   "sito.errori.driver_patente_scaduta": "The driving licence is expired on the pick-up date: a valid licence is required.",
   "sito.errori.driver_documento_scaduto": "The ID document is expired on the pick-up date: a valid document is required.",
   "sito.errori.invalid_driver": "We cannot save this driver: check the details or contact us.",
-  "sito.errori.site_test_member_write": "This is the site preview: from the preview you can only view your area. Password, profile and documents cannot be changed.",
+  "sito.errori.site_test_member_write": "This is the site preview: from the preview you can only view your area. Password, passkeys, profile and documents cannot be changed.",
   "sito.errori.terms_changed": "The rental terms changed while you were reading them. Read the current version above again and accept it.",
   "sito.errori.too_many_uploads": "You have reached the maximum number of files for today: try again tomorrow or bring the documents to the desk.",
   "sito.errori.anteprima_scaduta": "Your access to the preview has expired, or the management system is not responding: reload the page.",
@@ -728,5 +728,7 @@
   "sito.checkin.passo_al_banco": "At the desk",
   "sito.accedi.uscito_qui": "You have signed out on this device. We could not confirm the sign-out on your other devices: to sign out everywhere, sign in again and press Sign out.",
   "sito.area.esci_errore": "We could not sign you out: you are still signed in. Try again shortly.",
-  "sito.sicurezza.password_rientra": "Password saved. To continue, sign in again with the new password."
+  "sito.sicurezza.password_rientra": "Password saved. To continue, sign in again with the new password.",
+  "sito.checkin.rifai_foto": "You changed a document: we need its two photos again, front and back.",
+  "sito.checkin.rifai_firma": "The drivers' details have changed: please read and accept the conditions again."
 }

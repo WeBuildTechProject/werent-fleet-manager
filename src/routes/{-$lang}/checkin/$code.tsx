@@ -31,6 +31,7 @@ import {
   checkinSalvaConducente,
   gettoneCheckin,
   giaSalvato,
+  cosaRifare,
   passoAttivo,
   type CheckinConducente,
   type CheckinStato,
@@ -127,7 +128,13 @@ function Checkin({ numero, gettone }: { numero: string; gettone: string }) {
   const q = useQuery({ queryKey: chiave, queryFn: () => leggi({ data: { code: numero, t: gettone, lang: lingua } }), ...LETTURA });
   const { dati: st, errore } = useUltimoValido(q);
   const qc = useQueryClient();
-  const aggiorna = (st: CheckinStato) => qc.setQueryData(chiave, { ok: true, data: st });
+  // (gestionale 1.0.260) Un conducente cambiato può annullare l'accettazione e le foto di patente o documento: lo stato
+  // che torna dal salvataggio (`steps`, `documents`, `signature`) sostituisce tutto quello che c'era, e si dice cosa rifare.
+  const [daRifare, setDaRifare] = useState<{ foto: boolean; firma: boolean } | null>(null);
+  const aggiorna = (nuovo: CheckinStato) => {
+    if (st) setDaRifare(cosaRifare(st, nuovo));
+    qc.setQueryData(chiave, { ok: true, data: nuovo });
+  };
   const rileggi = () => qc.invalidateQueries({ queryKey: chiave });
   const ultimoLetto = () => {
     const r = qc.getQueryData<{ ok: boolean; data?: CheckinStato }>(chiave);
@@ -207,6 +214,15 @@ function Checkin({ numero, gettone }: { numero: string; gettone: string }) {
         <div className="avviso-riga" role="status">
           <Icona nome="info" />
           <p>{lingua === "it" ? st.warnings.join(" · ") : t("sito.checkin.avviso_scadenza")}</p>
+        </div>
+      ) : null}
+      {daRifare && ((daRifare.foto && !st.steps.documenti) || (daRifare.firma && !st.steps.firma)) ? (
+        <div className="avviso-riga" role="status">
+          <Icona nome="info" />
+          <p>
+            {daRifare.foto && !st.steps.documenti ? `${t("sito.checkin.rifai_foto")} ` : ""}
+            {daRifare.firma && !st.steps.firma ? t("sito.checkin.rifai_firma") : ""}
+          </p>
         </div>
       ) : null}
       <Conducenti st={st} numero={numero} gettone={gettone} aggiorna={aggiorna} />
@@ -532,6 +548,17 @@ function Condizioni({ st, numero, gettone, aggiorna, rileggi, ultimoLetto }: { s
     setSpunte({});
     setProva(false);
   }, [versione]);
+  // (gestionale 1.0.260) Accettazione annullata da un dato cambiato: si riaccetta da capo, niente spunte già messe.
+  const accettata = Boolean(st.signature);
+  const eraAccettata = useRef(accettata);
+  useEffect(() => {
+    if (eraAccettata.current && !accettata) {
+      setAccetto(false);
+      setSpunte({});
+      setProva(false);
+    }
+    eraAccettata.current = accettata;
+  }, [accettata]);
   const pronto = st.steps.dati && st.steps.documenti;
   const mancano = terms ? terms.declarations.filter((d) => d.required && !spunte[d.key]) : [];
 

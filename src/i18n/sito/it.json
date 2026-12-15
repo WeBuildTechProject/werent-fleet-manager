@@ -719,7 +719,7 @@
   "sito.errori.driver_patente_scaduta": "La patente risulta scaduta al giorno del ritiro: serve una patente valida.",
   "sito.errori.driver_documento_scaduto": "Il documento d'identità risulta scaduto al giorno del ritiro: serve un documento valido.",
   "sito.errori.invalid_driver": "Non possiamo salvare questo conducente: controlla i dati o contattaci.",
-  "sito.errori.site_test_member_write": "Questa è l'anteprima del sito: dall'anteprima l'area si guarda soltanto. Password, profilo e documenti non si cambiano.",
+  "sito.errori.site_test_member_write": "Questa è l'anteprima del sito: dall'anteprima l'area si guarda soltanto. Password, passkey, profilo e documenti non si cambiano.",
   "sito.errori.terms_changed": "Le condizioni del noleggio sono cambiate mentre le leggevi. Rileggi qui sopra la versione in vigore e accettala di nuovo.",
   "sito.errori.too_many_uploads": "Hai raggiunto il numero massimo di file per oggi: riprova domani oppure porta i documenti al banco.",
   "sito.errori.anteprima_scaduta": "L'accesso all'anteprima è scaduto o il gestionale non risponde: ricarica la pagina.",
@@ -728,5 +728,7 @@
   "sito.checkin.passo_al_banco": "Al banco",
   "sito.accedi.uscito_qui": "Sei uscito da questo dispositivo. Non abbiamo la conferma dell'uscita dagli altri dispositivi: per chiudere l'accesso ovunque, entra di nuovo e premi Esci.",
   "sito.area.esci_errore": "Non siamo riusciti a farti uscire: sei ancora collegato. Riprova tra poco.",
-  "sito.sicurezza.password_rientra": "Password salvata. Per continuare entra di nuovo con la nuova password."
+  "sito.sicurezza.password_rientra": "Password salvata. Per continuare entra di nuovo con la nuova password.",
+  "sito.checkin.rifai_foto": "Hai cambiato un documento: servono di nuovo le sue due foto, fronte e retro.",
+  "sito.checkin.rifai_firma": "I dati dei conducenti sono cambiati: leggi e accetta di nuovo le condizioni."
 }

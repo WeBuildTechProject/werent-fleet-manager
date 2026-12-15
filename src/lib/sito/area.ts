@@ -139,9 +139,9 @@ export function chiaveErroreArea(codice: string, dove: "area" | "checkin" = "are
 }
 
 /**
- * Errori dei caricamenti. (revisione del 15/12/2026, B3) Il limite giornaliero (20 file per cliente) arriva dal
- * gestionale con lo stesso codice dei tentativi ogni 15 minuti, `429 too_many_attempts`: lo distingue solo il messaggio
- * («Troppi caricamenti oggi…»). Se un giorno il gestionale manderà `too_many_uploads`, vale quello.
+ * Errori dei caricamenti. Il limite giornaliero (20 file per cliente) dal gestionale 1.0.260 ha il suo codice,
+ * `429 too_many_uploads`. Prima era quello dei tentativi ogni 15 minuti, distinto solo dal messaggio («Troppi caricamenti
+ * oggi…», revisione del 15/12/2026, B3): si riconosce ancora, per un gestionale tornato alla versione di prima.
  */
 export function codiceErroreCaricamento(codice: string | null | undefined, status: number, messaggio: string): CodiceErrore {
   if (status === 429 && codice === "too_many_attempts" && /caricament/i.test(messaggio)) return "too_many_uploads";

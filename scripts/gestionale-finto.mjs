@@ -32,7 +32,8 @@
 //                                                è finta: accetta qualunque risposta del browser
 //        {"condizioni": false}                   check-in senza condizioni pubblicate (terms null, 409 no_legal_text)
 //        {"versioneCondizioni": "1.0-prova"}     condizioni cambiate: chi ne accetta un'altra versione ha 409 terms_changed
-//        {"caricamentiMax": 0}                   limite giornaliero dei file raggiunto (429 too_many_attempts, di partenza 20)
+//        {"caricamentiMax": 0}                   limite giornaliero dei file raggiunto (429 too_many_uploads, di partenza 20)
+//        {"siteTest": true, "passkeyAltrove": true}  passkey del sito vero: dall'anteprima non si tolgono (409, 1.0.260)
 //        {"siteTest": true}                      registrazione senza account, check-in 409 site_test_checkin e password,
 //                                                profilo e documenti dell'area 409 site_test_member_write
 //        {"errori": {"/member/logout": ["unreachable", 503]}}  uscita non confermata dal gestionale
@@ -426,6 +427,9 @@ createServer(async (req, res) => {
     }
     const togli = /^\/member\/passkey\/([0-9a-f-]{36})$/.exec(path);
     if (togli && req.method === "DELETE") {
+      // (1.0.260) Dall'anteprima si tolgono solo le passkey del dominio dell'anteprima.
+      const k = A.passkey.find((x) => x.id === togli[1]);
+      if (state.siteTest && k && (state.passkeyAltrove || k.rpId !== new URL(SITE).hostname)) return soloLettura();
       A.passkey = A.passkey.filter((k) => k.id !== togli[1]);
       return send(res, 200, { ok: true });
     }
@@ -460,8 +464,8 @@ createServer(async (req, res) => {
     if (grezzo.length > 10 * 1024 * 1024) return { errore: [413, "file_too_large", "File troppo grande"] };
     const magic = grezzo.subarray(0, 4).toString("hex");
     if (!(magic.startsWith("ffd8ff") || magic === "89504e47" || magic === "25504446")) return { errore: [415, "invalid_file_type", "Formato non ammesso"] };
-    // Stesso codice e stesso messaggio del gestionale: il limite del giorno si riconosce solo dal messaggio.
-    if (state.caricati.length >= state.caricamentiMax) return { errore: [429, "too_many_attempts", "Troppi caricamenti oggi: riprova domani o porta i documenti al banco"] };
+    // (1.0.260) Codice proprio del limite del giorno (prima era lo stesso dei tentativi).
+    if (state.caricati.length >= state.caricamentiMax) return { errore: [429, "too_many_uploads", "Troppi caricamenti oggi: riprova domani o porta i documenti al banco"] };
     const doc = { id: randomUUID(), kind, status: "da_verificare", uploadedAt: new Date().toISOString(), via: path.startsWith("/checkin") ? "checkin_online" : "area_cliente" };
     state.caricati.push({ kind, via: doc.via, byte: grezzo.length, tipo: req.headers["content-type"] });
     return { doc };
@@ -504,6 +508,11 @@ createServer(async (req, res) => {
       // La stessa persona (patente e data di nascita) tiene i facoltativi già salvati se arrivano vuoti.
       const prima = c.conducenti.find((x) => x.n === n);
       if (prima && prima.licenseNumber === dati.licenseNumber && prima.birthDate === dati.birthDate) for (const k of FACOLTATIVI) if (!dati[k] && prima[k]) dati[k] = prima[k];
+      // (1.0.260) Se qualcosa cambia davvero l'accettazione si annulla; se cambiano numero o scadenza di patente o
+      // documento, le foto di quella parte non valgono più. Rimandare gli stessi dati non cambia niente.
+      if (!prima || Object.keys(dati).some((k) => (dati[k] ?? null) !== (prima[k] ?? null) && (dati[k] || !FACOLTATIVI.includes(k)))) c.firma = null;
+      for (const [parte, campi] of [["patente", ["licenseNumber", "licenseExpiresOn"]], ["documento", ["idDocumentNumber", "idDocumentExpiresOn"]]])
+        if (prima && campi.some((k) => prima[k] !== dati[k])) c.documenti = c.documenti.filter((x) => x.n !== n || !x.kind.startsWith(parte));
       c.conducenti = [...c.conducenti.filter((x) => x.n !== n), { ...dati, n }].sort((x, y) => x.n - y.n);
       const avvisi = d.licenseExpiresOn < b.returnAt.slice(0, 10) ? ["la patente scade prima della riconsegna"] : [];
       return send(res, 200, vista({ warnings: avvisi }));

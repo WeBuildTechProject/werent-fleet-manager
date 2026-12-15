@@ -14,7 +14,7 @@ import { gruppiRecapiti } from "@/components/sito/sedi";
 import { CODICI_LINGUA } from "@/i18n/lingue";
 import { percorsoPrivato } from "@/lib/percorsi-privati";
 import { ERRORI_AREA, TIPI_DOCUMENTO, chiaveErroreArea, codiceErrore, codiceErroreCaricamento, emailValida, linkSito, passwordDebole, pulisciNoleggio, schemaProfilo, ultimoPerTipo } from "@/lib/sito/area";
-import { CAMPI_OBBLIGATORI, TIPI_DOCUMENTO_IDENTITA, campiConducenteSbagliati, gettoneCheckin, giaSalvato, passoAttivo, pulisciCheckin } from "@/lib/sito/checkin";
+import { CAMPI_OBBLIGATORI, TIPI_DOCUMENTO_IDENTITA, campiConducenteSbagliati, cosaRifare, gettoneCheckin, giaSalvato, passoAttivo, pulisciCheckin } from "@/lib/sito/checkin";
 import { MAX_FILE, problemaFile, tipoDaContenuto } from "@/lib/sito/file";
 import { base64urlInBuffer, bufferInBase64url, opzioniAccesso, opzioniCreazione } from "@/lib/sito/passkey";
 import { buildAutoRentalJsonLd } from "@/lib/seo";
@@ -205,5 +205,22 @@ describe("pagine private", () => {
     for (const p of ["/api/sito/area/documenti", "/api/sito/checkin/WR-1/documenti", "/area/sicurezza", "/zh/area/sicurezza"]) expect(percorsoPrivato(p), p).toBe(true);
     expect(percorsoPrivato("/api/public/stripe/webhook")).toBe(false);
     expect(PAGINE_CON_CODICI.test("/ar/checkin/WR-1")).toBe(true);
+  });
+});
+
+// (gestionale 1.0.260) Dopo aver salvato un conducente si dice cosa va rifatto, solo se prima era fatto.
+describe("check-in: cosa rifare dopo un cambio (1.0.260)", () => {
+  const passi = (documenti: boolean, firma: boolean) => ({ steps: { dati: true, documenti, firma } });
+  it("foto e accettazione annullate", () => {
+    expect(cosaRifare(passi(true, true), passi(false, false))).toEqual({ foto: true, firma: true });
+    expect(cosaRifare(passi(true, true), passi(true, false))).toEqual({ foto: false, firma: true });
+  });
+  it("niente da rifare se lo stato non torna indietro", () => {
+    expect(cosaRifare(passi(false, false), passi(false, false))).toBeNull();
+    expect(cosaRifare(passi(true, false), passi(true, true))).toBeNull();
+  });
+  it("429 too_many_uploads è il limite del giorno, non quello dei tentativi", () => {
+    expect(codiceErroreCaricamento("too_many_uploads", 429, "x")).toBe("too_many_uploads");
+    expect(codiceErroreCaricamento("too_many_attempts", 429, "Troppi tentativi: riprova più tardi")).toBe("too_many_attempts");
   });
 });

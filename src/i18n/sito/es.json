@@ -719,7 +719,7 @@
   "sito.errori.driver_patente_scaduta": "El carné está caducado el día de la recogida: se necesita un carné válido.",
   "sito.errori.driver_documento_scaduto": "El documento de identidad está caducado el día de la recogida: se necesita un documento válido.",
   "sito.errori.invalid_driver": "No podemos guardar este conductor: revisa los datos o contáctanos.",
-  "sito.errori.site_test_member_write": "Esta es la vista previa del sitio: desde aquí el área solo se puede consultar. La contraseña, el perfil y los documentos no se cambian.",
+  "sito.errori.site_test_member_write": "Esta es la vista previa del sitio: desde aquí el área solo se puede consultar. La contraseña, las passkeys, el perfil y los documentos no se cambian.",
   "sito.errori.terms_changed": "Las condiciones del alquiler han cambiado mientras las leías. Vuelve a leer arriba la versión vigente y acéptala de nuevo.",
   "sito.errori.too_many_uploads": "Has alcanzado el número máximo de archivos por hoy: inténtalo mañana o lleva los documentos al mostrador.",
   "sito.errori.anteprima_scaduta": "El acceso a la vista previa ha caducado o el sistema de gestión no responde: recarga la página.",
@@ -728,5 +728,7 @@
   "sito.checkin.passo_al_banco": "En el mostrador",
   "sito.accedi.uscito_qui": "Has cerrado la sesión en este dispositivo. No tenemos confirmación del cierre en los demás: para salir en todos, vuelve a entrar y cierra la sesión de nuevo.",
   "sito.area.esci_errore": "No hemos podido cerrar la sesión: sigues conectado. Inténtalo de nuevo en un momento.",
-  "sito.sicurezza.password_rientra": "Contraseña guardada. Para continuar, vuelve a entrar con la nueva contraseña."
+  "sito.sicurezza.password_rientra": "Contraseña guardada. Para continuar, vuelve a entrar con la nueva contraseña.",
+  "sito.checkin.rifai_foto": "Has cambiado un documento: necesitamos de nuevo sus dos fotos, anverso y reverso.",
+  "sito.checkin.rifai_firma": "Los datos de los conductores han cambiado: lee y acepta de nuevo las condiciones."
 }

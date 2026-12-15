@@ -233,7 +233,8 @@ export function CaricaDocumento({
         {occupato ? t("sito.documenti.caricamento") : stato ? t("sito.documenti.sostituisci") : t("sito.documenti.carica")}
       </button>
       <div aria-live="polite">
-        {fatto ? <p className="nota-piccola">{t("sito.documenti.caricato")}</p> : null}
+        {/* (gestionale 1.0.260) Cambiando patente o documento le foto di prima non valgono più: il «caricato» sparisce. */}
+        {fatto && stato ? <p className="nota-piccola">{t("sito.documenti.caricato")}</p> : null}
         {errore ? (
           <p className="campo__errore" role="alert">
             {errore}

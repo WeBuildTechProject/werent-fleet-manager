@@ -63,12 +63,43 @@ it("chiave di prova: password, reimposta, profilo e documenti in sola lettura; l
   expect((await api("GET", "/member/profilo", undefined, h)).status).toBe(200);
 });
 
-it("limite giornaliero dei file: codice dei tentativi, messaggio «caricamenti oggi»", async () => {
+it("passkey del sito vero: dall'anteprima non si toglie (409 site_test_member_write, 1.0.260)", async () => {
+  const h = await entra();
+  await config({ passkey: true });
+  const k = (await api("POST", "/member/passkey/registrazione", { response: {}, name: "Prova" }, h)).j;
+  await config({ siteTest: true, passkeyAltrove: true });
+  const r = await api("DELETE", `/member/passkey/${k.id}`, undefined, h);
+  expect([r.status, r.j.error]).toEqual([409, "site_test_member_write"]);
+  expect((await api("GET", "/member/passkey", undefined, h)).j.passkeys).toHaveLength(1);
+});
+
+it("password dimenticata: con 422 weak_password il codice resta buono (1.0.260)", async () => {
+  await api("POST", "/member/codice", { email: EMAIL, purpose: "password" });
+  const { code } = (await chiama("GET", `/__prova/codice?email=${EMAIL}`)).j;
+  expect((await api("POST", "/member/password/reimposta", { email: EMAIL, code, password: "corta" })).j.error).toBe("weak_password");
+  expect((await api("POST", "/member/password/reimposta", { email: EMAIL, code, password: "frase lunga di prova" })).status).toBe(200);
+});
+
+it("conducente cambiato: accettazione annullata e foto della patente da rifare (1.0.260)", async () => {
+  const { p, t } = await checkin();
+  await api("PUT", `${p}/conducenti/1`, { t, ...PERSONA });
+  for (const k of ["patente_fronte", "patente_retro", "documento_fronte", "documento_retro"]) await api("POST", `${p}/documenti?t=${t}&n=1&kind=${k}`, JPG);
+  const { j } = await api("GET", `${p}?t=${t}`);
+  const firma = { t, name: "Persona Di Prova", accept: true, acceptances: Object.fromEntries(j.terms.declarations.map((d) => [d.key, true])), termsVersion: j.terms.version };
+  expect((await api("POST", `${p}/firma`, firma)).j.steps.firma).toBe(true);
+  expect((await api("PUT", `${p}/conducenti/1`, { t, ...PERSONA })).j.steps).toEqual({ dati: true, documenti: true, firma: true });
+  const r = await api("PUT", `${p}/conducenti/1`, { t, ...PERSONA, licenseNumber: "PROVA99999" });
+  expect(r.j.steps).toEqual({ dati: true, documenti: false, firma: false });
+  expect(r.j.signature).toBeNull();
+  expect(r.j.drivers[0].documents.map((d) => d.kind).sort()).toEqual(["documento_fronte", "documento_retro"]);
+});
+
+it("limite giornaliero dei file: codice proprio (1.0.260)", async () => {
   const h = await entra();
   await config({ caricamentiMax: 1 });
   expect((await api("POST", "/member/documenti?kind=patente_fronte", JPG, h)).status).toBe(201);
   const r = await api("POST", "/member/documenti?kind=patente_retro", JPG, h);
-  expect([r.status, r.j.error]).toEqual([429, "too_many_attempts"]);
+  expect([r.status, r.j.error]).toEqual([429, "too_many_uploads"]);
   expect(r.j.message).toMatch(/caricamenti oggi/);
 });
 
