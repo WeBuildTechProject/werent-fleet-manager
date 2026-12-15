@@ -56,6 +56,10 @@ LCP con il rallentamento vero, tre giri per pagina e valore di mezzo (russo e ar
 | `/ar` | 2,25 | 2,19 |
 | `/` | 2,12 | 2,05 |
 
+Rimisurati il 16/12/2026 dopo le correzioni della revisione (`2d5d2e3`, stesso metodo, tre giri): `/prenota/auto` 2,17,
+`/prenota/protezione` 1,94, `/prenota/dati` 2,14, `/` 2,00, `/accedi` 2,16. Differenze fino a 0,14 s dalla tabella, tutte sotto
+2,5 s.
+
 - Nel calcolo simulato di Lighthouse accedi passa da 2,47 a 2,70–2,74 e area da 2,25 a 2,66 (uno scatto del modello, forse
   per le poche centinaia di byte in più di pagina e stile); `/furgoni` da 2,48 a 2,43.
 - Catalogo e prezzi della prima schermata li chiede il server (`src/lib/sito/prezzi.server.ts`), al massimo in 2,5 secondi:
