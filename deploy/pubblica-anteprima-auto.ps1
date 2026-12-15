@@ -169,14 +169,31 @@ function AttendiStatoAnteprima {
   }
 }
 # --- fine controllo dell'anteprima ---
+# --- inizio lettura della versione online (la prova scripts/controllo-anteprima.test.mjs) ---
+# (revisione del 15/12/2026, B7) Tre esiti: "trovata" (con id), "nessuna" (Cloudflare dice che il Worker non esiste,
+# codice 10007, o che non ha pubblicazioni) e "fallita" (rete, accesso, risposta illeggibile). Prima una lettura fallita
+# valeva come "nessuna": dopo un controllo andato male il Worker sarebbe stato ritirato invece di tornare indietro.
+$TentativiVersione = 3
+$PausaVersioneS = 10
 function VersioneOnline {
-  $r = Passo "versione online dell'anteprima" "npx wrangler deployments status --name $Nome --json"
-  if ($r.rc -ne 0) { return $null }
-  try {
-    $d = $r.out.Substring($r.out.IndexOf("{")) | ConvertFrom-Json
-    return (@($d.versions) | Sort-Object { [double]$_.percentage } -Descending | Select-Object -First 1).version_id
-  } catch { return $null }
+  $motivo = ""
+  for ($i = 1; $i -le $TentativiVersione; $i++) {
+    if ($i -gt 1) { Start-Sleep -Seconds $PausaVersioneS }
+    $r = Passo "versione online dell'anteprima" "npx wrangler deployments status --name $Nome --json"
+    if ($r.rc -eq 0) {
+      try {
+        $d = $r.out.Substring($r.out.IndexOf("{")) | ConvertFrom-Json
+        $id = "$((@($d.versions) | Sort-Object { [double]$_.percentage } -Descending | Select-Object -First 1).version_id)"
+        if ($id -match '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$') { return @{ esito = "trovata"; id = $id; motivo = "" } }
+        $motivo = "risposta senza una versione"
+      } catch { $motivo = "risposta illeggibile" }
+    } elseif ($r.out -match 'code: 10007\b' -or $r.out -match "The Worker $([regex]::Escape($Nome)) has no deployments") {
+      return @{ esito = "nessuna"; id = $null; motivo = "" }
+    } else { $motivo = "comando non riuscito (codice $($r.rc))" }
+  }
+  return @{ esito = "fallita"; id = $null; motivo = "$motivo, $TentativiVersione tentativi" }
 }
+# --- fine lettura della versione online ---
 
 if ([DateTimeOffset]::Now -ge $Scadenza) { Esci 1 "la pubblicazione automatica e' scaduta il 31/01/2027." }
 $ramo = GitOk @("rev-parse", "--abbrev-ref", "HEAD")
@@ -261,7 +278,10 @@ if ($Prova) {
   Esci 0 "PROVA riuscita: controlli, tipi, compilazione e configurazione dell'anteprima a posto. Niente pubblicato."
 }
 
-$prima = VersioneOnline
+$letta = VersioneOnline
+# Senza sapere a quale versione tornare non si pubblica: il ritorno indietro automatico non ci sarebbe.
+if ($letta.esito -eq "fallita") { Esci 1 "versione online dell'anteprima non letta ($($letta.motivo)): niente pubblicato." }
+$prima = $letta.id
 Annota "versione dell'anteprima PRIMA: $(if ($prima) { $prima } else { '(nessuna: primo deploy)' })"
 $r = Passo "deploy dell'anteprima" "npx wrangler deploy --config .output/server/wrangler.json"
 if ($r.rc -ne 0) { Esci 2 "deploy non riuscito (codice $($r.rc))." }

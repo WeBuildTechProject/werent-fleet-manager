@@ -28,15 +28,18 @@ import {
   areaPasskeyOpzioniAccesso,
   areaReimpostaPassword,
   areaVerificaCodice,
+  emailValida,
   passwordDebole,
 } from "@/lib/sito/area";
+import { codiceEccezione } from "@/lib/sito/chiamate";
 import { datiPagina } from "@/lib/sito/pagina";
 import { credenzialeInJson, erroreBrowser, opzioniAccesso, passkeySupportate } from "@/lib/sito/passkey";
 
 export const Route = createFileRoute("/{-$lang}/accedi")({
-  validateSearch: (s: Record<string, unknown>) => ({
+  validateSearch: (s: Record<string, unknown>): { errore?: "link"; uscito?: 1 | "qui" } => ({
     ...(s["errore"] === "link" ? { errore: "link" as const } : {}),
-    ...(s["uscito"] === "1" || s["uscito"] === 1 ? { uscito: 1 as const } : {}),
+    // 1 = uscito su tutti i dispositivi (confermato dal gestionale); «qui» = solo da questo.
+    ...(s["uscito"] === "1" || s["uscito"] === 1 ? { uscito: 1 as const } : s["uscito"] === "qui" ? { uscito: "qui" as const } : {}),
   }),
   // Il catalogo serve solo per la chiave pubblica di Turnstile (`turnstileSiteKey`).
   loader: ({ params }) => datiPagina(params.lang, CHIAVI_AREA, true),
@@ -63,7 +66,6 @@ function Pagina() {
   );
 }
 
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 type Modo = "codice" | "password" | "recupero";
 
 function Contenuto() {
@@ -91,8 +93,8 @@ function Contenuto() {
         <div className="accedi__box">
           {uscito ? (
             <p className="avviso-riga" role="status">
-              <Icona nome="check" />
-              <span>{t("sito.accedi.uscito")}</span>
+              <Icona nome={uscito === 1 ? "check" : "info"} />
+              <span>{t(uscito === 1 ? "sito.accedi.uscito" : "sito.accedi.uscito_qui")}</span>
             </p>
           ) : null}
           {erroreLink ? (
@@ -244,8 +246,8 @@ function useRichiestaCodice(purpose: "accesso" | "password") {
       const r = await chiedi({ data: { email: email.trim(), lang: lingua, purpose, turnstileToken: ts.gettone, website: trappola || null } });
       if (r.ok) setInviato(true);
       else setErrore(testoErrore(r.code));
-    } catch {
-      setErrore(testoErrore("unreachable"));
+    } catch (e) {
+      setErrore(testoErrore(codiceEccezione(e)));
     } finally {
       setOccupato(false);
       ts.nuovo();
@@ -265,7 +267,7 @@ function ConCodice({ email, setEmail }: { email: string; setEmail: (v: string) =
   const [occupato, setOccupato] = useState(false);
   const [errore, setErrore] = useState<string | null>(null);
   const passo2 = useRef<HTMLDivElement>(null);
-  const emailOk = EMAIL.test(email.trim());
+  const emailOk = emailValida(email);
 
   const chiedi = async (e: FormEvent) => {
     e.preventDefault();
@@ -286,8 +288,8 @@ function ConCodice({ email, setEmail }: { email: string; setEmail: (v: string) =
       const r = await verifica({ data: { email: email.trim(), code: codice } });
       if (r.ok) return vaiAllArea(percorso);
       setErrore(testoErrore(r.code));
-    } catch {
-      setErrore(testoErrore("unreachable"));
+    } catch (e) {
+      setErrore(testoErrore(codiceEccezione(e)));
     }
     setOccupato(false);
   };
@@ -354,7 +356,7 @@ function ConPassword({ email, setEmail, dimenticata }: { email: string; setEmail
   const [prova, setProva] = useState(false);
   const [occupato, setOccupato] = useState(false);
   const [errore, setErrore] = useState<string | null>(null);
-  const emailOk = EMAIL.test(email.trim());
+  const emailOk = emailValida(email);
 
   const entra = async (e: FormEvent) => {
     e.preventDefault();
@@ -367,8 +369,8 @@ function ConPassword({ email, setEmail, dimenticata }: { email: string; setEmail
       const r = await accedi({ data: { email: email.trim(), password, turnstileToken: ts.gettone, website: trappola || null } });
       if (r.ok) return vaiAllArea(percorso);
       setErrore(testoErrore(r.code));
-    } catch {
-      setErrore(testoErrore("unreachable"));
+    } catch (e) {
+      setErrore(testoErrore(codiceEccezione(e)));
     }
     ts.nuovo();
     setOccupato(false);
@@ -421,7 +423,7 @@ function Recupero({ email, setEmail, indietro }: { email: string; setEmail: (v: 
   const [occupato, setOccupato] = useState(false);
   const [errore, setErrore] = useState<string | null>(null);
   const passo2 = useRef<HTMLDivElement>(null);
-  const emailOk = EMAIL.test(email.trim());
+  const emailOk = emailValida(email);
 
   const chiedi = async (e: FormEvent) => {
     e.preventDefault();
@@ -441,8 +443,8 @@ function Recupero({ email, setEmail, indietro }: { email: string; setEmail: (v: 
       const r = await reimposta({ data: { email: email.trim(), code: codice, password: nuova } });
       if (r.ok) return vaiAllArea(percorso);
       setErrore(testoErrore(r.code));
-    } catch {
-      setErrore(testoErrore("unreachable"));
+    } catch (e) {
+      setErrore(testoErrore(codiceEccezione(e)));
     }
     setOccupato(false);
   };
@@ -519,8 +521,8 @@ function ConPasskey() {
       if (r.ok) return vaiAllArea(percorso);
       if (r.code === "passkeys_unavailable") setNonDisponibili(true);
       else setErrore(testoErrore(r.code));
-    } catch {
-      setErrore(testoErrore("unreachable"));
+    } catch (e) {
+      setErrore(testoErrore(codiceEccezione(e)));
     } finally {
       setOccupato(false);
     }

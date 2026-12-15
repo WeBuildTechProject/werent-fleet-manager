@@ -18,7 +18,8 @@ import { LinguaProvider, useLingua } from "@/i18n/contesto";
 import { CHIAVI_AREA } from "@/i18n/gruppi";
 import { creaTraduttore } from "@/i18n/risolvi";
 import { headPagina } from "@/i18n/seo-lingue";
-import { areaRegistrati, areaRegistratiVerifica } from "@/lib/sito/area";
+import { areaRegistrati, areaRegistratiVerifica, emailValida } from "@/lib/sito/area";
+import { codiceEccezione } from "@/lib/sito/chiamate";
 import { datiPagina } from "@/lib/sito/pagina";
 
 export const Route = createFileRoute("/{-$lang}/registrati")({
@@ -47,7 +48,6 @@ function Pagina() {
   );
 }
 
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 function Contenuto() {
   const { t, lingua, percorso } = useLingua();
@@ -76,7 +76,7 @@ function Contenuto() {
   const sbagliati = {
     nome: !nome.trim(),
     cognome: !cognome.trim(),
-    email: !EMAIL.test(email.trim()),
+    email: !emailValida(email),
   };
   const nuovoGettone = () => {
     setGettone(null);
@@ -98,8 +98,8 @@ function Contenuto() {
         setInviato(true);
         requestAnimationFrame(() => passo2.current?.focus());
       } else setErrore(testoErrore(r.code));
-    } catch {
-      setErrore(testoErrore("unreachable"));
+    } catch (e) {
+      setErrore(testoErrore(codiceEccezione(e)));
     } finally {
       setOccupato(false);
       nuovoGettone();
@@ -119,8 +119,8 @@ function Contenuto() {
       }
       if (r.ok && r.data.siteTest) setEsitoProva(true);
       else setErrore(testoErrore(r.ok ? "unreachable" : r.code));
-    } catch {
-      setErrore(testoErrore("unreachable"));
+    } catch (e) {
+      setErrore(testoErrore(codiceEccezione(e)));
     }
     setOccupato(false);
   };

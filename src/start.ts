@@ -1,6 +1,7 @@
 import { createStart, createCsrfMiddleware, createMiddleware } from "@tanstack/react-start";
 
 import { renderErrorPage } from "./lib/error-page";
+import { fetchSito } from "./lib/sito/chiamate";
 import { attachSupabaseAuth } from "@/integrations/supabase/auth-attacher";
 
 const errorMiddleware = createMiddleware().server(async ({ next, request }) => {
@@ -31,7 +32,11 @@ const csrfMiddleware = createCsrfMiddleware({
     !new URL(ctx.request.url).pathname.startsWith("/lovable/"),
 });
 
+// (revisione del 15/12/2026, B6) Nell'anteprima, con l'accesso scaduto, il cancello rimanda al gestionale anche le
+// chiamate della pagina: fetchSito lo riconosce e le pagine possono dire di ricaricare. Sul sito vero non cambia niente.
+const chiamateSito = createMiddleware({ type: "function" }).client(async ({ next }) => next({ fetch: fetchSito }));
+
 export const startInstance = createStart(() => ({
-  functionMiddleware: [attachSupabaseAuth],
+  functionMiddleware: [attachSupabaseAuth, chiamateSito],
   requestMiddleware: [errorMiddleware, csrfMiddleware],
 }));

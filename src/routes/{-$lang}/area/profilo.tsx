@@ -9,12 +9,13 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useId, useState, type FormEvent } from "react";
 
-import { AccessoScaduto, ConSessione, NonRaggiungibile, TestaArea, useErroreArea } from "@/components/sito/area";
+import { AvvisoErrore, ConSessione, LETTURA, TestaArea, useErroreArea, useUltimoValido } from "@/components/sito/area";
 import { Icona } from "@/components/sito/icona";
 import { LinguaProvider, useLingua } from "@/i18n/contesto";
 import { CHIAVI_AREA } from "@/i18n/gruppi";
 import { CODICI_LINGUA, LINGUE } from "@/i18n/lingue";
 import { areaProfilo, areaProfiloSalva, type AreaProfilo, type ModificaProfilo } from "@/lib/sito/area";
+import { codiceEccezione } from "@/lib/sito/chiamate";
 import { dataLunga } from "@/lib/sito/formati";
 import { paginaPrivata } from "@/lib/sito/pagina";
 
@@ -75,19 +76,20 @@ function Profilo() {
   const salva = useServerFn(areaProfiloSalva);
   const testoErrore = useErroreArea();
   const qc = useQueryClient();
-  const q = useQuery({ queryKey: ["area-profilo"], queryFn: () => leggi(), retry: 0 });
-  const p = q.data?.ok ? q.data.data : null;
+  const q = useQuery({ queryKey: ["area-profilo"], queryFn: () => leggi(), ...LETTURA });
+  const { dati: p, errore: erroreLettura } = useUltimoValido(q);
   const [valori, setValori] = useState<Valori | null>(null);
   const [prova, setProva] = useState(false);
   const [occupato, setOccupato] = useState(false);
   const [errore, setErrore] = useState<string | null>(null);
   const [salvato, setSalvato] = useState(false);
   useEffect(() => {
-    if (p) setValori(daProfilo(p));
+    // Solo la prima volta: una rilettura non copre quello che il cliente sta scrivendo (dopo il salvataggio ci pensa invia).
+    if (p) setValori((v) => v ?? daProfilo(p));
   }, [p]);
 
   if (q.isPending || (p && !valori)) return <p className="nota-piccola">{t("sito.area.caricamento")}</p>;
-  if (!p || !valori) return q.data && !q.data.ok && q.data.code === "member_auth" ? <AccessoScaduto /> : <NonRaggiungibile />;
+  if (!p || !valori) return <AvvisoErrore codice={erroreLettura} />;
 
   const imposta = <K extends keyof Valori>(k: K, v: Valori[K]) => {
     setSalvato(false);
@@ -114,8 +116,8 @@ function Profilo() {
         setProva(false);
       } else if (r.code === "member_auth") window.location.reload();
       else setErrore(testoErrore(r.code));
-    } catch {
-      setErrore(testoErrore("unreachable"));
+    } catch (e) {
+      setErrore(testoErrore(codiceEccezione(e)));
     } finally {
       setOccupato(false);
     }
@@ -147,6 +149,11 @@ function Profilo() {
 
   return (
     <div className="area-griglia area-griglia--larga">
+      {erroreLettura ? (
+        <div style={{ gridColumn: "1 / -1" }}>
+          <AvvisoErrore codice={erroreLettura} />
+        </div>
+      ) : null}
       <section className="carta" aria-labelledby="t-dati">
         <h2 id="t-dati" className="area-h2">{t("sito.area.dati_t")}</h2>
         <dl className="orari">

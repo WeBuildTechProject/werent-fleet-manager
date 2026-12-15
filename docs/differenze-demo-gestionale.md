@@ -287,6 +287,22 @@ Manca ancora: `POST /member/google` (`{idToken}` → `{session}`).
   nelle risposte al browser. Nessun problema.
 - Non provato: gestionale vero, passkey accese con un dispositivo vero, Turnstile su Accedi e Registrati.
 
+### Correzioni della revisione dell'area cliente e del check-in (15/12/2026)
+- **Chiave di prova**: password, profilo e documenti dell'area rispondono `409 site_test_member_write`; il sito dice che
+  dall'anteprima l'area si guarda soltanto.
+- **Check-in**: accanto ai facoltativi vuoti già nel gestionale (`saved`) c'è «già salvato»; senza condizioni pubblicate
+  (`terms` null) l'accettazione si fa al banco; si manda `termsVersion` e con `409 terms_changed` le condizioni si
+  ricaricano e si riaccettano.
+- **Dati scritti**: area e check-in non si rileggono tornando sulla scheda del browser; se una rilettura va male resta
+  l'ultimo stato valido con l'errore sopra (`LETTURA`, `useUltimoValido`).
+- **Uscita**: «su tutti i dispositivi» solo se il gestionale lo conferma, altrimenti `/accedi?uscito=qui`.
+- **Limite giornaliero dei file**: il gestionale usa lo stesso codice dei tentativi (`429 too_many_attempts`), quindi il
+  sito lo riconosce dal messaggio («Troppi caricamenti oggi»). Da sistemare nel gestionale con un codice proprio
+  (`too_many_uploads`, che il sito conosce già).
+- **Accesso all'anteprima scaduto** durante area e check-in: «ricarica la pagina» (`src/lib/sito/chiamate.ts`).
+- **Dati strutturati delle sedi**: tolti gli orari fissi 07:00–01:30.
+- Non provato nel browser.
+
 ## Correzioni del secondo giro di revisione (14/12/2026)
 
 ### Recensioni senza dati strutturati

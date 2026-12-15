@@ -30,8 +30,12 @@
 //   /api/public/v1/checkin/:code                 (P11, 1.0.259) check-in online: stato, conducenti, documenti, firma
 //        {"passkey": true}                       passkey accese (di partenza 503 passkeys_unavailable); la verifica
 //                                                è finta: accetta qualunque risposta del browser
-//        {"condizioni": false}                   check-in senza condizioni pubblicate (409 no_legal_text)
-//        {"siteTest": true}                      registrazione senza account e check-in 409 site_test_checkin
+//        {"condizioni": false}                   check-in senza condizioni pubblicate (terms null, 409 no_legal_text)
+//        {"versioneCondizioni": "1.0-prova"}     condizioni cambiate: chi ne accetta un'altra versione ha 409 terms_changed
+//        {"caricamentiMax": 0}                   limite giornaliero dei file raggiunto (429 too_many_attempts, di partenza 20)
+//        {"siteTest": true}                      registrazione senza account, check-in 409 site_test_checkin e password,
+//                                                profilo e documenti dell'area 409 site_test_member_write
+//        {"errori": {"/member/logout": ["unreachable", 503]}}  uscita non confermata dal gestionale
 //   GET  /__prova/link-accesso?email=…           ultimo link di accesso «mandato» a quell'email (al posto dell'email)
 //   GET  /__prova/codice?email=…                 ultimo codice di 6 cifre «mandato» a quell'email
 //   GET  /anteprima-accesso?ritorno=/percorso    pagina di passaggio finta del gestionale (bottone «Entra»)
@@ -95,6 +99,7 @@ const DICHIARAZIONI = [
   { key: "multe", title: "Multe e pedaggi", text: "Dichiarazione di prova: spese di gestione di 30,00 € per ogni multa.", required: true },
   { key: "offerte", title: "Comunicazioni", text: "Dichiarazione di prova facoltativa.", required: false },
 ];
+const FACOLTATIVI = ["birthPlace", "nationality", "email", "phone", "licenseCategory", "licenseIssuedOn", "idDocumentIssuedBy", "idDocumentIssuedOn", "residenceAddress", "residenceCountry"];
 const TIPI_DOC = ["patente_fronte", "patente_retro", "documento_fronte", "documento_retro"];
 const areaIniziale = () => ({
   codici: new Map(),
@@ -107,7 +112,7 @@ const areaIniziale = () => ({
   checkin: new Map(),
 });
 
-const iniziale = () => ({ passkey: false, condizioni: true, caricati: [], codiciMandati: [], online: true, esito: "confermata", siteTest: false, turnstile: null, errori: {}, anteprimaAttivo: true, legali: true, recensioni: { summaries: [], reviews: [] }, richiesteGiu: false, linkScaduto: false, bookings: [], calls: [], ricerche: [], richieste: [], accessi: [], counter: 0, contaRichieste: 0 });
+const iniziale = () => ({ passkey: false, condizioni: true, versioneCondizioni: "0.9-prova", caricamentiMax: 20, caricati: [], codiciMandati: [], online: true, esito: "confermata", siteTest: false, turnstile: null, errori: {}, anteprimaAttivo: true, legali: true, recensioni: { summaries: [], reviews: [] }, richiesteGiu: false, linkScaduto: false, bookings: [], calls: [], ricerche: [], richieste: [], accessi: [], counter: 0, contaRichieste: 0 });
 
 // (P8) Area riservata di prova: un solo cliente inventato, con due noleggi e una fattura inventati.
 const CLIENTE_AREA = { email: "cliente.prova@example.test", name: "Cliente Di Prova" };
@@ -351,7 +356,11 @@ createServer(async (req, res) => {
     if (!A.passwords.has(email) || A.passwords.get(email) !== body?.password) return fail(res, 401, "invalid_credentials", "Email o password non corrette");
     return send(res, 200, { session: nuovaSessione(email) });
   }
+  // Con la chiave di prova l'area si guarda soltanto: la password dimenticata si ferma prima del codice, il resto dopo
+  // il controllo della sessione, come nel gestionale.
+  const soloLettura = () => fail(res, 409, "site_test_member_write", "Dall'anteprima l'area cliente si guarda soltanto: password, profilo e documenti non si cambiano");
   if (path === "/member/password/reimposta" && req.method === "POST") {
+    if (state.siteTest) return soloLettura();
     if (String(body?.password ?? "").length < 12 || String(body?.password).toLowerCase() === email) return fail(res, 422, "weak_password", "Password troppo debole");
     if (!usaCodice("password")) return fail(res, 400, "invalid_code", "Codice non valido o scaduto");
     A.passwords.set(email, body.password);
@@ -384,6 +393,7 @@ createServer(async (req, res) => {
     const chi = A.sessioni.get(tok) ?? (state.sessioniArea.has(tok) ? CLIENTE_AREA.email : null);
     if (!tok || !chi) return fail(res, 401, "member_auth", "Accesso all'area riservata scaduto: entra di nuovo dal collegamento");
     const cliente = A.clienti.get(chi) ?? { firstName: "Cliente", lastName: "Di Prova" };
+    if (state.siteTest && ((req.method === "POST" && ["/member/password", "/member/documenti"].includes(path)) || (req.method === "PATCH" && path === "/member/profilo"))) return soloLettura();
     const profilo = A.profili.get(chi) ?? { phone: "+39 000 000 0100", language: "it", address: { line: "Via Inventata 1", postalCode: "09100", city: "Cagliari", province: "CA", country: "IT" }, marketing: cliente.marketing === true };
     if (path === "/member/me") return send(res, 200, { name: `${cliente.firstName} ${cliente.lastName}`, email: chi, level: null, label: null, daysThisYear: 2, daysLastYear: 0, next: null, benefits: [] });
     if (path === "/member/rentals") return send(res, 200, { rentals: chi === CLIENTE_AREA.email ? noleggiArea(url.searchParams.get("lang") === "it" || !url.searchParams.get("lang") ? "it" : "en") : [] });
@@ -450,6 +460,8 @@ createServer(async (req, res) => {
     if (grezzo.length > 10 * 1024 * 1024) return { errore: [413, "file_too_large", "File troppo grande"] };
     const magic = grezzo.subarray(0, 4).toString("hex");
     if (!(magic.startsWith("ffd8ff") || magic === "89504e47" || magic === "25504446")) return { errore: [415, "invalid_file_type", "Formato non ammesso"] };
+    // Stesso codice e stesso messaggio del gestionale: il limite del giorno si riconosce solo dal messaggio.
+    if (state.caricati.length >= state.caricamentiMax) return { errore: [429, "too_many_attempts", "Troppi caricamenti oggi: riprova domani o porta i documenti al banco"] };
     const doc = { id: randomUUID(), kind, status: "da_verificare", uploadedAt: new Date().toISOString(), via: path.startsWith("/checkin") ? "checkin_online" : "area_cliente" };
     state.caricati.push({ kind, via: doc.via, byte: grezzo.length, tipo: req.headers["content-type"] });
     return { doc };
@@ -475,7 +487,7 @@ createServer(async (req, res) => {
     const vista = (altro = {}) => {
       const st = passi();
       const cat = categories.find((x) => x.id === b.categoryId);
-      return { code: ci[1], status: "confermata", pickupAt: b.pickupAt, returnAt: b.returnAt, pickupBranchName: branches.find((x) => x.id === b.pickupBranchId)?.name ?? null, categoryCode: cat?.code ?? null, categoryName: cat?.name ?? null, open: aperto, closedReason: aperto ? null : "L'ora del ritiro è passata: completa il check-in al banco", maxDrivers: 4, steps: st, completed: st.dati && st.documenti && st.firma, verified: false, drivers: c.conducenti.map((d) => ({ n: d.n, firstName: d.firstName, lastName: d.lastName, birthDate: d.birthDate, licenseNumber: maschera(d.licenseNumber), licenseCountry: d.licenseCountry, licenseExpiresOn: d.licenseExpiresOn, idDocumentType: d.idDocumentType, idDocumentNumber: maschera(d.idDocumentNumber), idDocumentExpiresOn: d.idDocumentExpiresOn, documents: c.documenti.filter((x) => x.n === d.n).map(({ n: _n, ...x }) => x) })), terms: state.condizioni ? { code: "condizioni_breve", version: "0.9-prova", title: "Condizioni generali di prova", status: "pubblicato", body: TESTI_LEGALI.condizioni, declarations: DICHIARAZIONI } : null, signature: c.firma, contractSignedAtDesk: true, ...altro };
+      return { code: ci[1], status: "confermata", pickupAt: b.pickupAt, returnAt: b.returnAt, pickupBranchName: branches.find((x) => x.id === b.pickupBranchId)?.name ?? null, categoryCode: cat?.code ?? null, categoryName: cat?.name ?? null, open: aperto, closedReason: aperto ? null : "L'ora del ritiro è passata: completa il check-in al banco", maxDrivers: 4, steps: st, completed: st.dati && st.documenti && st.firma, verified: false, drivers: c.conducenti.map((d) => ({ n: d.n, firstName: d.firstName, lastName: d.lastName, birthDate: d.birthDate, licenseNumber: maschera(d.licenseNumber), licenseCountry: d.licenseCountry, licenseExpiresOn: d.licenseExpiresOn, idDocumentType: d.idDocumentType, idDocumentNumber: maschera(d.idDocumentNumber), idDocumentExpiresOn: d.idDocumentExpiresOn, saved: FACOLTATIVI.filter((k) => d[k]), documents: c.documenti.filter((x) => x.n === d.n).map(({ n: _n, ...x }) => x) })), terms: state.condizioni ? { code: "condizioni_breve", version: state.versioneCondizioni, title: "Condizioni generali di prova", status: "pubblicato", body: TESTI_LEGALI.condizioni, declarations: DICHIARAZIONI } : null, signature: c.firma, contractSignedAtDesk: true, ...altro };
     };
     if (!ci[2] && !ci[4] && req.method === "GET") return send(res, 200, vista());
     if (!aperto) return fail(res, 409, "checkin_closed", "Il check-in online è chiuso");
@@ -489,6 +501,9 @@ createServer(async (req, res) => {
       if (d.licenseExpiresOn < ritiro) return fail(res, 422, "driver_patente_scaduta", "Conducente non ammesso: patente già scaduta");
       if (d.idDocumentExpiresOn < ritiro) return fail(res, 422, "driver_documento_scaduto", "Conducente non ammesso: documento già scaduto");
       const { t: _t, ...dati } = d;
+      // La stessa persona (patente e data di nascita) tiene i facoltativi già salvati se arrivano vuoti.
+      const prima = c.conducenti.find((x) => x.n === n);
+      if (prima && prima.licenseNumber === dati.licenseNumber && prima.birthDate === dati.birthDate) for (const k of FACOLTATIVI) if (!dati[k] && prima[k]) dati[k] = prima[k];
       c.conducenti = [...c.conducenti.filter((x) => x.n !== n), { ...dati, n }].sort((x, y) => x.n - y.n);
       const avvisi = d.licenseExpiresOn < b.returnAt.slice(0, 10) ? ["la patente scade prima della riconsegna"] : [];
       return send(res, 200, vista({ warnings: avvisi }));
@@ -505,8 +520,9 @@ createServer(async (req, res) => {
       const st = passi();
       if (!st.dati || !st.documenti) return fail(res, 409, "checkin_incomplete", "Completa prima dati e documenti");
       if (!state.condizioni) return fail(res, 409, "no_legal_text", "Condizioni non pubblicate");
+      if (body?.termsVersion && body.termsVersion !== state.versioneCondizioni) return fail(res, 409, "terms_changed", "Le condizioni di noleggio sono cambiate: rileggile e accetta di nuovo");
       if (body?.accept !== true || String(body?.name ?? "").trim().length < 3 || DICHIARAZIONI.some((x) => x.required && body?.acceptances?.[x.key] !== true)) return fail(res, 422, "acceptance_required", "Manca un'accettazione");
-      c.firma = { signedAt: new Date().toISOString(), name: body.name.trim(), termsVersion: "condizioni_breve@0.9-prova" };
+      c.firma = { signedAt: new Date().toISOString(), name: body.name.trim(), termsVersion: `condizioni_breve@${state.versioneCondizioni}` };
       return send(res, 200, vista());
     }
   }

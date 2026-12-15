@@ -27,6 +27,8 @@ export type CheckinConducente = {
   idDocumentType: string | null;
   idDocumentNumber: string | null;
   idDocumentExpiresOn: string | null;
+  /** Nomi dei dati facoltativi già salvati nel gestionale (mai i valori): un vuoto non li cancella. */
+  saved: string[];
   documents: CheckinDocumento[];
 };
 export type CheckinDichiarazione = { key: string; title: string; text: string; required: boolean };
@@ -85,6 +87,7 @@ export function pulisciCheckin(r: Record<string, unknown>): CheckinStato {
         idDocumentType: s(d["idDocumentType"]),
         idDocumentNumber: s(d["idDocumentNumber"]),
         idDocumentExpiresOn: s(d["idDocumentExpiresOn"]),
+        saved: Array.isArray(d["saved"]) ? d["saved"].filter((x): x is string => typeof x === "string") : [],
         documents: (Array.isArray(d["documents"]) ? (d["documents"] as Record<string, unknown>[]) : []).map((x) => ({
           id: String(x["id"] ?? ""),
           kind: String(x["kind"] ?? ""),
@@ -111,12 +114,30 @@ export function pulisciCheckin(r: Record<string, unknown>): CheckinStato {
   };
 }
 
-/** Passo da mostrare: il primo non fatto. */
-export function passoAttivo(st: Pick<CheckinStato, "steps">): "dati" | "documenti" | "firma" | "fatto" {
+/** Passo da mostrare: il primo non fatto. Senza condizioni pubblicate (`terms` null) l'accettazione si fa al banco. */
+export function passoAttivo(st: Pick<CheckinStato, "steps"> & Partial<Pick<CheckinStato, "terms">>): "dati" | "documenti" | "firma" | "fatto" {
   if (!st.steps.dati) return "dati";
   if (!st.steps.documenti) return "documenti";
-  if (!st.steps.firma) return "firma";
+  if (!st.steps.firma && st.terms !== null) return "firma";
   return "fatto";
+}
+
+/**
+ * Campo facoltativo «già salvato», da dire accanto al campo vuoto. Con un'altra data di nascita il posto passa a un'altra
+ * persona e i dati salvati non sono i suoi.
+ */
+export function giaSalvato(iniziale: Pick<CheckinConducente, "saved" | "birthDate"> | undefined, valori: Record<string, string>, campo: string): boolean {
+  return !!iniziale && iniziale.saved.includes(campo) && !valori[campo]?.trim() && valori["birthDate"] === (iniziale.birthDate ?? "");
+}
+
+/**
+ * (revisione del 15/12/2026, B4) Gettone del check-in: dal link, poi quello già letto, poi dalla memoria della scheda, per la
+ * stessa prenotazione. Togliere il gettone dall'indirizzo fa rileggere la pagina senza `t`: se la memoria della scheda non
+ * c'è (navigazione privata rigida) quello già letto non si deve perdere.
+ */
+export function gettoneCheckin(dalLink: string | null | undefined, inMemoria: string | null, giaLetto: string | null): string | null {
+  const g = dalLink || giaLetto || inMemoria;
+  return g && /^[A-Za-z0-9._~-]{10,64}$/.test(g) ? g : null;
 }
 
 const codice = z.string().trim().toUpperCase().regex(/^[A-Z0-9-]{4,40}$/);
@@ -198,6 +219,8 @@ export const checkinFirma = createServerFn({ method: "POST" })
         accept: z.literal(true),
         acceptances: z.record(z.string().max(60), z.boolean()),
         userAgent: z.string().max(300).nullish(),
+        // Versione mostrata al cliente: se intanto è cambiata il gestionale risponde 409 terms_changed.
+        termsVersion: z.string().min(1).max(40),
       })
       .parse(input),
   )

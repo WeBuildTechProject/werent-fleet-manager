@@ -10,7 +10,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useId, useState, type FormEvent } from "react";
 
-import { CampiPasswordNuova, ConSessione, NonRaggiungibile, TestaArea, useErroreArea } from "@/components/sito/area";
+import { AvvisoErrore, CampiPasswordNuova, ConSessione, LETTURA, TestaArea, useErroreArea, useUltimoValido } from "@/components/sito/area";
 import { Icona } from "@/components/sito/icona";
 import { LinguaProvider, useLingua } from "@/i18n/contesto";
 import { CHIAVI_AREA } from "@/i18n/gruppi";
@@ -23,6 +23,7 @@ import {
   areaPasskeyTogli,
   passwordDebole,
 } from "@/lib/sito/area";
+import { codiceEccezione } from "@/lib/sito/chiamate";
 import { dataLunga } from "@/lib/sito/formati";
 import { paginaPrivata } from "@/lib/sito/pagina";
 import { credenzialeInJson, erroreBrowser, opzioniCreazione, passkeySupportate } from "@/lib/sito/passkey";
@@ -57,18 +58,24 @@ function Contenuto() {
 
 function useMetodi() {
   const leggi = useServerFn(areaMetodi);
-  return useQuery({ queryKey: ["area-metodi"], queryFn: () => leggi(), retry: 0 });
+  return useQuery({ queryKey: ["area-metodi"], queryFn: () => leggi(), ...LETTURA });
 }
 
 function Sicurezza() {
   const { t } = useLingua();
   const m = useMetodi();
+  const { dati, errore } = useUltimoValido(m);
   if (m.isPending) return <p className="nota-piccola">{t("sito.area.caricamento")}</p>;
-  if (!m.data?.ok) return <NonRaggiungibile />;
+  if (!dati) return <AvvisoErrore codice={errore} />;
   return (
     <div className="area-griglia area-griglia--larga">
-      <Password impostata={m.data.data.password.set} dal={m.data.data.password.setAt} email={m.data.data.email} />
-      <Passkey disponibili={m.data.data.passkeysAvailable} />
+      {errore ? (
+        <div style={{ gridColumn: "1 / -1" }}>
+          <AvvisoErrore codice={errore} />
+        </div>
+      ) : null}
+      <Password impostata={dati.password.set} dal={dati.password.setAt} email={dati.email} />
+      <Passkey disponibili={dati.passkeysAvailable} />
       <section className="carta" aria-labelledby="t-codice">
         <h2 id="t-codice" className="area-h2">{t("sito.accedi.modo_codice")}</h2>
         <p>{t("sito.sicurezza.codice_p")}</p>
@@ -78,7 +85,7 @@ function Sicurezza() {
 }
 
 function Password({ impostata, dal, email }: { impostata: boolean; dal: string | null; email: string }) {
-  const { t, info } = useLingua();
+  const { t, info, percorso } = useLingua();
   const id = useId();
   const salva = useServerFn(areaImpostaPassword);
   const testoErrore = useErroreArea();
@@ -89,6 +96,7 @@ function Password({ impostata, dal, email }: { impostata: boolean; dal: string |
   const [occupato, setOccupato] = useState(false);
   const [errore, setErrore] = useState<string | null>(null);
   const [fatto, setFatto] = useState(false);
+  const [rientra, setRientra] = useState(false);
 
   const invia = async (e: FormEvent) => {
     e.preventDefault();
@@ -101,19 +109,37 @@ function Password({ impostata, dal, email }: { impostata: boolean; dal: string |
     try {
       const r = await salva({ data: { password: nuova, currentPassword: impostata ? attuale : null } });
       if (r.ok) {
-        setFatto(true);
         setAttuale("");
         setNuova("");
         setRipeti("");
+        // Password cambiata ma senza una sessione nuova: quella di prima non vale più, si rientra.
+        if (r.data.rientra) return setRientra(true);
+        setFatto(true);
         await qc.invalidateQueries({ queryKey: ["area-metodi"] });
       } else if (r.code === "member_auth") window.location.reload();
       else setErrore(testoErrore(r.code));
-    } catch {
-      setErrore(testoErrore("unreachable"));
+    } catch (e) {
+      setErrore(testoErrore(codiceEccezione(e)));
     } finally {
       setOccupato(false);
     }
   };
+
+  if (rientra)
+    return (
+      <section className="carta blocco" aria-labelledby="t-password">
+        <h2 id="t-password" className="area-h2">{t("sito.accedi.modo_password")}</h2>
+        <p className="avviso-riga" role="status">
+          <Icona nome="check" />
+          <span>{t("sito.sicurezza.password_rientra")}</span>
+        </p>
+        <p>
+          <a className="btn btn--primario" href={percorso("/accedi")}>
+            {t("sito.area.vai_accedi")}
+          </a>
+        </p>
+      </section>
+    );
 
   return (
     <form className="carta blocco" onSubmit={invia} noValidate aria-labelledby="t-password">
@@ -157,7 +183,7 @@ function Passkey({ disponibili }: { disponibili: boolean }) {
   const togli = useServerFn(areaPasskeyTogli);
   const testoErrore = useErroreArea();
   const qc = useQueryClient();
-  const q = useQuery({ queryKey: ["area-passkey"], queryFn: () => elenco(), retry: 0 });
+  const q = useQuery({ queryKey: ["area-passkey"], queryFn: () => elenco(), ...LETTURA });
   const [supportate, setSupportate] = useState<boolean | null>(null);
   const [spente, setSpente] = useState(!disponibili);
   const [occupato, setOccupato] = useState<string | null>(null);
@@ -193,8 +219,8 @@ function Passkey({ disponibili }: { disponibili: boolean }) {
         await aggiorna();
       } else if (r.code === "passkeys_unavailable") setSpente(true);
       else setErrore(testoErrore(r.code));
-    } catch {
-      setErrore(testoErrore("unreachable"));
+    } catch (e) {
+      setErrore(testoErrore(codiceEccezione(e)));
     } finally {
       setOccupato(null);
     }
@@ -210,8 +236,8 @@ function Passkey({ disponibili }: { disponibili: boolean }) {
         setFatto(t("sito.passkey.tolta"));
         await aggiorna();
       } else setErrore(testoErrore(r.code));
-    } catch {
-      setErrore(testoErrore("unreachable"));
+    } catch (e) {
+      setErrore(testoErrore(codiceEccezione(e)));
     } finally {
       setOccupato(null);
     }

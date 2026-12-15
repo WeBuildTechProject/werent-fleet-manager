@@ -706,7 +706,8 @@
   "sito.errori.passkey_exists": "Dieses Gerät hat bereits einen Passkey für dein Konto.",
   "sito.errori.invalid_file_type": "Format nicht erlaubt: Lade eine JPEG-, PNG- oder PDF-Datei hoch.",
   "sito.errori.file_too_large": "Datei zu groß: höchstens 10 MB.",
-  "sito.errori.not_found": "Wir finden die Buchung zu diesem Link nicht. Fordere über Buchung verwalten einen neuen Link an.",
+  "sito.errori.not_found": "Wir finden das Gewünschte nicht: Lade die Seite neu. Wenn das Problem bleibt, kontaktiere uns.",
+  "sito.errori.checkin_not_found": "Wir finden die Buchung zu diesem Link nicht. Fordere über Buchung verwalten einen neuen Link an.",
   "sito.errori.checkin_closed": "Der Online-Check-in für diese Buchung ist geschlossen: Wir erledigen ihn gemeinsam am Schalter.",
   "sito.errori.site_test_checkin": "Das ist die Vorschau der Website: Der Online-Check-in lässt sich mit Testbuchungen nicht ausprobieren.",
   "sito.errori.checkin_incomplete": "Erledige zuerst die Fahrer und die Fotos aller Dokumente.",
@@ -717,5 +718,15 @@
   "sito.errori.driver_troppo_anziano": "Der Fahrer überschreitet das Höchstalter für diese Miete. Kontaktiere uns für andere Lösungen.",
   "sito.errori.driver_patente_scaduta": "Der Führerschein ist am Abholtag abgelaufen: Ein gültiger Führerschein ist nötig.",
   "sito.errori.driver_documento_scaduto": "Der Ausweis ist am Abholtag abgelaufen: Ein gültiges Dokument ist nötig.",
-  "sito.errori.invalid_driver": "Wir können diesen Fahrer nicht speichern: Prüfe die Angaben oder kontaktiere uns."
+  "sito.errori.invalid_driver": "Wir können diesen Fahrer nicht speichern: Prüfe die Angaben oder kontaktiere uns.",
+  "sito.errori.site_test_member_write": "Dies ist die Vorschau der Website: In der Vorschau kannst du deinen Bereich nur ansehen. Passwort, Profil und Dokumente lassen sich nicht ändern.",
+  "sito.errori.terms_changed": "Die Mietbedingungen haben sich geändert, während du sie gelesen hast. Lies oben die gültige Fassung noch einmal und akzeptiere sie erneut.",
+  "sito.errori.too_many_uploads": "Du hast die Höchstzahl an Dateien für heute erreicht: Versuche es morgen wieder oder bring die Dokumente zum Schalter mit.",
+  "sito.errori.anteprima_scaduta": "Dein Zugang zur Vorschau ist abgelaufen: Lade die Seite neu, um dich wieder anzumelden.",
+  "sito.checkin.gia_salvato": "Bereits gespeichert: Leer lassen, um es zu behalten.",
+  "sito.checkin.condizioni_al_banco": "Die Mietbedingungen können noch nicht auf der Website akzeptiert werden: Du liest und akzeptierst sie bei der Abholung am Schalter. Hier genügen die Fahrerdaten und die Fotos der Dokumente.",
+  "sito.checkin.passo_al_banco": "Am Schalter",
+  "sito.accedi.uscito_qui": "Du bist auf diesem Gerät abgemeldet. Die Abmeldung auf deinen anderen Geräten ist nicht bestätigt: Um dich überall abzumelden, melde dich noch einmal an und wähle Abmelden.",
+  "sito.area.esci_errore": "Die Abmeldung hat nicht geklappt: Du bist noch angemeldet. Versuche es gleich noch einmal.",
+  "sito.sicurezza.password_rientra": "Passwort gespeichert. Melde dich zum Fortfahren mit dem neuen Passwort an."
 }

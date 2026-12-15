@@ -14,7 +14,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useId, useState, type FormEvent, type ReactNode } from "react";
 
-import { CaricaDocumento, mandaFile, useErroreArea } from "@/components/sito/area";
+import { CaricaDocumento, LETTURA, mandaFile, useErroreArea, useUltimoValido } from "@/components/sito/area";
 import { AiutoBox } from "@/components/sito/blocchi";
 import { Icona } from "@/components/sito/icona";
 import { TestoMarkdown } from "@/components/sito/legale";
@@ -29,10 +29,13 @@ import {
   checkinFirma,
   checkinLeggi,
   checkinSalvaConducente,
+  gettoneCheckin,
+  giaSalvato,
   passoAttivo,
   type CheckinConducente,
   type CheckinStato,
 } from "@/lib/sito/checkin";
+import { codiceEccezione } from "@/lib/sito/chiamate";
 import { dataLunga, istante } from "@/lib/sito/formati";
 import { datiPagina, paginaPrivata } from "@/lib/sito/pagina";
 
@@ -59,18 +62,21 @@ function Contenuto() {
   const { code } = Route.useParams();
   const { t: dalLink } = Route.useSearch();
   const numero = /^[A-Za-z0-9-]{4,40}$/.test(code) ? code.toUpperCase() : null;
-  // undefined = ancora da leggere (prima del rendering nel browser), null = nessun gettone.
-  const [gettone, setGettone] = useState<string | null | undefined>(undefined);
+  // undefined = ancora da leggere (prima del rendering nel browser), gettone null = nessun gettone. Con il numero: il
+  // gettone già letto vale solo per la sua prenotazione.
+  const [letto, setLetto] = useState<{ numero: string | null; gettone: string | null } | undefined>(undefined);
+  const gettone = letto === undefined || letto.numero !== numero ? undefined : letto.gettone;
   useEffect(() => {
-    if (!numero) return setGettone(null);
-    let g = dalLink ?? null;
+    if (!numero) return setLetto({ numero: null, gettone: null });
+    let inMemoria: string | null = null;
     try {
-      if (g) sessionStorage.setItem(memoria(numero), g);
-      else g = sessionStorage.getItem(memoria(numero));
+      if (dalLink) sessionStorage.setItem(memoria(numero), dalLink);
+      else inMemoria = sessionStorage.getItem(memoria(numero));
     } catch {
       // memoria della scheda non disponibile (navigazione privata rigida): vale il gettone del link
     }
-    setGettone(g && /^[A-Za-z0-9._~-]{10,64}$/.test(g) ? g : null);
+    // replaceState qui sotto fa ripassare di qui senza `t`: il gettone già letto resta (gettoneCheckin).
+    setLetto((prima) => ({ numero, gettone: gettoneCheckin(dalLink, inMemoria, prima?.numero === numero ? prima.gettone : null) }));
     if (dalLink) window.history.replaceState(null, "", window.location.pathname);
   }, [numero, dalLink]);
 
@@ -91,7 +97,7 @@ function Contenuto() {
         ) : !numero || !gettone ? (
           <LinkNonValido codice="not_found" />
         ) : (
-          <Checkin numero={numero} gettone={gettone} />
+          <Checkin key={`${numero}:${gettone}`} numero={numero} gettone={gettone} />
         )}
       </div>
       <AiutoBox />
@@ -101,7 +107,7 @@ function Contenuto() {
 
 function LinkNonValido({ codice }: { codice: string }) {
   const { t, percorso } = useLingua();
-  const testoErrore = useErroreArea();
+  const testoErrore = useErroreArea("checkin");
   return (
     <Riquadro segno="errore" livello="h2" titolo={t("sito.checkin.link_t")} testo={testoErrore(codice)}>
       <div className="esito__azioni">
@@ -116,12 +122,13 @@ function LinkNonValido({ codice }: { codice: string }) {
 function Checkin({ numero, gettone }: { numero: string; gettone: string }) {
   const { t, lingua, info } = useLingua();
   const leggi = useServerFn(checkinLeggi);
-  const testoErrore = useErroreArea();
+  const testoErrore = useErroreArea("checkin");
   const chiave = ["checkin", numero, lingua];
-  const q = useQuery({ queryKey: chiave, queryFn: () => leggi({ data: { code: numero, t: gettone, lang: lingua } }), retry: 0 });
+  const q = useQuery({ queryKey: chiave, queryFn: () => leggi({ data: { code: numero, t: gettone, lang: lingua } }), ...LETTURA });
+  const { dati: st, errore } = useUltimoValido(q);
   const qc = useQueryClient();
   const aggiorna = (st: CheckinStato) => qc.setQueryData(chiave, { ok: true, data: st });
-  const rileggi = () => void qc.invalidateQueries({ queryKey: chiave });
+  const rileggi = () => qc.invalidateQueries({ queryKey: chiave });
 
   if (q.isPending)
     return (
@@ -129,8 +136,8 @@ function Checkin({ numero, gettone }: { numero: string; gettone: string }) {
         {t("sito.area.caricamento")}
       </p>
     );
-  if (!q.data?.ok) {
-    const c = q.data?.code ?? "unreachable";
+  if (!st) {
+    const c = errore ?? "unreachable";
     if (c === "not_found" || c === "link_expired") return <LinkNonValido codice={c} />;
     return (
       <div className={`avviso-riga${c === "site_test_checkin" ? "" : " avviso-riga--errore"}`} role="alert">
@@ -139,13 +146,21 @@ function Checkin({ numero, gettone }: { numero: string; gettone: string }) {
       </div>
     );
   }
-  const st = q.data.data;
   const passo = passoAttivo(st);
   // Il motivo della chiusura arriva in italiano dal gestionale: nelle altre lingue un testo generico.
   const chiuso = lingua === "it" && st.closedReason ? st.closedReason : t("sito.errori.checkin_closed");
+  // Senza condizioni pubblicate l'accettazione non si fa dal sito.
+  const firmaAlBanco = !st.terms && !st.signature;
 
   return (
     <>
+      {/* Una rilettura andata male non toglie i moduli: resta l'ultimo stato valido, con l'errore qui sopra. */}
+      {errore ? (
+        <div className="avviso-riga avviso-riga--errore" role="alert">
+          <Icona nome="info" />
+          <p>{testoErrore(errore)}</p>
+        </div>
+      ) : null}
       <section className="carta checkin-testa" aria-label={t("sito.checkin.prenotazione")}>
         <dl className="orari">
           {st.categoryName ? (
@@ -179,7 +194,7 @@ function Checkin({ numero, gettone }: { numero: string; gettone: string }) {
             </span>
             <span>
               {t(`sito.checkin.${p}_t`)}
-              <span className="sr"> — {st.steps[p] ? t("sito.checkin.passo_fatto") : t("sito.checkin.passo_da_fare")}</span>
+              <span className="sr"> — {st.steps[p] ? t("sito.checkin.passo_fatto") : p === "firma" && firmaAlBanco ? t("sito.checkin.passo_al_banco") : t("sito.checkin.passo_da_fare")}</span>
             </span>
           </li>
         ))}
@@ -191,8 +206,8 @@ function Checkin({ numero, gettone }: { numero: string; gettone: string }) {
         </div>
       ) : null}
       <Conducenti st={st} numero={numero} gettone={gettone} aggiorna={aggiorna} />
-      <Documenti st={st} numero={numero} gettone={gettone} rileggi={rileggi} />
-      <Condizioni st={st} numero={numero} gettone={gettone} aggiorna={aggiorna} />
+      <Documenti st={st} numero={numero} gettone={gettone} rileggi={() => void rileggi()} />
+      <Condizioni st={st} numero={numero} gettone={gettone} aggiorna={aggiorna} rileggi={rileggi} />
       <p className="avviso-riga">
         <Icona nome="patente" />
         <span>{t("sito.checkin.al_banco")}</span>
@@ -335,7 +350,7 @@ function ModuloConducente({
   const { t } = useLingua();
   const id = useId();
   const salva = useServerFn(checkinSalvaConducente);
-  const testoErrore = useErroreArea();
+  const testoErrore = useErroreArea("checkin");
   const [v, setV] = useState<Record<Campo, string>>(() => (iniziale ? daConducente(iniziale) : vuoto()));
   const [prova, setProva] = useState(false);
   const [occupato, setOccupato] = useState(false);
@@ -352,8 +367,8 @@ function ModuloConducente({
       const r = await salva({ data: { code: numero, t: gettone, n, driver: v } });
       if (r.ok) return fatto(r.data);
       setErrore(testoErrore(r.code));
-    } catch {
-      setErrore(testoErrore("unreachable"));
+    } catch (e) {
+      setErrore(testoErrore(codiceEccezione(e)));
     } finally {
       setOccupato(false);
     }
@@ -369,7 +384,14 @@ function ModuloConducente({
       "aria-invalid": (prova && sbagliati.includes(c)) || undefined,
       onChange: (e: { target: { value: string } }) => setV((x) => ({ ...x, [c]: e.target.value })),
     };
-    const aiuto = c === "licenseCountry" || c === "residenceCountry" ? t("sito.checkin.aiuto_paese") : (c === "licenseNumber" || c === "idDocumentNumber") && iniziale ? t("sito.checkin.riscrivi_numero") : null;
+    // Dei facoltativi già salvati il gestionale dice solo il nome: un vuoto non li cancella, e qui si dice.
+    const aiuto = giaSalvato(iniziale, v, c)
+      ? t("sito.checkin.gia_salvato")
+      : c === "licenseCountry" || c === "residenceCountry"
+        ? t("sito.checkin.aiuto_paese")
+        : (c === "licenseNumber" || c === "idDocumentNumber") && iniziale
+          ? t("sito.checkin.riscrivi_numero")
+          : null;
     return (
       <div className="campo" key={c}>
         <label htmlFor={fid}>
@@ -464,6 +486,7 @@ function Documenti({ st, numero, gettone, rileggi }: { st: CheckinStato; numero:
                     caricatoIl={ultimo?.uploadedAt ?? null}
                     invia={(f) => mandaFile(`/api/sito/checkin/${encodeURIComponent(numero)}/documenti?n=${d.n}&kind=${k}`, f, { "x-checkin-t": gettone })}
                     dopo={rileggi}
+                    dove="checkin"
                   />
                 ) : (
                   <div key={k} className="carta doc-slot">
@@ -482,11 +505,11 @@ function Documenti({ st, numero, gettone, rileggi }: { st: CheckinStato; numero:
 
 /* ------------------------------------------------------------------ 3. condizioni */
 
-function Condizioni({ st, numero, gettone, aggiorna }: { st: CheckinStato; numero: string; gettone: string; aggiorna: (s: CheckinStato) => void }) {
+function Condizioni({ st, numero, gettone, aggiorna, rileggi }: { st: CheckinStato; numero: string; gettone: string; aggiorna: (s: CheckinStato) => void; rileggi: () => Promise<void> }) {
   const { t, info, lingua } = useLingua();
   const id = useId();
   const firma = useServerFn(checkinFirma);
-  const testoErrore = useErroreArea();
+  const testoErrore = useErroreArea("checkin");
   const [nome, setNome] = useState("");
   const [accetto, setAccetto] = useState(false);
   const [spunte, setSpunte] = useState<Record<string, boolean>>({});
@@ -504,11 +527,18 @@ function Condizioni({ st, numero, gettone, aggiorna }: { st: CheckinStato; numer
     if (!terms || nome.trim().length < 3 || !accetto || mancano.length || occupato) return;
     setOccupato(true);
     try {
-      const r = await firma({ data: { code: numero, t: gettone, name: nome.trim(), accept: true, acceptances: spunte, userAgent: navigator.userAgent.slice(0, 300) } });
-      if (r.ok) aggiorna(r.data);
-      else setErrore(testoErrore(r.code));
-    } catch {
-      setErrore(testoErrore("unreachable"));
+      const r = await firma({ data: { code: numero, t: gettone, name: nome.trim(), accept: true, acceptances: spunte, userAgent: navigator.userAgent.slice(0, 300), termsVersion: terms.version } });
+      if (r.ok) return aggiorna(r.data);
+      if (r.code === "terms_changed" || r.code === "no_legal_text") {
+        // Testo cambiato o tolto mentre si leggeva: si ricarica e le spunte di prima non valgono più (il nome resta).
+        setAccetto(false);
+        setSpunte({});
+        setProva(false);
+        await rileggi();
+      }
+      setErrore(testoErrore(r.code));
+    } catch (e) {
+      setErrore(testoErrore(codiceEccezione(e)));
     } finally {
       setOccupato(false);
     }
@@ -516,7 +546,7 @@ function Condizioni({ st, numero, gettone, aggiorna }: { st: CheckinStato; numer
 
   return (
     <Sezione id="t-condizioni" titolo={`3. ${t("sito.checkin.firma_t")}`} fatto={st.steps.firma}>
-      <p>{t("sito.checkin.firma_p")}</p>
+      {terms || st.signature ? <p>{t("sito.checkin.firma_p")}</p> : null}
       <p className="avviso-riga">
         <Icona nome="info" />
         <span>{t("sito.checkin.contratto_al_banco")}</span>
@@ -535,9 +565,9 @@ function Condizioni({ st, numero, gettone, aggiorna }: { st: CheckinStato; numer
           </span>
         </p>
       ) : !terms ? (
-        <p className="avviso-riga avviso-riga--errore">
+        <p className="avviso-riga" role="status">
           <Icona nome="info" />
-          <span>{t("sito.errori.no_legal_text")}</span>
+          <span>{t("sito.checkin.condizioni_al_banco")}</span>
         </p>
       ) : (
         <>

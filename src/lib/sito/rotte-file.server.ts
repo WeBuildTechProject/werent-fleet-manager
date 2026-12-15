@@ -6,7 +6,7 @@
 import { allow, clientIp } from "@/lib/antispam.server";
 import { WerentApiError } from "@/lib/werent-api.server";
 
-import { codiceErrore, type CodiceErrore } from "./area";
+import { codiceErroreCaricamento, type CodiceErrore } from "./area";
 import { MAX_FILE, problemaFile, tipoDaContenuto, type TipoFile } from "./file";
 
 export function risposta(status: number, corpo: unknown): Response {
@@ -40,7 +40,7 @@ export async function leggiFile(request: Request): Promise<{ ok: true; bytes: Ui
 
 export function rispostaErrore(e: unknown): Response {
   if (e instanceof WerentApiError) {
-    const code = codiceErrore(e.code, e.status);
+    const code = codiceErroreCaricamento(e.code, e.status, e.message);
     return errore(e.status >= 400 && e.status < 600 ? e.status : 502, code);
   }
   console.error("file", e);

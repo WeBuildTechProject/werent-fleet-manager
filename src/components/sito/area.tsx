@@ -8,7 +8,8 @@ import { useServerFn } from "@tanstack/react-start";
 import { useId, useRef, useState, type ReactNode } from "react";
 
 import { useLingua } from "@/i18n/contesto";
-import { PASSWORD_MIN, areaEsci, areaMe, areaNoleggi, chiaveErroreArea, type CodiceErrore, type LinkSito } from "@/lib/sito/area";
+import { PASSWORD_MIN, areaEsci, areaMe, areaNoleggi, chiaveErroreArea, type CodiceErrore, type EsitoArea, type LinkSito } from "@/lib/sito/area";
+import { ANTEPRIMA_SCADUTA, codiceEccezione, fetchSito, statoLettura } from "@/lib/sito/chiamate";
 import { ACCEPT_FILE, MAX_FILE, problemaFile, tipoDaContenuto } from "@/lib/sito/file";
 import { dataLunga } from "@/lib/sito/formati";
 
@@ -23,6 +24,24 @@ export const SCHEDE_AREA = [
 ] as const;
 export type SchedaArea = (typeof SCHEDE_AREA)[number]["voce"];
 
+/**
+ * (revisione del 15/12/2026, M4) Letture dell'area e del check-in: niente rilettura tornando sulla scheda del browser o
+ * quando torna la rete. Scegliere una foto o guardare l'email fa uscire e rientrare dalla pagina, e una rilettura andata
+ * male toglieva il modulo con i dati già scritti.
+ */
+export const LETTURA = { retry: 0, refetchOnWindowFocus: false, refetchOnReconnect: false } as const;
+
+/**
+ * Ultimo stato valido di una lettura e, a parte, l'errore dell'ultima: se una rilettura va male la pagina tiene quello che
+ * mostrava e l'errore va sopra il modulo (`AvvisoErrore`).
+ */
+export function useUltimoValido<T>(q: { data: EsitoArea<T> | undefined; error: unknown }): { dati: T | null; errore: string | null } {
+  const [ultimo, setUltimo] = useState<T | null>(null);
+  const stato = statoLettura(q, ultimo);
+  if (stato.dati !== ultimo) setUltimo(stato.dati);
+  return stato;
+}
+
 /** Dati del cliente collegato (`GET /member/me`), condivisi tra le schede. */
 export function useMe() {
   const leggi = useServerFn(areaMe);
@@ -30,7 +49,7 @@ export function useMe() {
     queryKey: ["area-me"],
     queryFn: async () => leggi(),
     staleTime: 60_000,
-    retry: 0,
+    ...LETTURA,
   });
 }
 
@@ -38,7 +57,7 @@ export function useMe() {
 export function useNoleggi() {
   const { lingua } = useLingua();
   const leggi = useServerFn(areaNoleggi);
-  return useQuery({ queryKey: ["area-noleggi", lingua], queryFn: () => leggi({ data: { lang: lingua } }), retry: 0 });
+  return useQuery({ queryKey: ["area-noleggi", lingua], queryFn: () => leggi({ data: { lang: lingua } }), ...LETTURA });
 }
 
 /** Indirizzo nella lingua della pagina per «Gestisci» o per il check-in (il gettone vale 30 minuti). */
@@ -51,14 +70,22 @@ export function TestaArea({ scheda, titolo, sotto }: { scheda: SchedaArea; titol
   const { t, percorso } = useLingua();
   const esci = useServerFn(areaEsci);
   const qc = useQueryClient();
+  const testoErrore = useErroreArea();
   const [uscendo, setUscendo] = useState(false);
+  const [errore, setErrore] = useState<string | null>(null);
   const vai = async () => {
     setUscendo(true);
+    setErrore(null);
     try {
-      await esci();
-    } finally {
+      const r = await esci();
       qc.removeQueries({ queryKey: ["area-me"] });
-      window.location.assign(percorso("/accedi?uscito=1"));
+      // «Su tutti i dispositivi» solo se il gestionale lo ha confermato.
+      window.location.assign(percorso(r.data.ovunque ? "/accedi?uscito=1" : "/accedi?uscito=qui"));
+    } catch (e) {
+      // La chiamata non è riuscita: il cookie c'è ancora, quindi non si è usciti.
+      const c = codiceEccezione(e);
+      setErrore(c === ANTEPRIMA_SCADUTA ? testoErrore(c) : t("sito.area.esci_errore"));
+      setUscendo(false);
     }
   };
   return (
@@ -83,14 +110,22 @@ export function TestaArea({ scheda, titolo, sotto }: { scheda: SchedaArea; titol
           </button>
         </div>
       </nav>
+      {errore ? (
+        <div className="contenitore" style={{ marginTop: 16 }}>
+          <div className="avviso-riga avviso-riga--errore" role="alert">
+            <Icona nome="info" />
+            <p>{errore}</p>
+          </div>
+        </div>
+      ) : null}
     </>
   );
 }
 
 /** Testo di un errore dell'area nella lingua della pagina (mai il `message` italiano del gestionale nelle altre lingue). */
-export function useErroreArea() {
+export function useErroreArea(dove: "area" | "checkin" = "area") {
   const { t } = useLingua();
-  return (codice: CodiceErrore | string) => t(chiaveErroreArea(codice)) || t("sito.errori.generico");
+  return (codice: CodiceErrore | string) => t(chiaveErroreArea(codice, dove)) || t("sito.errori.generico");
 }
 
 /** Campo del codice di 6 cifre arrivato per email: solo cifre, completamento automatico dal messaggio sul telefono. */
@@ -126,12 +161,12 @@ export async function mandaFile(url: string, file: File, headers: Record<string,
   const p = problemaFile(bytes);
   if (p) return { ok: false, code: p };
   try {
-    const r = await fetch(url, { method: "POST", body: bytes, headers: { "content-type": tipoDaContenuto(bytes)!, ...headers }, credentials: "same-origin" });
+    const r = await fetchSito(url, { method: "POST", body: bytes, headers: { "content-type": tipoDaContenuto(bytes)!, ...headers }, credentials: "same-origin" });
     const j = (await r.json().catch(() => null)) as EsitoCaricamento | null;
     if (j && typeof j === "object" && "ok" in j) return j;
     return { ok: false, code: "unreachable" };
-  } catch {
-    return { ok: false, code: "unreachable" };
+  } catch (e) {
+    return { ok: false, code: codiceEccezione(e) };
   }
 }
 
@@ -145,15 +180,17 @@ export function CaricaDocumento({
   caricatoIl,
   invia,
   dopo,
+  dove = "area",
 }: {
   titolo: string;
   stato: "da_verificare" | "verificato" | null;
   caricatoIl: string | null;
   invia: (file: File) => Promise<EsitoCaricamento>;
   dopo: () => void;
+  dove?: "area" | "checkin";
 }) {
   const { t, info } = useLingua();
-  const testoErrore = useErroreArea();
+  const testoErrore = useErroreArea(dove);
   const id = useId();
   const campo = useRef<HTMLInputElement>(null);
   const [occupato, setOccupato] = useState(false);
@@ -269,16 +306,35 @@ export function NonRaggiungibile() {
   );
 }
 
+/** Avviso giusto per l'errore di una lettura: accesso dell'area scaduto, accesso all'anteprima scaduto, il resto. */
+export function AvvisoErrore({ codice }: { codice: string | null }) {
+  const testoErrore = useErroreArea();
+  if (codice === "member_auth") return <AccessoScaduto />;
+  if (codice !== ANTEPRIMA_SCADUTA) return <NonRaggiungibile />;
+  return (
+    <div className="avviso-riga avviso-riga--errore" role="alert">
+      <Icona nome="info" />
+      <p>{testoErrore(codice)}</p>
+    </div>
+  );
+}
+
 /** Contenuto di una scheda: controlla la sessione prima di mostrare i dati. */
 export function ConSessione({ children }: { children: ReactNode }) {
   const { t } = useLingua();
   const me = useMe();
+  const { dati, errore } = useUltimoValido(me);
   if (me.isPending)
     return (
       <p className="nota-piccola" role="status">
         {t("sito.area.caricamento")}
       </p>
     );
-  if (!me.data || !me.data.ok) return me.data && me.data.code === "member_auth" ? <AccessoScaduto /> : <NonRaggiungibile />;
-  return <>{children}</>;
+  if (!dati) return <AvvisoErrore codice={errore} />;
+  return (
+    <>
+      {errore ? <AvvisoErrore codice={errore} /> : null}
+      {children}
+    </>
+  );
 }

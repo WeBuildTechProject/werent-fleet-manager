@@ -706,7 +706,8 @@
   "sito.errori.passkey_exists": "Cet appareil a déjà une clé d'accès pour votre compte.",
   "sito.errori.invalid_file_type": "Format non autorisé : téléversez un fichier JPEG, PNG ou PDF.",
   "sito.errori.file_too_large": "Fichier trop volumineux : 10 Mo maximum.",
-  "sito.errori.not_found": "Nous ne trouvons pas la réservation de ce lien. Demandez un nouveau lien depuis Gérer ma réservation.",
+  "sito.errori.not_found": "Nous ne trouvons pas ce que vous avez demandé : rechargez la page. Si le problème persiste, contactez-nous.",
+  "sito.errori.checkin_not_found": "Nous ne trouvons pas la réservation de ce lien. Demandez un nouveau lien depuis Gérer ma réservation.",
   "sito.errori.checkin_closed": "L'enregistrement en ligne de cette réservation est fermé : nous le terminerons ensemble au comptoir.",
   "sito.errori.site_test_checkin": "Ceci est l'aperçu du site : l'enregistrement en ligne ne peut pas être testé avec des réservations de test.",
   "sito.errori.checkin_incomplete": "Complétez d'abord les conducteurs et les photos de tous les documents.",
@@ -717,5 +718,15 @@
   "sito.errori.driver_troppo_anziano": "Le conducteur dépasse l'âge maximum pour cette location. Contactez-nous pour d'autres solutions.",
   "sito.errori.driver_patente_scaduta": "Le permis est expiré à la date de prise en charge : un permis valide est nécessaire.",
   "sito.errori.driver_documento_scaduto": "La pièce d'identité est expirée à la date de prise en charge : un document valide est nécessaire.",
-  "sito.errori.invalid_driver": "Impossible d'enregistrer ce conducteur : vérifiez les informations ou contactez-nous."
+  "sito.errori.invalid_driver": "Impossible d'enregistrer ce conducteur : vérifiez les informations ou contactez-nous.",
+  "sito.errori.site_test_member_write": "Ceci est l'aperçu du site : depuis l'aperçu, votre espace est en lecture seule. Le mot de passe, le profil et les documents ne peuvent pas être modifiés.",
+  "sito.errori.terms_changed": "Les conditions de location ont changé pendant votre lecture. Relisez ci-dessus la version en vigueur et acceptez-la de nouveau.",
+  "sito.errori.too_many_uploads": "Vous avez atteint le nombre maximal de fichiers pour aujourd'hui : réessayez demain ou apportez les documents au comptoir.",
+  "sito.errori.anteprima_scaduta": "L'accès à l'aperçu a expiré : rechargez la page pour vous reconnecter.",
+  "sito.checkin.gia_salvato": "Déjà enregistré : laissez vide pour le conserver.",
+  "sito.checkin.condizioni_al_banco": "Les conditions de location ne peuvent pas encore être acceptées sur le site : vous les lirez et les accepterez au comptoir, lors du retrait. Ici, les données des conducteurs et les photos des documents suffisent.",
+  "sito.checkin.passo_al_banco": "Au comptoir",
+  "sito.accedi.uscito_qui": "Vous êtes déconnecté sur cet appareil. La déconnexion de vos autres appareils n'est pas confirmée : pour vous déconnecter partout, reconnectez-vous puis déconnectez-vous à nouveau.",
+  "sito.area.esci_errore": "La déconnexion n'a pas abouti : vous êtes toujours connecté. Réessayez dans un instant.",
+  "sito.sicurezza.password_rientra": "Mot de passe enregistré. Pour continuer, reconnectez-vous avec le nouveau mot de passe."
 }

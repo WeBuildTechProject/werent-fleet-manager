@@ -706,7 +706,8 @@
   "sito.errori.passkey_exists": "Este dispositivo já tem uma chave de acesso para a tua conta.",
   "sito.errori.invalid_file_type": "Formato não permitido: carrega um ficheiro JPEG, PNG ou PDF.",
   "sito.errori.file_too_large": "Ficheiro demasiado grande: no máximo 10 MB.",
-  "sito.errori.not_found": "Não encontramos a reserva deste link. Pede um novo link em Gerir reserva.",
+  "sito.errori.not_found": "Não encontramos o que pediste: recarrega a página. Se o problema continuar, contacta-nos.",
+  "sito.errori.checkin_not_found": "Não encontramos a reserva deste link. Pede um novo link em Gerir reserva.",
   "sito.errori.checkin_closed": "O check-in online desta reserva está fechado: concluímo-lo juntos no balcão.",
   "sito.errori.site_test_checkin": "Esta é a pré-visualização do site: o check-in online não se testa com reservas de teste.",
   "sito.errori.checkin_incomplete": "Completa primeiro os condutores e as fotos de todos os documentos.",
@@ -717,5 +718,15 @@
   "sito.errori.driver_troppo_anziano": "O condutor excede a idade máxima para este aluguer. Contacta-nos para outras soluções.",
   "sito.errori.driver_patente_scaduta": "A carta de condução está caducada no dia do levantamento: é preciso uma carta válida.",
   "sito.errori.driver_documento_scaduto": "O documento de identificação está caducado no dia do levantamento: é preciso um documento válido.",
-  "sito.errori.invalid_driver": "Não podemos guardar este condutor: verifica os dados ou contacta-nos."
+  "sito.errori.invalid_driver": "Não podemos guardar este condutor: verifica os dados ou contacta-nos.",
+  "sito.errori.site_test_member_write": "Esta é a pré-visualização do site: a partir daqui a área só pode ser consultada. A palavra-passe, o perfil e os documentos não se alteram.",
+  "sito.errori.terms_changed": "As condições do aluguer mudaram enquanto as lias. Lê de novo acima a versão em vigor e aceita-a outra vez.",
+  "sito.errori.too_many_uploads": "Atingiste o número máximo de ficheiros por hoje: tenta amanhã ou leva os documentos ao balcão.",
+  "sito.errori.anteprima_scaduta": "O acesso à pré-visualização expirou: recarrega a página para entrar de novo.",
+  "sito.checkin.gia_salvato": "Já guardado: deixa vazio para o manter.",
+  "sito.checkin.condizioni_al_banco": "As condições do aluguer ainda não podem ser aceites no site: lês e aceitas ao balcão, no levantamento. Aqui bastam os dados dos condutores e as fotos dos documentos.",
+  "sito.checkin.passo_al_banco": "Ao balcão",
+  "sito.accedi.uscito_qui": "Saíste neste dispositivo. Não temos a confirmação da saída nos outros: para sair em todos, entra de novo e volta a terminar a sessão.",
+  "sito.area.esci_errore": "Não conseguimos terminar a sessão: ainda estás ligado. Tenta de novo daqui a pouco.",
+  "sito.sicurezza.password_rientra": "Palavra-passe guardada. Para continuar, entra de novo com a nova palavra-passe."
 }

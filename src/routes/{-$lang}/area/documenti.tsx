@@ -10,11 +10,12 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
 
-import { CaricaDocumento, ConSessione, NonRaggiungibile, TestaArea, mandaFile, useErroreArea } from "@/components/sito/area";
+import { AvvisoErrore, CaricaDocumento, ConSessione, LETTURA, TestaArea, mandaFile, useErroreArea, useUltimoValido } from "@/components/sito/area";
 import { Icona } from "@/components/sito/icona";
 import { LinguaProvider, useLingua } from "@/i18n/contesto";
 import { CHIAVI_AREA } from "@/i18n/gruppi";
 import { TIPI_DOCUMENTO, areaDocumenti, areaFatture, ultimoPerTipo } from "@/lib/sito/area";
+import { codiceEccezione, fetchSito } from "@/lib/sito/chiamate";
 import { dataLunga, euro } from "@/lib/sito/formati";
 import { paginaPrivata } from "@/lib/sito/pagina";
 
@@ -51,17 +52,17 @@ function Documenti() {
   const { t } = useLingua();
   const leggi = useServerFn(areaDocumenti);
   const qc = useQueryClient();
-  const q = useQuery({ queryKey: ["area-documenti"], queryFn: () => leggi(), retry: 0 });
-  const ultimi = q.data?.ok ? ultimoPerTipo(q.data.data) : {};
+  const q = useQuery({ queryKey: ["area-documenti"], queryFn: () => leggi(), ...LETTURA });
+  const { dati, errore } = useUltimoValido(q);
+  const ultimi = dati ? ultimoPerTipo(dati) : {};
   return (
     <section aria-labelledby="t-documenti">
       <h2 id="t-documenti" className="area-h2">{t("sito.area.carica_t")}</h2>
       <p className="nota-piccola">{t("sito.documenti.regole")}</p>
+      {errore ? <AvvisoErrore codice={errore} /> : null}
       {q.isPending ? (
         <p className="nota-piccola">{t("sito.area.caricamento")}</p>
-      ) : !q.data?.ok ? (
-        <NonRaggiungibile />
-      ) : (
+      ) : !dati ? null : (
         <div className="doc-griglia">
           {TIPI_DOCUMENTO.map((k) => (
             <CaricaDocumento
@@ -86,7 +87,7 @@ function Fatture() {
   const { t, info } = useLingua();
   const leggi = useServerFn(areaFatture);
   const testoErrore = useErroreArea();
-  const q = useQuery({ queryKey: ["area-fatture"], queryFn: () => leggi(), retry: 0 });
+  const q = useQuery({ queryKey: ["area-fatture"], queryFn: () => leggi(), ...LETTURA });
   const [scarica, setScarica] = useState<string | null>(null);
   const [errore, setErrore] = useState<string | null>(null);
 
@@ -95,7 +96,7 @@ function Fatture() {
     setErrore(null);
     setScarica(id);
     try {
-      const r = await fetch(`/api/sito/area/fattura/${encodeURIComponent(id)}`, { credentials: "same-origin" });
+      const r = await fetchSito(`/api/sito/area/fattura/${encodeURIComponent(id)}`, { credentials: "same-origin" });
       if (!r.ok || !(r.headers.get("content-type") ?? "").startsWith("application/pdf")) {
         const j = (await r.json().catch(() => null)) as { code?: string } | null;
         if (j?.code === "member_auth") return window.location.reload();
@@ -110,8 +111,8 @@ function Fatture() {
       a.click();
       a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 10_000);
-    } catch {
-      setErrore(testoErrore("unreachable"));
+    } catch (e) {
+      setErrore(testoErrore(codiceEccezione(e)));
     } finally {
       setScarica(null);
     }
@@ -123,7 +124,7 @@ function Fatture() {
       {q.isPending ? (
         <p className="nota-piccola">{t("sito.area.caricamento")}</p>
       ) : !q.data || !q.data.ok ? (
-        <NonRaggiungibile />
+        <AvvisoErrore codice={q.data ? q.data.code : codiceEccezione(q.error)} />
       ) : q.data.data.length === 0 ? (
         <p className="carta">{t("sito.area.nessuna_fattura")}</p>
       ) : (

@@ -13,10 +13,11 @@ vi.mock("@/lib/werent-api.server", () => ({
 import { gruppiRecapiti } from "@/components/sito/sedi";
 import { CODICI_LINGUA } from "@/i18n/lingue";
 import { percorsoPrivato } from "@/lib/percorsi-privati";
-import { ERRORI_AREA, TIPI_DOCUMENTO, codiceErrore, linkSito, passwordDebole, pulisciNoleggio, schemaProfilo, ultimoPerTipo } from "@/lib/sito/area";
-import { CAMPI_OBBLIGATORI, TIPI_DOCUMENTO_IDENTITA, campiConducenteSbagliati, passoAttivo, pulisciCheckin } from "@/lib/sito/checkin";
+import { ERRORI_AREA, TIPI_DOCUMENTO, chiaveErroreArea, codiceErrore, codiceErroreCaricamento, emailValida, linkSito, passwordDebole, pulisciNoleggio, schemaProfilo, ultimoPerTipo } from "@/lib/sito/area";
+import { CAMPI_OBBLIGATORI, TIPI_DOCUMENTO_IDENTITA, campiConducenteSbagliati, gettoneCheckin, giaSalvato, passoAttivo, pulisciCheckin } from "@/lib/sito/checkin";
 import { MAX_FILE, problemaFile, tipoDaContenuto } from "@/lib/sito/file";
 import { base64urlInBuffer, bufferInBase64url, opzioniAccesso, opzioniCreazione } from "@/lib/sito/passkey";
+import { buildAutoRentalJsonLd } from "@/lib/seo";
 import { PAGINE_CON_CODICI } from "@/lib/tracking";
 import type { WBranch } from "@/lib/werent-booking.functions";
 
@@ -149,6 +150,53 @@ describe("recapiti delle sedi (decisione del 15/12/2026)", () => {
     const g = gruppiRecapiti([sede("CAG", {}), sede("LIN", { whatsapp: "+39 000 000 0009" })]);
     expect(g.find((x) => x.codici.includes("LIN"))).toMatchObject({ telefono: "+39 392 899 3220", whatsapp: "390000000009" });
     expect(g.find((x) => x.codici.includes("CAG"))?.whatsapp).toBe("393892865597");
+  });
+});
+
+describe("correzioni della revisione del 15/12/2026", () => {
+  it("M1: «non trovato» nell'area non parla della prenotazione del link", () => {
+    expect(chiaveErroreArea("not_found")).toBe("sito.errori.not_found");
+    expect(chiaveErroreArea("not_found", "checkin")).toBe("sito.errori.checkin_not_found");
+    expect(chiaveErroreArea("link_expired", "checkin")).toBe("sito.errori.link_expired");
+    for (const l of CODICI_LINGUA) expect(testi[l]!["sito.errori.not_found"], l).not.toBe(testi[l]!["sito.errori.checkin_not_found"]);
+  });
+  it("M7: nessun orario fisso nei dati strutturati delle sedi", () => {
+    const ld = buildAutoRentalJsonLd();
+    expect(ld).toHaveLength(3);
+    expect(JSON.stringify(ld)).not.toMatch(/openingHours|07:00|01:30/);
+    expect(JSON.stringify(ld)).toContain("GeoCoordinates");
+  });
+  it("B2: email controllata come nel server", () => {
+    for (const v of ["persona@example.test", " Persona.Prova+a@example.test "]) expect(emailValida(v), v).toBe(true);
+    for (const v of ["a@b.c", "a..b@example.test", "persona@example,test", "pèrsona@example.test", "", "a@b"]) expect(emailValida(v), v).toBe(false);
+  });
+  it("B3: limite giornaliero dei file distinto dai tentativi ogni 15 minuti", () => {
+    expect(codiceErroreCaricamento("too_many_attempts", 429, "Troppi caricamenti oggi: riprova domani o porta i documenti al banco")).toBe("too_many_uploads");
+    expect(codiceErroreCaricamento("too_many_attempts", 429, "Troppi tentativi: riprova più tardi")).toBe("too_many_attempts");
+    expect(codiceErroreCaricamento("site_test_member_write", 409, "x")).toBe("site_test_member_write");
+  });
+  it("B4: il gettone già letto non si perde quando sparisce dall'indirizzo", () => {
+    expect(gettoneCheckin("gettone-dal-link", "gettone-in-memoria", null)).toBe("gettone-dal-link");
+    expect(gettoneCheckin(undefined, "gettone-in-memoria", "gettone-gia-letto")).toBe("gettone-gia-letto");
+    expect(gettoneCheckin(undefined, "gettone-in-memoria", null)).toBe("gettone-in-memoria");
+    expect(gettoneCheckin(undefined, null, "gettone-gia-letto")).toBe("gettone-gia-letto");
+    expect(gettoneCheckin(undefined, null, null)).toBeNull();
+    expect(gettoneCheckin("corto", null, null)).toBeNull();
+  });
+  it("check-in: dati facoltativi già salvati, solo se il campo è vuoto e la persona è la stessa", () => {
+    const d = pulisciCheckin({ drivers: [{ n: 1, birthDate: "1990-01-01", saved: ["phone", 3] }, { n: 2 }] }).drivers;
+    expect(d[0]!.saved).toEqual(["phone"]);
+    expect(d[1]!.saved).toEqual([]);
+    expect(giaSalvato(d[0], { birthDate: "1990-01-01", phone: "" }, "phone")).toBe(true);
+    expect(giaSalvato(d[0], { birthDate: "1990-01-01", phone: "1" }, "phone")).toBe(false);
+    expect(giaSalvato(d[0], { birthDate: "1991-01-01", phone: "" }, "phone")).toBe(false);
+    expect(giaSalvato(d[0], { birthDate: "1990-01-01" }, "email")).toBe(false);
+    expect(giaSalvato(undefined, {}, "phone")).toBe(false);
+  });
+  it("check-in senza condizioni pubblicate: dopo i documenti non resta niente da fare dal sito", () => {
+    const steps = { dati: true, documenti: true, firma: false };
+    expect(passoAttivo({ steps, terms: null })).toBe("fatto");
+    expect(passoAttivo({ steps })).toBe("firma");
   });
 });
 

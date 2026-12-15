@@ -706,7 +706,8 @@
   "sito.errori.passkey_exists": "Questo dispositivo ha già una passkey per il tuo account.",
   "sito.errori.invalid_file_type": "Formato non ammesso: carica un file JPEG, PNG o PDF.",
   "sito.errori.file_too_large": "File troppo grande: al massimo 10 MB.",
-  "sito.errori.not_found": "Non troviamo la prenotazione di questo link. Chiedi un nuovo link da Gestisci prenotazione.",
+  "sito.errori.not_found": "Non troviamo quello che hai chiesto: ricarica la pagina. Se il problema resta, contattaci.",
+  "sito.errori.checkin_not_found": "Non troviamo la prenotazione di questo link. Chiedi un nuovo link da Gestisci prenotazione.",
   "sito.errori.checkin_closed": "Il check-in online per questa prenotazione è chiuso: lo completiamo insieme al banco.",
   "sito.errori.site_test_checkin": "Questa è l'anteprima del sito: il check-in online non si prova con le prenotazioni di prova.",
   "sito.errori.checkin_incomplete": "Completa prima i conducenti e le foto di tutti i documenti.",
@@ -717,5 +718,15 @@
   "sito.errori.driver_troppo_anziano": "Il conducente supera l'età massima per questo noleggio. Contattaci per altre soluzioni.",
   "sito.errori.driver_patente_scaduta": "La patente risulta scaduta al giorno del ritiro: serve una patente valida.",
   "sito.errori.driver_documento_scaduto": "Il documento d'identità risulta scaduto al giorno del ritiro: serve un documento valido.",
-  "sito.errori.invalid_driver": "Non possiamo salvare questo conducente: controlla i dati o contattaci."
+  "sito.errori.invalid_driver": "Non possiamo salvare questo conducente: controlla i dati o contattaci.",
+  "sito.errori.site_test_member_write": "Questa è l'anteprima del sito: dall'anteprima l'area si guarda soltanto. Password, profilo e documenti non si cambiano.",
+  "sito.errori.terms_changed": "Le condizioni del noleggio sono cambiate mentre le leggevi. Rileggi qui sopra la versione in vigore e accettala di nuovo.",
+  "sito.errori.too_many_uploads": "Hai raggiunto il numero massimo di file per oggi: riprova domani oppure porta i documenti al banco.",
+  "sito.errori.anteprima_scaduta": "L'accesso all'anteprima è scaduto: ricarica la pagina per entrare di nuovo.",
+  "sito.checkin.gia_salvato": "Già salvato: lascia vuoto per tenerlo.",
+  "sito.checkin.condizioni_al_banco": "Le condizioni del noleggio non si possono ancora accettare dal sito: le leggi e le accetti al banco, al ritiro. Qui bastano i dati dei conducenti e le foto dei documenti.",
+  "sito.checkin.passo_al_banco": "Al banco",
+  "sito.accedi.uscito_qui": "Sei uscito da questo dispositivo. Non abbiamo la conferma dell'uscita dagli altri dispositivi: per chiudere l'accesso ovunque, entra di nuovo e premi Esci.",
+  "sito.area.esci_errore": "Non siamo riusciti a farti uscire: sei ancora collegato. Riprova tra poco.",
+  "sito.sicurezza.password_rientra": "Password salvata. Per continuare entra di nuovo con la nuova password."
 }

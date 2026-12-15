@@ -19,12 +19,14 @@ export function absoluteUrl(path: string): string {
   return `${siteUrl()}${path.startsWith("/") ? path : `/${path}`}`;
 }
 
-/** Coordinate geografiche e orari strutturati per sede (per JSON-LD AutoRental). */
-const BRANCH_GEO: Record<string, { lat: number; lng: number; opens: string; closes: string }> = {
-  // 07:00 – 01:30 come sulla scheda Google (26/10/2026): «closes» prima di «opens» = chiusura dopo mezzanotte.
-  cagliari: { lat: 39.2515, lng: 9.0543, opens: "07:00", closes: "01:30" },
-  olbia: { lat: 40.8987, lng: 9.5175, opens: "07:00", closes: "01:30" },
-  linate: { lat: 45.4494, lng: 9.2769, opens: "07:00", closes: "01:30" },
+/**
+ * Coordinate geografiche per sede (per JSON-LD AutoRental). (revisione del 15/12/2026, M7) Niente orari: quelli veri li
+ * tiene il gestionale (`openingHours` di /config, mostrati nella pagina della sede) e cambiano senza ripubblicare il sito.
+ */
+const BRANCH_GEO: Record<string, { lat: number; lng: number }> = {
+  cagliari: { lat: 39.2515, lng: 9.0543 },
+  olbia: { lat: 40.8987, lng: 9.5175 },
+  linate: { lat: 45.4494, lng: 9.2769 },
 };
 
 export function buildOrganizationJsonLd() {
@@ -78,20 +80,6 @@ export function buildAutoRentalJsonLd() {
       ...(geo
         ? {
             geo: { "@type": "GeoCoordinates", latitude: geo.lat, longitude: geo.lng },
-            openingHoursSpecification: {
-              "@type": "OpeningHoursSpecification",
-              dayOfWeek: [
-                "Monday",
-                "Tuesday",
-                "Wednesday",
-                "Thursday",
-                "Friday",
-                "Saturday",
-                "Sunday",
-              ],
-              opens: geo.opens,
-              closes: geo.closes,
-            },
           }
         : {}),
     };

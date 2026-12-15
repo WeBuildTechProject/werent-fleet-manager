@@ -1,0 +1,100 @@
+// Il gestionale finto delle prove risponde come il contratto della 1.0.259 (API-SITO §3quinquies) nei casi aggiunti con la
+// revisione del 15/12/2026. Nessun dato vero: cliente, prenotazione e documenti inventati.
+import { spawn } from "node:child_process";
+import net from "node:net";
+import path from "node:path";
+
+import { afterAll, beforeAll, beforeEach, expect, it } from "vitest";
+
+let figlio;
+let base;
+const chiama = async (metodo, p, corpo, altro = {}) => {
+  const file = corpo instanceof Uint8Array;
+  const r = await fetch(`${base}${p}`, { method: metodo, headers: { authorization: "Bearer wr_prova_chiave-finta", "content-type": file ? "image/jpeg" : "application/json", ...altro }, ...(corpo ? { body: file ? corpo : JSON.stringify(corpo) } : {}) });
+  return { status: r.status, j: await r.json() };
+};
+const api = (m, p, c, h) => chiama(m, `/api/public/v1${p}`, c, h);
+const config = (c) => chiama("POST", "/__prova/config", c);
+const JPG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3, 4]);
+const EMAIL = "cliente.prova@example.test";
+
+beforeAll(async () => {
+  const porta = await new Promise((ok) => {
+    const s = net.createServer().listen(0, "127.0.0.1", () => {
+      const { port } = s.address();
+      s.close(() => ok(port));
+    });
+  });
+  base = `http://localhost:${porta}`;
+  figlio = spawn(process.execPath, [path.resolve(import.meta.dirname, "gestionale-finto.mjs")], { env: { ...process.env, PORT_FINTO: String(porta), WERENT_API_KEY: "wr_prova_chiave-finta" }, stdio: "ignore" });
+  for (let i = 0; i < 100; i++) {
+    if (await fetch(`${base}/__prova/stato`).then((r) => r.ok, () => false)) return;
+    await new Promise((ok) => setTimeout(ok, 100));
+  }
+  throw new Error("il gestionale finto non parte");
+}, 20_000);
+afterAll(() => figlio?.kill());
+beforeEach(() => chiama("POST", "/__prova/azzera"));
+
+async function entra() {
+  await api("POST", "/member/codice", { email: EMAIL });
+  const { j } = await chiama("GET", `/__prova/codice?email=${EMAIL}`);
+  const r = await api("POST", "/member/codice/verifica", { email: EMAIL, code: j.code });
+  return { "x-member-token": r.j.session };
+}
+async function checkin() {
+  const h = await entra();
+  const { j } = await api("GET", "/member/rentals?lang=it", undefined, h);
+  const u = new URL(j.rentals.find((r) => r.checkinUrl).checkinUrl);
+  return { p: u.pathname, t: u.searchParams.get("t") };
+}
+const PERSONA = { firstName: "Persona", lastName: "Di Prova", birthDate: "1990-01-01", licenseNumber: "PROVA12345", licenseCountry: "IT", licenseIssuedBy: "Ufficio di prova", licenseExpiresOn: "2035-01-01", idDocumentType: "Passaporto", idDocumentNumber: "AA00000", idDocumentExpiresOn: "2035-01-01" };
+
+it("chiave di prova: password, reimposta, profilo e documenti in sola lettura; le letture restano", async () => {
+  const h = await entra();
+  await config({ siteTest: true });
+  for (const r of [
+    await api("POST", "/member/password", { password: "frase lunga di prova" }, h),
+    await api("POST", "/member/password/reimposta", { email: EMAIL, code: "000000", password: "frase lunga di prova" }),
+    await api("PATCH", "/member/profilo", { city: "Olbia" }, h),
+    await api("POST", "/member/documenti?kind=patente_fronte", JPG, h),
+  ])
+    expect([r.status, r.j.error]).toEqual([409, "site_test_member_write"]);
+  expect((await api("GET", "/member/profilo", undefined, h)).status).toBe(200);
+});
+
+it("limite giornaliero dei file: codice dei tentativi, messaggio «caricamenti oggi»", async () => {
+  const h = await entra();
+  await config({ caricamentiMax: 1 });
+  expect((await api("POST", "/member/documenti?kind=patente_fronte", JPG, h)).status).toBe(201);
+  const r = await api("POST", "/member/documenti?kind=patente_retro", JPG, h);
+  expect([r.status, r.j.error]).toEqual([429, "too_many_attempts"]);
+  expect(r.j.message).toMatch(/caricamenti oggi/);
+});
+
+it("conducente: `saved` dice i nomi e un facoltativo vuoto non cancella", async () => {
+  const { p, t } = await checkin();
+  let r = await api("PUT", `${p}/conducenti/1`, { t, ...PERSONA, phone: "+39 000 000 0100" });
+  expect(r.j.drivers[0].saved).toEqual(["phone"]);
+  expect(r.j.drivers[0].phone).toBeUndefined();
+  r = await api("PUT", `${p}/conducenti/1`, { t, ...PERSONA, phone: null, birthPlace: "Cagliari" });
+  expect(r.j.drivers[0].saved).toEqual(["birthPlace", "phone"]);
+});
+
+it("condizioni: versione cambiata, versione giusta, non pubblicate", async () => {
+  const { p, t } = await checkin();
+  await api("PUT", `${p}/conducenti/1`, { t, ...PERSONA });
+  for (const k of ["patente_fronte", "patente_retro", "documento_fronte", "documento_retro"]) expect((await api("POST", `${p}/documenti?t=${t}&n=1&kind=${k}`, JPG)).status).toBe(201);
+  const { j } = await api("GET", `${p}?t=${t}`);
+  const firma = { t, name: "Persona Di Prova", accept: true, acceptances: Object.fromEntries(j.terms.declarations.map((d) => [d.key, true])), termsVersion: j.terms.version };
+  await config({ versioneCondizioni: "1.0-prova" });
+  let r = await api("POST", `${p}/firma`, firma);
+  expect([r.status, r.j.error]).toEqual([409, "terms_changed"]);
+  await config({ condizioni: false });
+  expect((await api("GET", `${p}?t=${t}`)).j.terms).toBeNull();
+  r = await api("POST", `${p}/firma`, firma);
+  expect([r.status, r.j.error]).toEqual([409, "no_legal_text"]);
+  await config({ condizioni: true });
+  r = await api("POST", `${p}/firma`, { ...firma, termsVersion: "1.0-prova" });
+  expect(r.j.signature.termsVersion).toBe("condizioni_breve@1.0-prova");
+});

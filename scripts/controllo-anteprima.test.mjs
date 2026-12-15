@@ -62,6 +62,42 @@ async function ps(impostazioni, corpo) {
 
 const suWindows = process.platform === "win32";
 
+// (revisione del 15/12/2026, B7) Lettura della versione online con un comando finto: mai Cloudflare.
+const bloccoVersione = testo.slice(testo.indexOf("# --- inizio lettura della versione online"), testo.indexOf("# --- fine lettura della versione online"));
+const ID = "0a1b2c3d-0000-4000-8000-00000000abcd";
+describe.skipIf(!suWindows)("versione online prima del deploy", () => {
+  const leggi = (rc, out) => `$script:n = 0; function Passo($a, $b) { $script:n++; return @{ rc = ${rc}; out = '${out}' } }
+    $v = VersioneOnline; "$($v.esito)|$($v.id)|$($v.motivo)|$($script:n)"`;
+  it("trovata, nessuna solo se Cloudflare lo dice, altrimenti fallita dopo 3 tentativi", async () => {
+    const righe = await ps(
+      `$Nome = "werent-anteprima"\n${bloccoVersione}\n$PausaVersioneS = 0`,
+      [
+        leggi(0, `avviso {"versions":[{"version_id":"11111111-0000-4000-8000-000000000000","percentage":10},{"version_id":"${ID}","percentage":90}]}`.replace("avviso ", "")),
+        leggi(1, "This Worker does not exist on your account. [code: 10007]"),
+        leggi(1, "The Worker werent-anteprima has no deployments."),
+        leggi(1, "fetch failed"),
+        leggi(1, "Authentication error [code: 10000]"),
+        leggi(0, "risposta senza json"),
+        leggi(0, `{"versions":[]}`),
+      ].join("\n"),
+    );
+    expect(righe).toEqual([
+      `trovata|${ID}||1`,
+      "nessuna|||1",
+      "nessuna|||1",
+      "fallita||comando non riuscito (codice 1), 3 tentativi|3",
+      "fallita||comando non riuscito (codice 1), 3 tentativi|3",
+      "fallita||risposta illeggibile, 3 tentativi|3",
+      "fallita||risposta senza una versione, 3 tentativi|3",
+    ]);
+  }, 60_000);
+  it("lettura fallita: ci si ferma prima di pubblicare", () => {
+    const ferma = testo.indexOf('if ($letta.esito -eq "fallita") { Esci 1');
+    expect(ferma).toBeGreaterThan(0);
+    expect(ferma).toBeLessThan(testo.indexOf('Passo "deploy dell\'anteprima"'));
+  });
+});
+
 describe.skipIf(!suWindows)("controllo dell'anteprima dopo il deploy", () => {
   it("chiusa: 302 all'accesso del gestionale o 403 anteprima-riservata; QUALUNQUE 2xx è APERTA", async () => {
     const righe = await ps(

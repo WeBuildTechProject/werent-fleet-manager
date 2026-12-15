@@ -20,6 +20,8 @@ import { CODICI_LINGUA } from "@/i18n/lingue";
 import { allow, clientIp } from "@/lib/antispam.server";
 import { WerentApiError, werentApi } from "@/lib/werent-api.server";
 
+import { ANTEPRIMA_SCADUTA } from "./chiamate";
+
 /** Nome del cookie della sessione: `__Host-` = solo https, solo questo dominio, percorso «/». */
 export const COOKIE_AREA = "__Host-werent_area";
 const GIORNI_SESSIONE = 30;
@@ -94,12 +96,17 @@ export const ERRORI_AREA = [
   "invalid_file_type",
   "file_too_large",
   "not_found",
+  "checkin_not_found",
   "link_expired",
   "checkin_closed",
   "site_test_checkin",
   "checkin_incomplete",
   "acceptance_required",
   "no_legal_text",
+  "terms_changed",
+  "site_test_member_write",
+  "too_many_uploads",
+  ANTEPRIMA_SCADUTA,
   "driver_missing",
   "driver_troppo_giovane",
   "driver_troppo_anziano",
@@ -122,9 +129,23 @@ export function codiceErrore(codice: string | null | undefined, status = 0): Cod
   if (status >= 500 || codice === "not_configured") return "unreachable";
   return "generico";
 }
-export function chiaveErroreArea(codice: string): string {
+/**
+ * Chiave del testo di un errore. (revisione del 15/12/2026, M1) `not_found` nell'area è una fattura o una scheda che non
+ * c'è; nel check-in è la prenotazione del link: due testi distinti.
+ */
+export function chiaveErroreArea(codice: string, dove: "area" | "checkin" = "area"): string {
   const c = codiceErrore(codice);
-  return `sito.errori.${c}`;
+  return `sito.errori.${dove === "checkin" && c === "not_found" ? "checkin_not_found" : c}`;
+}
+
+/**
+ * Errori dei caricamenti. (revisione del 15/12/2026, B3) Il limite giornaliero (20 file per cliente) arriva dal
+ * gestionale con lo stesso codice dei tentativi ogni 15 minuti, `429 too_many_attempts`: lo distingue solo il messaggio
+ * («Troppi caricamenti oggi…»). Se un giorno il gestionale manderà `too_many_uploads`, vale quello.
+ */
+export function codiceErroreCaricamento(codice: string | null | undefined, status: number, messaggio: string): CodiceErrore {
+  if (status === 429 && codice === "too_many_attempts" && /caricament/i.test(messaggio)) return "too_many_uploads";
+  return codiceErrore(codice, status);
 }
 
 export type EsitoArea<T> = { ok: true; data: T } | { ok: false; code: CodiceErrore };
@@ -192,6 +213,11 @@ export function sessioneDaRichiesta(request: Request): string | null {
 /* ------------------------------------------------------------------ schemi comuni */
 
 const emailCampo = z.string().trim().toLowerCase().email().max(200);
+/**
+ * (revisione del 15/12/2026, B2) Stesso controllo del server anche nel modulo: con uno più largo un indirizzo sbagliato
+ * partiva e tornava come «non riusciamo a raggiungere il sistema».
+ */
+export const emailValida = (v: string): boolean => emailCampo.safeParse(v).success;
 const codiceCampo = z.string().trim().regex(/^\d{6}$/);
 const gettoneTurnstile = z.string().max(4096).nullish();
 const trappola = z.string().max(200).nullish();
@@ -283,14 +309,19 @@ export const areaReimpostaPassword = createServerFn({ method: "POST" })
     }
   });
 
-/** Impostare o cambiare la password da dentro l'area: il gestionale chiude le altre sessioni e ne dà una nuova. */
+/**
+ * Impostare o cambiare la password da dentro l'area: il gestionale chiude tutte le sessioni e ne dà una nuova. (revisione
+ * del 15/12/2026, B1) Se la sessione nuova non arriva o non è valida, la password è cambiata ma quella del cookie non vale
+ * più: si toglie e la pagina chiede di rientrare (`rientra`).
+ */
 export const areaImpostaPassword = createServerFn({ method: "POST" })
   .inputValidator((input: unknown) => z.object({ password: passwordNuova, currentPassword: z.string().min(1).max(200).nullish() }).parse(input))
   .handler(async ({ data }) =>
     conSessione(async (token) => {
       const r = await werentApi<{ session?: unknown }>("POST", "/member/password", { password: data.password, ...(data.currentPassword ? { currentPassword: data.currentPassword } : {}) }, { "x-member-token": token });
-      salvaSessione(r?.session);
-      return { cambiata: true as const };
+      const entrato = salvaSessione(r?.session);
+      if (!entrato) togliSessione();
+      return { cambiata: true as const, rientra: !entrato };
     }),
   );
 
@@ -555,18 +586,22 @@ export const areaFatture = createServerFn({ method: "POST" }).handler(async () =
   conSessione(async (token) => (await werentApi<{ invoices: AreaFattura[] }>("GET", "/member/invoices", undefined, { "x-member-token": token })).invoices ?? []),
 );
 
-/** Uscita: il gestionale invalida la sessione su tutti i dispositivi; il cookie si toglie comunque. */
-export const areaEsci = createServerFn({ method: "POST" }).handler(async (): Promise<EsitoArea<{ uscito: true }>> => {
+/**
+ * Uscita: il cookie di questo dispositivo si toglie sempre; `ovunque` è vero solo se il gestionale ha confermato di aver
+ * chiuso tutte le sessioni. (revisione del 15/12/2026, M5) Prima si diceva «su tutti i dispositivi» anche quando il
+ * gestionale non aveva risposto o la sessione era già scaduta.
+ */
+export const areaEsci = createServerFn({ method: "POST" }).handler(async (): Promise<{ ok: true; data: { ovunque: boolean } }> => {
   const token = sessione();
   togliSessione();
-  if (token) {
-    try {
-      await werentApi("POST", "/member/logout", undefined, { "x-member-token": token });
-    } catch {
-      // Sessione già scaduta o gestionale che non risponde: il cookie è tolto lo stesso.
-    }
+  if (!token) return { ok: true, data: { ovunque: false } };
+  try {
+    await werentApi("POST", "/member/logout", undefined, { "x-member-token": token });
+    return { ok: true, data: { ovunque: true } };
+  } catch (e) {
+    console.warn("area: uscita non confermata dal gestionale", e instanceof WerentApiError ? e.code : "errore");
+    return { ok: true, data: { ovunque: false } };
   }
-  return { ok: true, data: { uscito: true } };
 });
 
 /* ------------------------------------------------------------------ vecchio link per email (resta per i link già mandati) */

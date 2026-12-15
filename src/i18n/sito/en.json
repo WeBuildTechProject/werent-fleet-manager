@@ -706,7 +706,8 @@
   "sito.errori.passkey_exists": "This device already has a passkey for your account.",
   "sito.errori.invalid_file_type": "Format not allowed: upload a JPEG, PNG or PDF file.",
   "sito.errori.file_too_large": "File too large: 10 MB at most.",
-  "sito.errori.not_found": "We cannot find the booking for this link. Ask for a new link from Manage booking.",
+  "sito.errori.not_found": "We cannot find what you asked for: reload the page. If the problem continues, contact us.",
+  "sito.errori.checkin_not_found": "We cannot find the booking for this link. Ask for a new link from Manage booking.",
   "sito.errori.checkin_closed": "Online check-in for this booking is closed: we will complete it together at the desk.",
   "sito.errori.site_test_checkin": "This is the site preview: online check-in cannot be tried with test bookings.",
   "sito.errori.checkin_incomplete": "First complete the drivers and the photos of all documents.",
@@ -717,5 +718,15 @@
   "sito.errori.driver_troppo_anziano": "The driver is above the maximum age for this rental. Contact us for other options.",
   "sito.errori.driver_patente_scaduta": "The driving licence is expired on the pick-up date: a valid licence is required.",
   "sito.errori.driver_documento_scaduto": "The ID document is expired on the pick-up date: a valid document is required.",
-  "sito.errori.invalid_driver": "We cannot save this driver: check the details or contact us."
+  "sito.errori.invalid_driver": "We cannot save this driver: check the details or contact us.",
+  "sito.errori.site_test_member_write": "This is the site preview: from the preview you can only view your area. Password, profile and documents cannot be changed.",
+  "sito.errori.terms_changed": "The rental terms changed while you were reading them. Read the current version above again and accept it.",
+  "sito.errori.too_many_uploads": "You have reached the maximum number of files for today: try again tomorrow or bring the documents to the desk.",
+  "sito.errori.anteprima_scaduta": "Your access to the preview has expired: reload the page to sign in again.",
+  "sito.checkin.gia_salvato": "Already saved: leave blank to keep it.",
+  "sito.checkin.condizioni_al_banco": "The rental terms cannot be accepted on the site yet: you will read and accept them at the desk, at pick-up. Here we only need the drivers' details and the photos of the documents.",
+  "sito.checkin.passo_al_banco": "At the desk",
+  "sito.accedi.uscito_qui": "You have signed out on this device. We could not confirm the sign-out on your other devices: to sign out everywhere, sign in again and press Sign out.",
+  "sito.area.esci_errore": "We could not sign you out: you are still signed in. Try again shortly.",
+  "sito.sicurezza.password_rientra": "Password saved. To continue, sign in again with the new password."
 }
