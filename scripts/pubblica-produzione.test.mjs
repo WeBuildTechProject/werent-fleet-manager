@@ -1,8 +1,8 @@
 // Prova di deploy/pubblica-produzione.ps1 senza Cloudflare: si copia lo script in una cartella temporanea e OGNI comando
 // esterno (wrangler, npm, tsc, node) diventa «finto», un programma locale che tiene in un file la versione «online».
 // La copia non contiene più il nome del comando vero (controllato qui sotto): non può pubblicare niente.
-import { execFile, execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { execFile, execFileSync, spawn } from "node:child_process";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import http from "node:http";
 import os from "node:os";
 import path from "node:path";
@@ -19,6 +19,10 @@ const a = process.argv.slice(2).join(" ");
 const s = JSON.parse(readFileSync("stato.json", "utf8"));
 const salva = () => writeFileSync("stato.json", JSON.stringify(s));
 appendFileSync("comandi.log", a + "\\n");
+// Lavoro lento a un passo scelto, per chiudere chi lancia (o il lavoro) a meta'.
+const dorme = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+if (s.lentoCi && a.startsWith("npm ci")) dorme(s.lentoCi);
+if (s.lento && a.startsWith("cf deploy ")) dorme(s.lento);
 if (a.startsWith("cf deployments status")) console.log("avviso\\n" + JSON.stringify({ versions: [{ version_id: s.online, percentage: 100 }] }));
 else if (a.startsWith("cf secret list")) console.log(JSON.stringify(s.segreti.map((name) => ({ name, type: "secret_text" })), null, 2));
 else if (a.startsWith("cf deploy ")) {
@@ -34,6 +38,7 @@ else if (a.startsWith("cf deploy ")) {
     routes: [{ pattern: "www.werentsrl.com/*" }, { pattern: "werentsrl.com/*" }], assets: { binding: "ASSETS" }, vars: { ALTRA: "x" } }));
 } else if (/prova-produzione\\.mjs http/.test(a)) process.exit(s.prove ?? 0);
 else if (a.includes("controlla-approvazioni")) process.exit(s.bozze ? 1 : 0);
+else if (a.includes("controlla-id-pubblici")) { console.log(s.idDiversi ? "identificativi pubblici DIVERSI dal repository: Analytics G-ALTRO" : "identificativi pubblici: come nel repository"); process.exit(s.idDiversi ? 1 : 0); }
 else if (a.includes("conversione-ads")) console.log("conversione Ads: " + (s.ads ?? "spenta"));
 `;
 
@@ -84,7 +89,7 @@ beforeEach(() => {
   git("commit", "-m", "prova");
   writeFileSync(path.join(dir, "comandi.log"), "");
 });
-afterEach(() => rmSync(dir, { recursive: true, force: true }));
+afterEach(() => rmSync(dir, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 }));
 
 const lancia = (...opzioni) =>
   new Promise((ok) =>
@@ -95,6 +100,27 @@ const lancia = (...opzioni) =>
       (err, out, errOut) => ok({ rc: err ? err.code : 0, out: out + errOut }),
     ),
   );
+
+/** Chi lancia, come processo a parte (per poterlo chiudere a meta'). */
+const avvia = (...opzioni) => {
+  const p = spawn("powershell", ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", path.join(dir, "deploy/pubblica-produzione.ps1"), ...opzioni], { cwd: dir });
+  let out = "";
+  p.stdout.on("data", (d) => (out += d));
+  p.stderr.on("data", (d) => (out += d));
+  const fine = new Promise((ok) => p.on("exit", (rc) => ok({ rc, out })));
+  return { p, fine, out: () => out };
+};
+const chiudiAlbero = (pid) => execFileSync("taskkill", ["/PID", String(pid), "/T", "/F"], { stdio: "ignore" });
+const blocco = () => path.join(dir, "deploy/lavoro-produzione-in-corso.log");
+const registroLavoro = () => {
+  const f = readdirSync(path.join(dir, "deploy")).filter((n) => /^lavoro-produzione-\d/.test(n)).sort().at(-1);
+  return f ? readFileSync(path.join(dir, "deploy", f), "latin1") : "";
+};
+const aspetta = async (cond, ms = 60_000) => {
+  for (const fine = Date.now() + ms; Date.now() < fine; await new Promise((ok) => setTimeout(ok, 250))) if (cond()) return;
+  throw new Error("tempo scaduto");
+};
+const commitPieno = () => execFileSync("git", ["rev-parse", "HEAD"], { cwd: dir }).toString().trim();
 
 describe.skipIf(process.platform !== "win32")("pubblica-produzione.ps1", { timeout: 120_000 }, () => {
   it("-Prova: controlla tutto e non pubblica", async () => {
@@ -148,6 +174,9 @@ describe.skipIf(process.platform !== "win32")("pubblica-produzione.ps1", { timeo
     imposta();
     const r = await lancia();
     expect(r.out).toContain("sito NUOVO pubblicato e provato");
+    expect(r.out).toContain("Pubblicato e provato: online c'e' il sito nuovo.");
+    // Hash completo del commit all'inizio e alla fine.
+    expect(r.out.split(`commit: ${commitPieno()}`).length).toBe(3);
     expect(r.rc).toBe(0);
     expect(stato().online).toBe(NUOVA);
     expect((await lancia("-TornaIndietro", "-Prova")).out).toMatch(new RegExp(`${VECCHIA}[^]*circa 15 minuti`));
@@ -164,6 +193,7 @@ describe.skipIf(process.platform !== "win32")("pubblica-produzione.ps1", { timeo
     const r = await lancia();
     expect(r.rc).toBe(3);
     expect(r.out).toMatch(new RegExp(`ESITO 3 : ${motivo}`));
+    expect(r.out).toContain("Tornato da solo al sito vecchio");
     expect(stato().online).toBe(VECCHIA);
   });
 
@@ -183,11 +213,14 @@ describe.skipIf(process.platform !== "win32")("pubblica-produzione.ps1", { timeo
 
   it("deploy non riuscito: 2; ritorno non riuscito: 4", async () => {
     imposta({ deployRotto: true });
-    expect((await lancia()).rc).toBe(2);
+    const due = await lancia();
+    expect(due.rc).toBe(2);
+    expect(due.out).toContain("Online c'e' ancora il sito vecchio");
     imposta({ prove: 1, ritornoRotto: 3 });
     const r = await lancia();
     expect(r.rc).toBe(4);
     expect(r.out).toContain("URGENTE");
+    expect(r.out).toContain("NON e' riuscito a tornare indietro: lanciare subito powershell -ExecutionPolicy Bypass -File ..\\werent-site\\deploy\\pubblica-produzione.ps1 -TornaIndietro");
     expect(comandi().match(/cf rollback/g)).toHaveLength(3);
     // Dopo un esito 4 non si pubblica finché un ritorno non riesce.
     imposta({ online: NUOVA });
@@ -243,6 +276,71 @@ describe.skipIf(process.platform !== "win32")("pubblica-produzione.ps1", { timeo
     expect(comandi()).not.toContain("cf deploy ");
     expect((await lancia("-Versione", VECCHIA)).rc).toBe(0);
     expect((await lancia("-TornaIndietro", "-SitoVecchio")).rc).toBe(0);
+    expect(stato().online).toBe(VECCHIA);
+  });
+  it("identificativi di Google diversi da quelli del repository: niente pubblicato", async () => {
+    imposta({ idDiversi: true });
+    const r = await lancia();
+    expect(r.rc).toBe(1);
+    expect(r.out).toContain("identificativi pubblici diversi da quelli del repository");
+    expect(comandi()).not.toContain("cf deploy ");
+  });
+
+  it("chi lancia viene chiuso a meta' (dopo il deploy): il lavoro va avanti fino all'esito", async () => {
+    imposta({ lento: 5_000 });
+    const a = avvia();
+    await aspetta(() => registroLavoro().includes("deploy su Cloudflare"));
+    chiudiAlbero(a.p.pid);
+    await a.fine;
+    expect(a.out()).toContain("registro del lavoro:");
+    await aspetta(() => /^ESITO 0\s*$/m.test(registroLavoro()), 90_000);
+    expect(stato().online).toBe(NUOVA);
+    await aspetta(() => !existsSync(blocco()));
+    expect(comandi()).toContain("prova-produzione.mjs http");
+  });
+
+  it("due lanci insieme: il secondo segue il primo, un solo deploy", async () => {
+    imposta({ lento: 4_000 });
+    const a = avvia();
+    await aspetta(() => existsSync(blocco()) && registroLavoro().length > 0);
+    const b = await lancia();
+    const ra = await a.fine;
+    expect([ra.rc, b.rc]).toEqual([0, 0]);
+    expect(b.out).toContain("C'e' gia' un lavoro in corso");
+    expect(b.out).toContain("ESITO 0 : sito NUOVO pubblicato e provato");
+    expect(comandi().match(/cf deploy /g)).toHaveLength(1);
+  });
+
+  it("blocco di un processo che non c'e' piu': non vale", async () => {
+    imposta();
+    writeFileSync(blocco(), JSON.stringify({ pid: 999_999, inizio: "2026-01-01T00:00:00", registro: "x.log", modo: "pubblica", commit: "x" }));
+    const r = await lancia();
+    expect(r.rc).toBe(0);
+    expect(r.out).not.toContain("lavoro in corso");
+  });
+
+  it("lavoro morto senza esito dopo il deploy: 4, fermo e comando del ritorno", async () => {
+    imposta({ lento: 60_000 });
+    const a = avvia();
+    await aspetta(() => registroLavoro().includes("deploy su Cloudflare"));
+    chiudiAlbero(JSON.parse(readFileSync(blocco(), "utf8")).pid);
+    const r = await a.fine;
+    expect(r.rc).toBe(4);
+    expect(r.out).toContain("SENZA ESITO");
+    expect(r.out).toContain("pubblica-produzione.ps1 -TornaIndietro");
+    expect(existsSync(path.join(dir, "deploy/fermo-produzione.log"))).toBe(true);
+    expect(existsSync(blocco())).toBe(false);
+  });
+
+  it("lavoro morto senza esito prima di toccare il sito: 1, online il sito vecchio", async () => {
+    imposta({ lentoCi: 60_000 });
+    const a = avvia();
+    await aspetta(() => registroLavoro().includes("npm ci"));
+    chiudiAlbero(JSON.parse(readFileSync(blocco(), "utf8")).pid);
+    const r = await a.fine;
+    expect(r.rc).toBe(1);
+    expect(r.out).toContain("Online c'e' ancora il sito vecchio");
+    expect(existsSync(path.join(dir, "deploy/fermo-produzione.log"))).toBe(false);
     expect(stato().online).toBe(VECCHIA);
   });
 });

@@ -25,12 +25,22 @@
 # Esito: 0 pubblicato e provato (o prova / ritorno riusciti); 1 fermo prima di toccare il sito; 2 deploy non riuscito;
 # 3 prove fallite e TORNATO INDIETRO (STOP); 4 prove fallite e ritorno non riuscito (URGENTE). Dopo un esito 4 non si
 # pubblica piu' finche' un -TornaIndietro non riesce (segno in deploy\fermo-produzione.log).
+# LAVORO STACCATO (revisione finale del 16/12/2026): il comando di sempre non fa il lavoro da se', lo avvia in un processo
+# fuori dal proprio albero (Win32_Process.Create), che scrive tutto in deploy\lavoro-produzione-<data e ora>.log e finisce
+# con la riga "ESITO <codice>". Chi ha lanciato mostra quel registro man mano ed esce con lo stesso codice; se viene chiuso
+# (su questo PC un comando lanciato da Claude puo' essere chiuso dopo 10 minuti), il lavoro va avanti fino in fondo,
+# ritorno indietro compreso. Mai due lavori insieme: deploy\lavoro-produzione-in-corso.log tiene il numero del processo;
+# se c'e' gia' un lavoro vivo, il comando segue il suo registro invece di partire da capo. Lavoro morto senza ESITO: se
+# aveva gia' toccato il sito, esito 4 e il comando del ritorno; altrimenti esito 1. -Lavoro e -RegistroLavoro sono
+# interni: li mette solo questo script.
 param(
   [switch]$Prova,
   [switch]$TornaIndietro,
   [switch]$SitoVecchio,
   [string]$Versione = "",
-  [switch]$PrenotazioniSpente
+  [switch]$PrenotazioniSpente,
+  [switch]$Lavoro,
+  [string]$RegistroLavoro = ""
 )
 $ErrorActionPreference = "Stop"
 $Scadenza = [DateTimeOffset]::Parse("2027-01-31T23:59:00+01:00")
@@ -45,6 +55,8 @@ $Registro = Join-Path (Get-Location) "deploy\rilasci-sito.log"
 $Ritorno = Join-Path (Get-Location) "deploy\ritorno-produzione.log"
 # C'e' dopo un esito 4: online potrebbe esserci una versione rotta.
 $Fermo = Join-Path (Get-Location) "deploy\fermo-produzione.log"
+$Blocco = Join-Path (Get-Location) "deploy\lavoro-produzione-in-corso.log"
+$ComandoRitorno = "powershell -ExecutionPolicy Bypass -File ..\werent-site\deploy\pubblica-produzione.ps1 -TornaIndietro"
 $Avviso = "PRIMA del ritorno: spegnere le prenotazioni online nel gestionale e aspettare circa 15 minuti (chi sta pagando troverebbe il sito di prima, senza pagina di esito)."
 
 function Annota([string]$riga) {
@@ -56,6 +68,12 @@ function Esci([int]$codice, [string]$motivo) {
   if ($codice -eq 4) { [IO.File]::WriteAllText($Fermo, "$(Get-Date -Format 'dd/MM/yyyy HH:mm:ss')  $motivo", [Text.UTF8Encoding]::new($false)) }
   Annota "ESITO $codice : $motivo"
   Write-Host "ESITO $codice : $motivo" -ForegroundColor $(if ($codice -eq 0) { "Green" } else { "Red" })
+  if ($Lavoro) {
+    # Il blocco si toglie solo se e' ancora quello di questo lavoro; poi l'ultima riga del registro, che legge chi ha lanciato.
+    $b = LeggiBloccoGrezzo
+    if ($b -and "$($b.registro)" -eq $RegistroLavoro) { Remove-Item -Force -ErrorAction SilentlyContinue $Blocco }
+    Write-Host "ESITO $codice"
+  }
   exit $codice
 }
 function GitOk([string[]]$a) {
@@ -117,6 +135,146 @@ function Torna([string]$id) {
   return $false
 }
 
+# ---------------------------------------------------------------- lavoro staccato (chi lancia avvia e segue)
+# Blocco: {pid, inizio, registro, modo, commit}. Vale solo se il processo con quel numero e quell'ora d'avvio esiste ancora.
+function LeggiBloccoGrezzo {
+  # Appena creato il file puo' essere ancora vuoto: si riprova per qualche secondo prima di dirlo illeggibile.
+  for ($i = 0; $i -lt 10; $i++) {
+    if (-not (Test-Path $Blocco)) { return $null }
+    try {
+      $t = [IO.File]::ReadAllText($Blocco)
+      if ($t.Trim()) { return ($t | ConvertFrom-Json) }
+    } catch { }
+    $f = Get-Item $Blocco -ErrorAction SilentlyContinue
+    if (-not $f -or ((Get-Date) - $f.LastWriteTime).TotalSeconds -gt 10) { return $null }
+    Start-Sleep -Milliseconds 500
+  }
+  return $null
+}
+function Vivo($b) {
+  if (-not $b -or -not $b.pid) { return $false }
+  $p = Get-Process -Id ([int]$b.pid) -ErrorAction SilentlyContinue
+  if (-not $p) { return $false }
+  # Un numero di processo si ricicla: deve tornare anche l'ora d'avvio.
+  try { return ($p.StartTime.ToString("o") -eq "$($b.inizio)") } catch { return $true }
+}
+function BloccoValido { $b = LeggiBloccoGrezzo; if (Vivo $b) { return $b }; return $null }
+function ScriviBlocco($dati) { [IO.File]::WriteAllText($Blocco, ($dati | ConvertTo-Json -Compress), [Text.UTF8Encoding]::new($false)) }
+# Mostra il registro del lavoro man mano; torna il codice della riga "ESITO <n>", o $null se il lavoro e' morto senza.
+function Segui($b) {
+  $codifica = [Text.Encoding]::GetEncoding([Globalization.CultureInfo]::CurrentCulture.TextInfo.OEMCodePage)
+  $pos = 0; $resto = ""
+  while ($true) {
+    $vivo = Vivo $b
+    $nuovo = ""
+    if (Test-Path $b.registro) {
+      $fs = [IO.File]::Open($b.registro, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::ReadWrite -bor [IO.FileShare]::Delete)
+      try {
+        [void]$fs.Seek($pos, [IO.SeekOrigin]::Begin)
+        $buf = New-Object byte[] ($fs.Length - $pos)
+        $letti = $fs.Read($buf, 0, $buf.Length)
+        $pos += $letti
+        $nuovo = $codifica.GetString($buf, 0, $letti)
+      } finally { $fs.Dispose() }
+    }
+    $righe = ($resto + $nuovo) -split "`n"
+    $resto = $righe[-1]
+    $complete = @($righe | Select-Object -SkipLast 1)
+    if (-not $vivo -and $resto) { $complete += $resto; $resto = "" }
+    foreach ($riga in $complete) {
+      $riga = $riga.TrimEnd("`r")
+      Write-Host $riga
+      if ($riga -match '^ESITO (\d+)\s*$') { return [int]$Matches[1] }
+    }
+    if (-not $vivo) { return $null }
+    Start-Sleep -Milliseconds 500
+  }
+}
+function Spiega([string]$modo, [int]$codice) {
+  $urgente = "NON e' riuscito a tornare indietro: lanciare subito $ComandoRitorno"
+  switch ($modo) {
+    "prova" { return $(if ($codice -eq 0) { "Prova riuscita: niente pubblicato, online c'e' ancora il sito vecchio." } else { "Prova non riuscita: niente pubblicato, online c'e' ancora il sito vecchio." }) }
+    "ritorno" { return $(switch ($codice) { 0 { "Ritorno riuscito: online c'e' la versione scelta." } 4 { $urgente } default { "Ritorno non fatto: online non e' cambiato niente." } }) }
+    default { return $(switch ($codice) { 0 { "Pubblicato e provato: online c'e' il sito nuovo." } 3 { "Tornato da solo al sito vecchio: la versione nuova non andava, online c'e' quella di prima." } 4 { $urgente } default { "Online c'e' ancora il sito vecchio: non e' cambiato niente." } }) }
+  }
+}
+
+if (-not $Lavoro) {
+  $modo = if ($TornaIndietro) { "ritorno" } elseif ($Prova) { "prova" } else { "pubblica" }
+  $b = BloccoValido
+  if ($b) {
+    Write-Host "C'e' gia' un lavoro in corso (processo $($b.pid), $($b.modo)): seguo quello invece di partire da capo." -ForegroundColor Yellow
+  } else {
+    $ErrorActionPreference = "Continue"
+    $commitPieno = "$(& git rev-parse HEAD 2>$null)".Trim()
+    $ErrorActionPreference = "Stop"
+    $registroNuovo = Join-Path (Get-Location) "deploy\lavoro-produzione-$(Get-Date -Format 'yyyyMMdd-HHmmss-fff').log"
+    # Il blocco si prende PRIMA di avviare (CreateNew: uno solo ci riesce). Quello di un processo morto non vale.
+    $preso = $false
+    for ($t = 0; $t -lt 5 -and -not $preso -and -not $b; $t++) {
+      $b = BloccoValido
+      if ($b) { break }
+      $vecchio = if (Test-Path $Blocco) { [IO.File]::ReadAllText($Blocco) } else { $null }
+      if ($null -ne $vecchio) {
+        # Si toglie solo se e' ancora lo stesso blocco morto appena letto.
+        if ([IO.File]::ReadAllText($Blocco) -eq $vecchio) { Remove-Item -Force -ErrorAction SilentlyContinue $Blocco }
+      }
+      try {
+        $fs = [IO.File]::Open($Blocco, [IO.FileMode]::CreateNew, [IO.FileAccess]::Write)
+        $testo = [Text.UTF8Encoding]::new($false).GetBytes((@{ pid = $PID; inizio = (Get-Process -Id $PID).StartTime.ToString("o"); registro = $registroNuovo; modo = $modo; commit = $commitPieno } | ConvertTo-Json -Compress))
+        $fs.Write($testo, 0, $testo.Length); $fs.Dispose()
+        $preso = $true
+      } catch { Start-Sleep -Milliseconds (200 + (Get-Random -Maximum 400)) }
+    }
+    if ($b) {
+      Write-Host "C'e' gia' un lavoro in corso (processo $($b.pid), $($b.modo)): seguo quello invece di partire da capo." -ForegroundColor Yellow
+    } elseif (-not $preso) {
+      Write-Host "ESITO 1 : non riesco a prendere il blocco $Blocco. Online c'e' ancora il sito vecchio." -ForegroundColor Red
+      exit 1
+    } else {
+      $parti = @()
+      foreach ($k in @("Prova", "TornaIndietro", "SitoVecchio", "PrenotazioniSpente")) { if ((Get-Variable $k -ValueOnly)) { $parti += "-$k" } }
+      if ($Versione) { $parti += "-Versione `"$Versione`"" }
+      $riga = "cmd.exe /d /s /c `"powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File `"$PSCommandPath`" $($parti -join ' ') -Lavoro -RegistroLavoro `"$registroNuovo`" > `"$registroNuovo`" 2>&1`""
+      $avvio = New-CimInstance -CimClass (Get-CimClass -ClassName Win32_ProcessStartup) -Property @{ ShowWindow = [uint16]0 } -ClientOnly
+      $c = Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{ CommandLine = $riga; CurrentDirectory = (Get-Location).Path; ProcessStartupInformation = $avvio }
+      $p = if ($c.ReturnValue -eq 0) { Get-Process -Id ([int]$c.ProcessId) -ErrorAction SilentlyContinue } else { $null }
+      if (-not $p) {
+        Remove-Item -Force -ErrorAction SilentlyContinue $Blocco
+        Write-Host "ESITO 1 : il lavoro non e' partito (codice $($c.ReturnValue)). Online c'e' ancora il sito vecchio." -ForegroundColor Red
+        exit 1
+      }
+      $b = [pscustomobject]@{ pid = $p.Id; inizio = $p.StartTime.ToString("o"); registro = $registroNuovo; modo = $modo; commit = $commitPieno }
+      ScriviBlocco $b
+    }
+  }
+  Write-Host "commit: $($b.commit)"
+  Write-Host "registro del lavoro: $($b.registro)"
+  Write-Host "Se questa finestra si chiude il lavoro continua: rilanciando lo stesso comando si torna a seguirlo."
+  $codice = Segui $b
+  if ($null -eq $codice) {
+    $letto = if (Test-Path $b.registro) { [IO.File]::ReadAllText($b.registro) } else { "" }
+    $toccato = $b.modo -eq "ritorno" -or $letto -match "deploy su Cloudflare|ritorno alla versione"
+    $ultimo = LeggiBloccoGrezzo
+    if ($ultimo -and "$($ultimo.registro)" -eq "$($b.registro)") { Remove-Item -Force -ErrorAction SilentlyContinue $Blocco }
+    if ($toccato) {
+      $codice = 4
+      $motivo = "il lavoro si e' fermato SENZA ESITO dopo aver toccato il sito: online potrebbe esserci una versione non provata."
+      [IO.File]::WriteAllText($Fermo, "$(Get-Date -Format 'dd/MM/yyyy HH:mm:ss')  $motivo", [Text.UTF8Encoding]::new($false))
+      Annota "ESITO 4 : $motivo"
+      Write-Host "ESITO 4 : $motivo" -ForegroundColor Red
+      Write-Host "Lanciare subito: $ComandoRitorno" -ForegroundColor Red
+    } else {
+      $codice = 1
+      Annota "ESITO 1 : il lavoro si e' fermato senza esito prima di toccare il sito."
+      Write-Host "ESITO 1 : il lavoro si e' fermato senza esito prima di toccare il sito. Si puo' rilanciare." -ForegroundColor Red
+    }
+  }
+  Write-Host (Spiega $b.modo $codice) -ForegroundColor $(if ($codice -eq 0) { "Green" } else { "Red" })
+  Write-Host "commit: $($b.commit)"
+  exit $codice
+}
+
 # ---------------------------------------------------------------- ritorno indietro
 # Funziona da qualunque ramo e anche dopo la scadenza: serve nelle emergenze.
 if ($TornaIndietro) {
@@ -151,7 +309,7 @@ if ($sporchi) { Esci 1 "ci sono modifiche non committate:`n$sporchi" }
 $nuovi = GitOk @("ls-files", "--others", "--exclude-standard", "--", "src", "public")
 if ($nuovi) { Esci 1 "file non committati in src o public (finirebbero nel sito):`n$nuovi" }
 $commit = GitOk @("rev-parse", "HEAD")
-Annota "inizio $(if ($Prova) { 'PROVA' } else { 'pubblicazione' }) del sito NUOVO, commit $($commit.Substring(0, 7))"
+Annota "inizio $(if ($Prova) { 'PROVA' } else { 'pubblicazione' }) del sito NUOVO, commit $commit"
 
 $ap = Passo "testi approvati dal responsabile" "node scripts/controlla-approvazioni.mjs"
 $testiOk = $ap.rc -eq 0
@@ -199,6 +357,10 @@ Write-Host "  configurazione: $($c.name), $rotte, variabili $(@($c.vars.PSObject
 $r = Passo "conversione Google Ads" "node scripts/conversione-ads.mjs" 1
 $ads = if ($r.rc -eq 0 -and $r.out -match "conversione Ads: (.+)") { $Matches[1].Trim() } else { "non letta" }
 Annota "conversione Ads: $ads"
+# Identificativi pubblici (Analytics, Ads) uguali a quelli scritti nel repository: un file locale di variabili non deve
+# cambiarli. Quel file non si apre: si guarda solo la compilazione (scripts/controlla-id-pubblici.mjs).
+$r = Passo "identificativi pubblici di Google" "node scripts/controlla-id-pubblici.mjs .output" 2
+if ($r.rc -ne 0) { Esci 1 "identificativi pubblici diversi da quelli del repository: niente pubblicato.`n$($r.out)" }
 foreach ($p in @("prova-produzione", "prova-redirect", "prova-nonce")) {
   $r = Passo "prova sulla compilazione: $p" "node scripts/$p.mjs .output" 4
   if ($r.rc -ne 0) { Esci 1 "$p non riuscita: niente pubblicato.`n$($r.out)" }
@@ -255,7 +417,7 @@ if ($r.rc -ne 0) {
   Esci 4 "URGENTE: deploy a meta' e ritorno alla $prima non riuscito. Rilanciare con -TornaIndietro."
 }
 $nuova = if ($r.out -match "Current Version ID:\s*([0-9a-f-]{36})") { $Matches[1] } else { "(non letta)" }
-Annota "versione NUOVA: $nuova (commit $($commit.Substring(0, 7))); precedente: $prima"
+Annota "versione NUOVA: $nuova (commit $commit); precedente: $prima"
 
 $comando = "node scripts/prova-produzione.mjs $Sito" + $(if ($PrenotazioniSpente) { " --prenotazioni-spente-ok" } else { "" })
 # In tutto al massimo 5 minuti, poi si torna indietro.
@@ -269,7 +431,7 @@ for ($i = 1; $i -le 4; $i++) {
   if ($esito.rc -eq 0) { break }
 }
 if ($esito.rc -eq 0) {
-  Esci 0 "sito NUOVO pubblicato e provato: versione $nuova (commit $($commit.Substring(0, 7))), precedente $prima."
+  Esci 0 "sito NUOVO pubblicato e provato: versione $nuova (commit $commit), precedente $prima."
 }
 $causa = if ($esito.rc -eq 2) { "GESTIONALE NON PRONTO (il sito funziona, mancano chiave, prezzi o interruttori)" } else { "SITO ROTTO" }
 Annota "prove fallite: $causa`n$($esito.out)"
