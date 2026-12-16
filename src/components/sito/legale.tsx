@@ -3,8 +3,8 @@
  * accessibilità. Stessi indirizzi di prima (/privacy-policy, /cookie-policy, /termini-e-condizioni,
  * /condizioni-generali) più /accessibilita, in 9 lingue.
  * - Italiano: testo integrale dal gestionale (`GET /testi-legali/:tipo`, Markdown semplice). Se il gestionale non
- *   risponde: privacy da src/lib/privacy.ts; termini e condizioni con la sintesi del sito, detta come tale (16/12/2026:
- *   prima c'era l'archivio del sito vecchio, con regole superate); cookie e accessibilità dai testi del sito.
+ *   risponde: privacy, termini e condizioni con la sintesi del sito, detta come tale; cookie e accessibilità dai testi
+ *   del sito. Solo testi scritti nel codice, mai l'archivio esterno del sito vecchio (16/12/2026).
  * - Altre lingue: la sintesi del sito (`sito.legale.*`, allineata alle regole del gestionale, numeri da `/config`) e
  *   in evidenza «In caso di dubbio vale il testo italiano» con il collegamento.
  * - Riquadro «Bozza da approvare» finché un testo DEL SITO non è approvato, anche in pubblico (src/lib/sito/approvazioni.ts).
@@ -17,7 +17,6 @@ import { useLingua } from "@/i18n/contesto";
 import { percorsoInLingua } from "@/i18n/lingue";
 import { ambienteSito } from "@/lib/ambiente";
 import { company } from "@/lib/company";
-import { privacySections } from "@/lib/privacy";
 import { valoriAiuto, type Valori } from "@/lib/sito/aiuto";
 import { daApprovare, type TestoDelSito } from "@/lib/sito/approvazioni";
 import { dataLunga } from "@/lib/sito/formati";
@@ -127,10 +126,9 @@ export function RiquadroBozza({ testi, gestionale }: { testi: readonly TestoDelS
 }
 
 /**
- * Misurazione e provenienza dagli annunci, in parole semplici (decisione del responsabile del 14/12/2026, conferma
- * di quella del 06/11): tag di Google con Consent Mode v2 «avanzato» e consenso negato di partenza, nessun cookie
- * senza consenso; gclid e parametri UTM nella memoria della scheda, mandati con la prenotazione. Sta nella cookie
- * policy e nella privacy (anche sotto il testo integrale italiano, perché descrive il funzionamento del sito).
+ * Misurazione e provenienza dagli annunci, in parole semplici (decisione del responsabile del 16/12/2026, al posto di
+ * quella del 14/12): niente a Google e niente provenienza salvata senza consenso. Sta nella cookie policy e nella privacy
+ * (anche sotto il testo integrale italiano, perché descrive il funzionamento del sito: src/lib/tracking.tsx).
  */
 export function SezioneMisurazione({ livello = "h2" }: { livello?: "h2" | "h3" }) {
   const { t } = useLingua();
@@ -238,7 +236,7 @@ function SintesiPrivacy({ config }: { config: WConfig | null }) {
   // Le sezioni 1-6 sono quelle della demo (9 lingue); la prima, con i dati della società, è del sito (company.ts).
   const voci = [
     { titolo: t("sito.legale.privacy.titolare_t"), testo: t("sito.legale.privacy.titolare", valori) },
-    ...["01", "02", "03", "04", "05", "06"].map((n) => ({ titolo: t(`privacy.${n}.00`), testo: t(`privacy.${n}.01.00`) })),
+    ...["01", "02", "03", "04", "05", "06"].map((n) => ({ titolo: t(`privacy.${n}.00`), testo: t(`privacy.${n}.01.00`, valori) })),
   ].filter((x) => x.titolo && x.testo);
   return <Sezioni voci={voci} />;
 }
@@ -262,11 +260,13 @@ const RIGHE_COOKIE: { nome: string; tipo: "tecnico" | "misurazione" | "marketing
   { nome: "__Host-anteprima", tipo: "tecnico", chiave: "anteprima" },
   { nome: "__Host-werent_area", tipo: "tecnico", chiave: "area" },
   { nome: "werent-checkin:*", tipo: "tecnico", chiave: "checkin" },
-  { nome: "werent.lingua · wr_avviso_lingua · werent.attribution · werent.utm · werent.conversions", tipo: "tecnico", chiave: "sessione" },
+  { nome: "werent.lingua · wr_avviso_lingua", tipo: "tecnico", chiave: "sessione" },
   { nome: "werent.lang", tipo: "tecnico", chiave: "lingua" },
   { nome: "Cloudflare Turnstile", tipo: "tecnico", chiave: "turnstile" },
   { nome: "_ga · _ga_*", tipo: "misurazione", chiave: "ga" },
-  { nome: "_gcl_au · _gcl_aw", tipo: "marketing", chiave: "ads" },
+  { nome: "werent.conversions", tipo: "misurazione", chiave: "conversioni" },
+  { nome: "_gcl_au · _gcl_aw · _gcl_*", tipo: "marketing", chiave: "ads" },
+  { nome: "werent.attribution · werent.utm", tipo: "marketing", chiave: "provenienza" },
 ];
 
 function TestoCookie({ conIntro }: { conIntro: boolean }) {
@@ -303,7 +303,7 @@ function TestoCookie({ conIntro }: { conIntro: boolean }) {
                 </th>
                 <td>{t(`sito.cookie.tipo_${r.tipo}`)}</td>
                 <td>{t(`sito.cookie.r_${r.chiave}`)}</td>
-                <td>{t(`sito.cookie.d_${r.chiave}`)}</td>
+                <td>{t(`sito.cookie.d_${r.chiave === "conversioni" || r.chiave === "provenienza" ? "sessione" : r.chiave}`)}</td>
               </tr>
             ))}
           </tbody>
@@ -317,20 +317,6 @@ function TestoCookie({ conIntro }: { conIntro: boolean }) {
         </button>
       </p>
       <p>{t("sito.cookie.contatti", valori)}</p>
-    </div>
-  );
-}
-
-/** Privacy di prima (src/lib/privacy.ts, italiano): riserva se il gestionale non risponde. */
-function PrivacyDiPrima() {
-  return (
-    <div className="legale-testo">
-      {privacySections("it").map((s) => (
-        <Fragment key={s.heading}>
-          <h2>{s.heading}</h2>
-          <p>{s.body}</p>
-        </Fragment>
-      ))}
     </div>
   );
 }
@@ -380,8 +366,13 @@ export function PaginaLegale({
     testi = ["accessibilita"];
     corpo = <TestoAccessibilita />;
   } else if (italiano && tipo === "privacy") {
-    testi = ["privacy_riserva"];
-    corpo = <PrivacyDiPrima />;
+    testi = ["privacy_sintesi"];
+    corpo = (
+      <>
+        <NonDisponibile />
+        <SintesiPrivacy config={config} />
+      </>
+    );
   } else if (italiano) {
     testi = ["termini_sintesi"];
     corpo = (

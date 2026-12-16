@@ -9,6 +9,9 @@
 //   POST /paga {"sessione":"cs_…"}     il cliente paga sulla pagina finta di Stripe
 //   POST /interruttore {"chiave","valore"}   impostazione del gestionale
 //   POST /sql {"q":"select …"}         lettura o preparazione di casi particolari (solo questo database)
+//   POST /stripe {"refundState":"pending"}   come risponde lo Stripe finto ai prossimi rimborsi
+//   POST /evento {"type","object"}   avviso di Stripe (webhook), già verificato
+//   POST /scaduti                      blocchi del sito scaduti, subito
 //   POST /giro                         eventi, email e voci in Eccezioni subito, senza aspettare i lavori a tempo
 //   POST /fine                         chiude tutto, cancella database e archivio
 import { randomBytes } from "node:crypto";
@@ -44,6 +47,8 @@ const { encrypt } = await carica("packages/api/src/crypto.ts");
 const { newApiKey } = await carica("packages/api/src/routes/public-api.ts");
 const { processDomainEvents } = await carica("packages/api/src/hub/events.ts");
 const { hubEventHandlers } = await carica("packages/api/src/hub/service.ts");
+const { handleStripeEvent } = await carica("packages/api/src/services/payments.ts");
+const { expireWebHolds } = await carica("packages/api/src/services/web-bookings.ts");
 const { syncExceptions } = await carica("packages/api/src/services/operations.ts");
 const { Secret } = await carica("node_modules/otpauth/dist/otpauth.node.mjs");
 const { createDb, schema: s, seedBase, seedDemo } = dbp;
@@ -67,9 +72,12 @@ await imposta("site_test_email_allowlist", "staff.prova@example.com");
 
 /* Quello che in sede fa l'Amministrazione prima di aprire il sito, con valori inventati: protezioni controllate, orari,
    un giorno di chiusura, modelli delle email approvati. */
+const colonne = await sql.unsafe("select 1 from information_schema.columns where table_name = 'insurance_packages' and column_name = 'damage_deductible_tier1_cents'");
 const chiusura = new Date(Date.now() + 40 * 864e5).toISOString().slice(0, 10);
 for (const q of [
   "update insurance_packages set to_verify = false, name_en = name_it",
+  // (gestionale 1.0.271) Franchigie INVENTATE: senza tutte e quattro le caselle una protezione non si vende sul sito.
+  ...(colonne.length ? ["update insurance_packages set damage_deductible_tier1_cents = 111100, damage_deductible_tier2_cents = 222200, theft_deductible_tier1_cents = 133300, theft_deductible_tier2_cents = 244400"] : []),
   "insert into branch_opening_hours (branch_id, weekday, opens_at, closes_at, kind) select b.id, d, '08:00', '20:00', 'ufficio' from branches b, generate_series(1, 7) d where b.code = 'CAG' or (b.code in ('LIN', 'OLB') and d < 7)",
   "update branches set after_hours_available = false where code = 'LIN'",
   "update vehicle_categories set min_driver_age = 23 where code = 'ECONOMY'",
@@ -79,6 +87,13 @@ for (const q of [
   "update message_templates t set current_version_id = v.id from message_template_versions v where v.template_id = t.id and t.key in ('codice_area_cliente', 'link_gestione_prenotazione')",
 ])
   await sql.unsafe(q);
+
+// (gestionale 1.0.272) Condizioni, privacy e cookie del 16/12/2026 pubblicate adesso, come fanno i due script di deploy/dati.
+const testi = await carica("packages/db/src/legal/testi-2026-12-16.ts").catch(() => ({}));
+for (const t of Object.values(testi) as { code: string; version: string }[]) {
+  const ora = { effectiveFrom: new Date().toISOString().slice(0, 10), publishedAt: new Date() };
+  await db.insert(s.legalTexts).values({ ...t, ...ora }).onConflictDoNothing(); // già pubblicata dai dati di base: un testo pubblicato non si cambia
+}
 
 /* ------------------------------------------------ chiavi API e staff inventato */
 const casuale = (n: number) => randomBytes(n).toString("base64url");
@@ -152,6 +167,9 @@ createServer(async (req, res) => {
       return rispondi(ritorni.get(b.sessione));
     }
     if (u.pathname === "/sessione") return rispondi(ritorni.get(u.searchParams.get("id") ?? "") ?? null);
+    if (u.pathname === "/stripe") return rispondi(Object.assign(stripe, b) && { ok: true });
+    if (u.pathname === "/evento") return rispondi(await handleStripeEvent(db, stripe, { id: `evt_${Date.now()}`, type: b.type, created: Math.floor(Date.now() / 1000), data: { object: b.object } }));
+    if (u.pathname === "/scaduti") return rispondi(await expireWebHolds(db, stripe));
     if (u.pathname === "/interruttore") return rispondi({ ok: await imposta(b.chiave, b.valore).then(() => true) });
     if (u.pathname === "/sql") return rispondi(await sql.unsafe(b.q));
     if (u.pathname === "/giro") return rispondi({ ok: await giro().then(() => true) });

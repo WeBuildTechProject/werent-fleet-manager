@@ -7,6 +7,8 @@ import {
   aggiungiGiorni,
   chiaveErrore,
   controllaRicerca,
+  dopoIlRitorno,
+  dopoLaChiusura,
   eCodiceProva,
   extraDaTesto,
   extraInTesto,
@@ -179,5 +181,22 @@ describe("categorie, errori, sedi", () => {
     expect(numeroWhatsapp("+39 389 000 0000")).toBe("393890000000");
     expect(numeroWhatsapp("389 000 0000")).toBe("393890000000");
     expect(numeroWhatsapp("12")).toBeNull();
+  });
+});
+
+describe("ritorno dalla pagina di pagamento", () => {
+  const ora = Date.parse("2026-12-16T10:00:00Z");
+  const tra = (min: number) => new Date(ora + min * 60_000).toISOString();
+  const che = (state: string | null, min: number) => dopoIlRitorno(state ? { state, expiresAt: tra(min) } : null, tra(min), ora);
+  it("stessa chiave solo finché il blocco vale; nuova dopo scadenza o annullo; mai due prenotazioni se ha già pagato", () => {
+    expect(che("in_attesa_pagamento", 20)).toBe("stessa");
+    expect(che("in_attesa_pagamento", 0)).toBe("chiudi");
+    for (const s of ["non_riuscita", "rimborsata"]) expect(che(s, 20)).toBe("nuova");
+    expect(che("confermata", -5)).toBe("esito");
+    // Scaduto da poco e non ancora chiuso: potrebbe aver pagato, lo dice solo la chiusura del gestionale.
+    expect(che("in_verifica", -5)).toBe("chiudi");
+    expect([che(null, 20), che(null, -1)]).toEqual(["stessa", "chiudi"]);
+    for (const s of ["non_riuscita", "rimborsata"]) expect(dopoLaChiusura(s)).toBe("nuova");
+    for (const s of ["confermata", "in_verifica", "in_attesa_pagamento", null, undefined]) expect(dopoLaChiusura(s)).toBe("esito");
   });
 });

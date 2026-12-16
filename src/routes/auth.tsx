@@ -9,11 +9,11 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { supabase } from "@/integrations/supabase/client";
-import { PUBLIC_SITE_ONLY } from "@/lib/site-mode";
+import { PAGINE_DI_PRIMA_CHIUSE } from "@/lib/site-mode";
 
 export const Route = createFileRoute("/auth")({
   beforeLoad: () => {
-    if (PUBLIC_SITE_ONLY) throw redirect({ to: "/" });
+    if (PAGINE_DI_PRIMA_CHIUSE) throw redirect({ to: "/" });
   },
   head: () => ({
     meta: [

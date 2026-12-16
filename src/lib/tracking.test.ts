@@ -1,23 +1,51 @@
 /**
- * (revisione del 14/12/2026, punto basso) Nell'anteprima il tag Google non si carica. Finti `window` e `document`
- * minimi (ambiente node delle prove): si conta solo se lo script di googletagmanager viene aggiunto alla pagina.
+ * Niente a Google senza consenso (decisione del responsabile del 16/12/2026) e tag spento nell'anteprima. Finti `window` e
+ * `document` minimi (ambiente node delle prove). La stessa cosa nel browser vero: scripts/prova-consenso.mjs.
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-type Finta = { aggiunti: string[] };
+const GA = "G-THX7GBFP8E";
+const ADS = "AW-11360633325";
+const no = { necessary: true, analytics: false, marketing: false } as const;
+const si = { necessary: true, analytics: true, marketing: true } as const;
 
-function paginaFinta(hostname: string, anteprima: boolean): Finta {
-  const finta: Finta = { aggiunti: [] };
-  vi.stubGlobal("window", {
-    location: { hostname, pathname: "/", origin: `https://${hostname}` },
-    __WERENT__: { siteUrl: `https://${hostname}`, anteprima },
-  });
+const memoria = (m: Map<string, string>) => ({ getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), removeItem: (k: string) => void m.delete(k) });
+
+function paginaFinta({ hostname = "www.werentsrl.com", anteprima = false, percorso = "/", scelta = null as object | null, cookie = "" } = {}) {
+  const locale = new Map<string, string>(scelta ? [["werent.consent", JSON.stringify(scelta)]] : []);
+  const scheda = new Map<string, string>();
+  const p = { aggiunti: [] as string[], locale, scheda, scritti: [] as string[], ricariche: 0, finestra: {} as Record<string, unknown> };
+  const u = new URL(`https://${hostname}${percorso}`);
+  p.finestra = {
+    location: { hostname, pathname: u.pathname, search: u.search, href: u.href, origin: u.origin, reload: () => p.ricariche++ },
+    localStorage: memoria(locale),
+    sessionStorage: memoria(scheda),
+    __WERENT__: { siteUrl: u.origin, anteprima },
+  };
+  vi.stubGlobal("window", p.finestra);
   vi.stubGlobal("document", {
     referrer: "",
+    get cookie() {
+      return cookie;
+    },
+    set cookie(v: string) {
+      p.scritti.push(v);
+    },
     createElement: () => ({}) as { src?: string },
-    head: { appendChild: (el: { src?: string }) => finta.aggiunti.push(el.src ?? "") },
+    head: { appendChild: (el: { src?: string }) => p.aggiunti.push(el.src ?? "") },
   });
-  return finta;
+  return p;
+}
+type Pagina = ReturnType<typeof paginaFinta>;
+const comandi = (p: Pagina) => ((p.finestra["dataLayer"] as ArrayLike<unknown>[]) ?? []).map((a) => Array.from(a));
+const eventi = (p: Pagina) => comandi(p).filter((a) => a[0] === "event").map((a) => [a[1], (a[2] as { send_to: unknown }).send_to]);
+const account = (p: Pagina) => comandi(p).filter((a) => a[0] === "config").map((a) => a[1]);
+/** Come il banner: la scelta va nella memoria e poi si applica. */
+async function scegli(p: Pagina, c: object) {
+  const t = await import("./tracking");
+  p.locale.set("werent.consent", JSON.stringify(c));
+  t.applicaScelta(c as typeof si);
+  return t;
 }
 
 afterEach(() => {
@@ -26,28 +54,135 @@ afterEach(() => {
 });
 
 describe("tag Google e anteprima", () => {
-  it("anteprima (valore scritto dal server): niente tag", async () => {
-    const finta = paginaFinta("anteprima.werentsrl.com", true);
-    const { loadGoogleTag, tagSpentoNellAnteprima } = await import("./tracking");
-    expect(tagSpentoNellAnteprima()).toBe(true);
-    loadGoogleTag();
-    expect(finta.aggiunti).toHaveLength(0);
+  it.each([["valore scritto dal server", true], ["solo l'indirizzo", false]])("anteprima (%s): niente tag nemmeno accettando", async (_, anteprima) => {
+    const p = paginaFinta({ hostname: "anteprima.werentsrl.com", anteprima });
+    const t = await scegli(p, si);
+    expect(t.tagSpentoNellAnteprima()).toBe(true);
+    expect(p.aggiunti).toHaveLength(0);
+  });
+});
+
+describe("niente a Google senza consenso", () => {
+  it("prima della scelta e con «Solo necessari»: nessuno script, nessun comando, nessun evento", async () => {
+    const p = paginaFinta({ percorso: "/?gclid=A" });
+    const t = await import("./tracking");
+    const prova = () => {
+      t.loadGoogleTag(t.readConsent() ?? t.SOLO_NECESSARI);
+      t.trackEvent("click_phone");
+      t.trackBookingConversion({ reservationCode: "WR-1", value: 10 });
+      expect(p.aggiunti).toEqual([]);
+      expect(p.finestra["dataLayer"]).toBeUndefined();
+      expect([...p.scheda.keys()]).toEqual([]);
+    };
+    t.captureUtm();
+    prova();
+    await scegli(p, no);
+    prova();
   });
 
-  it("indirizzo dell'anteprima anche senza il valore del server: niente tag", async () => {
-    const finta = paginaFinta("anteprima.werentsrl.com", false);
-    const { loadGoogleTag } = await import("./tracking");
-    loadGoogleTag();
-    expect(finta.aggiunti).toHaveLength(0);
+  it("sole statistiche: solo Analytics, Ads non si configura e i codici dell'annuncio non escono", async () => {
+    const p = paginaFinta({ percorso: "/furgoni?gclid=A&gbraid=B&wbraid=C&utm_source=google" });
+    const t = await scegli(p, { ...no, analytics: true });
+    t.trackEvent("click_phone");
+    t.trackBookingConversion({ reservationCode: "WR-1", value: 10 });
+    expect(p.aggiunti).toEqual([`https://www.googletagmanager.com/gtag/js?id=${GA}`]);
+    expect(account(p)).toEqual([GA]);
+    expect(eventi(p)).toEqual([["click_phone", [GA]], ["purchase", GA]]);
+    expect(JSON.stringify(comandi(p))).not.toMatch(/AW-|gclid|gbraid|wbraid|"ad_storage":"granted"/);
+    expect(comandi(p)).toContainEqual(["config", GA, { page_location: "https://www.werentsrl.com/furgoni?utm_source=google" }]);
+    expect([...p.scheda.keys()]).toEqual(["werent.conversions"]);
   });
 
-  it("sito vero: il tag si carica come prima", async () => {
-    const finta = paginaFinta("www.werentsrl.com", false);
-    const { loadGoogleTag, tagSpentoNellAnteprima } = await import("./tracking");
-    expect(tagSpentoNellAnteprima()).toBe(false);
-    loadGoogleTag();
-    expect(finta.aggiunti).toHaveLength(1);
-    expect(finta.aggiunti[0]).toMatch(/^https:\/\/www\.googletagmanager\.com\/gtag\/js\?id=/);
+  it("sola pubblicità: solo Ads, e la provenienza si salva", async () => {
+    const p = paginaFinta({ percorso: "/?gclid=A" });
+    const t = await scegli(p, { ...no, marketing: true });
+    t.trackBookingConversion({ reservationCode: "WR-1", value: 10 });
+    expect(p.aggiunti).toEqual([`https://www.googletagmanager.com/gtag/js?id=${ADS}`]);
+    expect(account(p)).toEqual([ADS]);
+    expect(eventi(p).map((e) => e[0])).toEqual(["conversion"]);
+    expect(JSON.stringify(comandi(p))).not.toContain(GA);
+    expect(p.scheda.get("werent.attribution")).toBe('{"gclid":"A"}');
+  });
+
+  it("accettando a metà percorso la provenienza della pagina si salva e va con la prenotazione", async () => {
+    const p = paginaFinta({ percorso: "/?gclid=A&gbraid=B&wbraid=C&utm_source=google&utm_medium=cpc&utm_campaign=x" });
+    const t = await import("./tracking");
+    t.captureUtm();
+    expect(t.attribuzionePrenotazione()).toEqual({});
+    expect(t.attributionParams()).toEqual({});
+    // Dentro la stessa pagina l'indirizzo cambia prima della scelta.
+    (p.finestra["location"] as { search: string }).search = "";
+    await scegli(p, si);
+    expect(t.attribuzionePrenotazione()).toEqual({ gclid: "A", gbraid: "B", wbraid: "C", utmSource: "google", utmMedium: "cpc", utmCampaign: "x" });
+    expect(p.scheda.has("werent.utm")).toBe(true);
+  });
+
+  it("rifiuto: la provenienza tenuta nella pagina si dimentica", async () => {
+    const p = paginaFinta({ percorso: "/?gclid=A" });
+    const t = await import("./tracking");
+    t.captureUtm();
+    await scegli(p, no);
+    (p.finestra["location"] as { search: string }).search = "";
+    await scegli(p, si);
+    expect(t.attribuzionePrenotazione()).toEqual({});
+  });
+
+  it("revoca: memorie e cookie cancellati, pagina ricaricata, nessun altro evento", async () => {
+    const p = paginaFinta({ percorso: "/?gclid=A&utm_source=g", cookie: "_ga=1; _ga_THX7GBFP8E=2; _gcl_au=3; _gcl_aw=4; altro=5" });
+    const t = await scegli(p, si);
+    t.trackBookingConversion({ reservationCode: "WR-1", value: 10 });
+    expect([...p.scheda.keys()].sort()).toEqual(["werent.attribution", "werent.conversions", "werent.utm"]);
+    const prima = comandi(p).length;
+    await scegli(p, no);
+    t.trackEvent("click_phone");
+    t.trackBookingConversion({ reservationCode: "WR-2", value: 10 });
+    expect(comandi(p)).toHaveLength(prima);
+    expect([...p.scheda.keys()]).toEqual([]);
+    expect(p.ricariche).toBe(1);
+    expect(p.finestra[`ga-disable-${GA}`]).toBe(true);
+    const tolti = new Set(p.scritti.map((s) => s.split("=")[0]));
+    expect([...tolti].sort()).toEqual(["_ga", "_ga_THX7GBFP8E", "_gcl_au", "_gcl_aw"]);
+    expect(p.scritti).toContain("_ga=; path=/; max-age=0; domain=.werentsrl.com");
+  });
+
+  it("revoca della sola pubblicità: restano le statistiche, con i loro cookie", async () => {
+    const p = paginaFinta({ percorso: "/?gclid=A", cookie: "_ga=1; _gcl_au=3" });
+    const t = await scegli(p, si);
+    await scegli(p, { ...no, analytics: true });
+    expect(new Set(p.scritti.map((s) => s.split("=")[0]))).toEqual(new Set(["_gcl_au"]));
+    expect(p.ricariche).toBe(1);
+    expect(p.scheda.has("werent.attribution")).toBe(false);
+    t.trackEvent("click_phone");
+    expect(eventi(p)).toEqual([["click_phone", [GA]]]);
+  });
+
+  it("revoca in un'altra scheda: vale subito anche qui", async () => {
+    const p = paginaFinta();
+    const t = await scegli(p, si);
+    p.locale.set("werent.consent", JSON.stringify(no));
+    t.trackEvent("click_phone");
+    expect(eventi(p)).toEqual([]);
+  });
+
+  it("conversione: accettando sulla conferma parte una volta sola, una voce alla volta", async () => {
+    const p = paginaFinta();
+    const t = await import("./tracking");
+    const conferma = () => t.trackBookingConversion({ reservationCode: "WR-1", value: 10 });
+    conferma();
+    await scegli(p, { ...no, analytics: true });
+    conferma();
+    conferma();
+    await scegli(p, si);
+    conferma();
+    conferma();
+    expect(eventi(p).map((e) => e[0])).toEqual(["purchase", "conversion"]);
+    expect(p.aggiunti).toHaveLength(1);
+    expect(account(p)).toEqual([GA, ADS]);
+    // Pagina ricaricata: la memoria della scheda ricorda.
+    vi.resetModules();
+    const dopo = await scegli(p, si);
+    dopo.trackBookingConversion({ reservationCode: "WR-1", value: 10 });
+    expect(eventi(p).map((e) => e[0])).toEqual(["purchase", "conversion"]);
   });
 });
 

@@ -45,6 +45,8 @@ import {
   CHIAVE_LINGUA_ESITO,
   PASSI,
   controllaRicerca,
+  dopoIlRitorno,
+  dopoLaChiusura,
   extraDaTesto,
   extraInTesto,
   leggiRicerca,
@@ -64,6 +66,8 @@ import { attribuzionePrenotazione, trackAddToCart, trackBeginCheckout } from "@/
 import { safeCheckoutUrl } from "@/lib/werent-ui";
 import {
   werentBook,
+  werentHold,
+  werentHoldCancel,
   werentQuote,
   werentSearch,
   type WCategory,
@@ -330,6 +334,12 @@ function Contenuto({
     max: config.rules.driverAgeMax,
   };
 
+  // Blocco aperto da questa pagina: sta qui e non nel passo dei dati perché il suo posto è «occupato» solo per gli altri. Con
+  // l'ultima auto il preventivo dice «non disponibile» a chi l'ha appena bloccata (revisione del 16/12/2026).
+  const [tentativo, setTentativo] = useState<Tentativo | null>(null);
+  const autoScelta = JSON.stringify([viaggio.trip, categoria?.id ?? null]);
+  const bloccoSuo = tentativo?.auto === autoScelta;
+
   const protezioni = config.protections;
   const protezione = protezioneScelta(config, r);
   const [mancaProtezione, setMancaProtezione] = useState(false);
@@ -387,7 +397,7 @@ function Contenuto({
   const testoErroreQuote = erroreQuote
     ? testoErrore(erroreQuote.code ?? "error", erroreQuote.message, valoriErrore)
     : // Il gestionale dà il prezzo anche di un'auto esaurita (available: false): senza dirlo il bottone resta spento e basta.
-      preventivo.data && !preventivo.data.available
+      preventivo.data && !preventivo.data.available && !bloccoSuo
       ? t("sito.errori.not_available")
       : null;
   const totale = preventivo.data?.quote.totalCents ?? null;
@@ -485,6 +495,9 @@ function Contenuto({
               nascita={nascita}
               setNascita={setNascita}
               preventivo={preventivo.data}
+              tentativo={tentativo}
+              setTentativo={setTentativo}
+              autoScelta={autoScelta}
               erroreCodice={erroreCodice}
               onCodice={(c) => {
                 setErroreCodice(null);
@@ -957,6 +970,9 @@ function etaAl(nascita: string, giorno: string): number {
   return Y - y - (M < m || (M === m && D < d) ? 1 : 0);
 }
 
+/** Blocco già aperto: con che chiave, quali dati e per quale auto e date. */
+type Tentativo = { h: string; t: string; scadenza: string; chiave: string; firma: string; auto: string };
+
 function PassoDati({
   config,
   viaggio,
@@ -967,6 +983,9 @@ function PassoDati({
   nascita,
   setNascita,
   preventivo,
+  tentativo,
+  setTentativo,
+  autoScelta,
   erroreCodice,
   onCodice,
   valoriErrore,
@@ -981,6 +1000,9 @@ function PassoDati({
   nascita: string;
   setNascita: (v: string) => void;
   preventivo: WFullQuote | undefined;
+  tentativo: Tentativo | null;
+  setTentativo: (x: Tentativo | null) => void;
+  autoScelta: string;
   erroreCodice: string | null;
   onCodice: (c: string) => void;
   valoriErrore: Record<string, number>;
@@ -989,6 +1011,8 @@ function PassoDati({
   const { t, lingua, info, percorso } = useLingua();
   const testoErrore = useTestoErrore();
   const bookFn = useServerFn(werentBook);
+  const bloccoFn = useServerFn(werentHold);
+  const chiudiFn = useServerFn(werentHoldCancel);
   const id = useId();
   const [cliente, setCliente] = useState({ firstName: "", lastName: "", email: "", phone: "" });
   const [volo, setVolo] = useState("");
@@ -1003,13 +1027,11 @@ function PassoDati({
   const [prova, setProva] = useState(false);
   const [occupato, setOccupato] = useState(false);
   const [errore, setErrore] = useState<string | null>(null);
-  // Una chiave per tentativo; resta la stessa finché i dati inviati non cambiano (stessa logica del percorso di prima,
-  // terza revisione del 28/11): chi torna dal pagamento e ripreme ritrova la stessa pagina di pagamento.
-  const chiave = useRef(`web-${crypto.randomUUID()}`);
-  const ultimiDati = useRef<string | null>(null);
   const misurato = useRef(false);
   const online = prenotabileOnline(config);
   const siteKey = config.turnstileSiteKey ?? null;
+  // Il suo blocco tiene già il posto: si può andare avanti anche se per gli altri l'auto è esaurita.
+  const prenotabile = Boolean(preventivo && (preventivo.available || tentativo?.auto === autoScelta));
 
   useEffect(() => {
     if (misurato.current || config.siteTest) return;
@@ -1050,7 +1072,7 @@ function PassoDati({
     setProva(true);
     setErrore(null);
     // Campi mancanti: il messaggio lo mostra la pagina finché restano (sotto, `prova && !valido`).
-    if (!valido || !online || !preventivo?.available) return;
+    if (!valido || !online || !prenotabile) return;
     // Codice promo scritto ma non applicato: lo si applica e si chiede di ricontrollare il totale.
     if (codice.trim() !== (r.codice ?? "")) {
       onCodice(codice.trim());
@@ -1080,15 +1102,33 @@ function PassoDati({
       ...attribuzionePrenotazione(),
     };
     const firma = JSON.stringify(dati);
-    if (ultimiDati.current !== null && ultimiDati.current !== firma)
-      chiave.current = `web-${crypto.randomUUID()}`;
-    ultimiDati.current = firma;
+    // Una chiave per tentativo; resta la stessa finché i dati inviati non cambiano (terza revisione del 28/11): chi torna dal
+    // pagamento e ripreme ritrova la stessa pagina di pagamento.
+    let chiave = `web-${crypto.randomUUID()}`;
+    if (tentativo) {
+      const gettoneBlocco = { h: tentativo.h, t: tentativo.t };
+      const vista = await bloccoFn({ data: gettoneBlocco }).catch(() => null);
+      let che = dopoIlRitorno(vista?.ok ? vista.data : null, tentativo.scadenza);
+      // Dati cambiati: il blocco di prima si libera, altrimenti con l'ultima auto occuperebbe il posto a lui stesso.
+      if (che === "chiudi" || (che === "stessa" && firma !== tentativo.firma)) {
+        const chiuso = await chiudiFn({ data: gettoneBlocco }).catch(() => null);
+        // Rifiutata: magari l'ha appena chiuso il gestionale da solo. Si rilegge.
+        const dopo = chiuso?.ok ? chiuso.data.hold : await bloccoFn({ data: gettoneBlocco }).then((x) => (x.ok ? x.data : null), () => null);
+        che = dopoLaChiusura(dopo?.state);
+      }
+      // Già pagato, o forse pagato: l'esito, anche se nel frattempo ha cambiato i dati.
+      if (che === "esito") {
+        window.location.href = `${percorso("/prenotazione/esito")}?h=${encodeURIComponent(tentativo.h)}&t=${encodeURIComponent(tentativo.t)}`;
+        return;
+      }
+      if (che === "stessa") chiave = tentativo.chiave;
+    }
     const esito = await bookFn({
       data: {
         ...dati,
         turnstileToken: gettone,
         website: trappola || null,
-        idempotencyKey: chiave.current,
+        idempotencyKey: chiave,
       },
     }).catch((err: unknown) => ({
       ok: false as const,
@@ -1099,8 +1139,8 @@ function PassoDati({
       setOccupato(false);
       setErrore(testoErrore(esito.code, esito.message, valoriErrore));
       // Il gestionale ricorda anche le risposte di errore: il tentativo dopo ha una chiave nuova e un gettone nuovo.
-      chiave.current = `web-${crypto.randomUUID()}`;
-      ultimiDati.current = null;
+      // Stava riprendendo lo stesso blocco (es. rete caduta): resta quello, la sua pagina di Stripe si può ancora pagare.
+      if (chiave !== tentativo?.chiave) setTentativo(null);
       setGettone(null);
       setGiroTurnstile((n) => n + 1);
       if (esito.code === "invalid_coupon" || esito.code === "coupon_customer_limit") {
@@ -1109,6 +1149,7 @@ function PassoDati({
       }
       return;
     }
+    setTentativo({ h: esito.data.holdId, t: esito.data.holdToken, scadenza: esito.data.expiresAt, chiave, firma, auto: autoScelta });
     if (!safeCheckoutUrl(esito.data.checkout.url)) {
       setOccupato(false);
       setErrore(t("sito.errori.payments_unavailable"));
@@ -1350,7 +1391,7 @@ function PassoDati({
             <Errore>{errore}</Errore>
           </div>
         ) : null}
-        {preventivo && !preventivo.available ? (
+        {preventivo && !prenotabile ? (
           <Errore
             azioni={
               <a className="btn btn--contorno btn--piccolo" href={hrefAuto}>
@@ -1364,8 +1405,8 @@ function PassoDati({
         <button
           type="submit"
           className="btn btn--primario btn--grande"
-          disabled={occupato || !online || !preventivo?.available}
-          aria-disabled={occupato || !online || !preventivo?.available}
+          disabled={occupato || !online || !prenotabile}
+          aria-disabled={occupato || !online || !prenotabile}
         >
           {occupato ? <Icona nome="orologio" className="gira" /> : <Icona nome="lucchetto" />}
           {preventivo

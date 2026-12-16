@@ -79,6 +79,8 @@ for (const lingua of LINGUE) {
       extraHTTPHeaders: { "x-forwarded-for": `10.0.${LINGUE.indexOf(lingua)}.${w % 250}` },
       ...(tel ? { isMobile: true, hasTouch: true, deviceScaleFactor: 2 } : {}),
     });
+    // (16/12/2026) Le misurazioni partono solo con il consenso: qui è già dato, senza lo prova prova-consenso.mjs.
+    await ctx.addInitScript(() => localStorage.setItem("werent.consent", JSON.stringify({ necessary: true, analytics: true, marketing: true })));
     const page = await ctx.newPage();
     const errori = [];
     page.on("pageerror", (e) => errori.push(e.message));

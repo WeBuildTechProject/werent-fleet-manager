@@ -43,8 +43,8 @@ const SEMPLICI: Record<string, string> = {
 export const CACHE_RIMANDI = "public, max-age=3600";
 
 /** Percorso e parametri nuovi per un indirizzo del sito di prima, oppure null se non è una pagina di prima. */
-export function rimandoPaginaDiPrima(url: URL): string | null {
-  const percorso = url.pathname.toLowerCase().replace(/\/+$/, "") || "/";
+export function rimandoPaginaDiPrima(url: URL, decodificato = url.pathname): string | null {
+  const percorso = decodificato.toLowerCase().replace(/\/+$/, "") || "/";
   let nuovo = Object.hasOwn(SEMPLICI, percorso) ? SEMPLICI[percorso] : undefined;
   if (!nuovo && percorso.startsWith("/gestionale/")) nuovo = "/";
   if (!nuovo) return null;

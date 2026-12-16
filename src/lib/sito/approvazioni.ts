@@ -15,12 +15,10 @@ export const APPROVATI_IL = {
   cookie: null,
   /** «Misurazione e annunci» dentro privacy e cookie, 9 lingue: `sito.legale.misura.*`. Da validare col consulente privacy. */
   misurazione: null,
-  /** Sintesi della privacy nelle 8 lingue diverse dall'italiano: `sito.legale.privacy.*` e `privacy.*`. */
+  /** Sintesi della privacy, 9 lingue (in italiano solo se il gestionale non risponde): `sito.legale.privacy.*` e `privacy.*`. */
   privacy_sintesi: null,
   /** Sintesi di termini e condizioni, 9 lingue (in italiano solo se il gestionale non risponde): `sito.legale.termini.*`. */
   termini_sintesi: null,
-  /** Riserva italiana se il gestionale non risponde: privacy del sito di prima (`lib/privacy.ts`). */
-  privacy_riserva: null,
 } satisfies Record<string, string | null>;
 
 export type TestoDelSito = keyof typeof APPROVATI_IL;
