@@ -15,6 +15,7 @@ import { percorsoPrivato } from "./lib/percorsi-privati";
 import { INTESTAZIONE_NONCE, nuovoNonce } from "./lib/nonce";
 import { creaSitemap } from "./lib/sitemap";
 import { renderErrorPage } from "./lib/error-page";
+import { CACHE_RIMANDI, rimandoPaginaDiPrima } from "./lib/rimandi";
 import { flussoCodiceDopo } from "./lib/precedenze";
 import { linguaDaPercorso } from "./i18n/lingue";
 
@@ -114,6 +115,9 @@ function withSecurityHeaders(response: Response, request: Request, env: unknown,
     headers.set("cache-control", "private, no-store");
   }
 
+  // (16/12/2026) L'indirizzo tecnico di Cloudflare (*.workers.dev) è una copia del sito: mai nei motori di ricerca.
+  if (host.endsWith(".workers.dev")) headers.set("x-robots-tag", ROBOTS_NOINDEX);
+
   if (isProduction) {
     headers.set("strict-transport-security", "max-age=63072000; includeSubDomains; preload");
     headers.set("x-frame-options", "SAMEORIGIN");
@@ -138,10 +142,19 @@ function italianPrefixRedirect(request: Request): Response | null {
   return new Response(null, { status: 301, headers: { location: url.pathname + url.search } });
 }
 
-/** Redirect permanente dall'apice al www canonico. */
-function apexRedirect(request: Request): Response | null {
+/** Pagine del sito di prima → 301 alla pagina nuova (tabella in src/lib/rimandi.ts). */
+function rimandoDiPrima(request: Request): Response | null {
+  if (request.method !== "GET" && request.method !== "HEAD") return null;
+  const location = rimandoPaginaDiPrima(new URL(request.url));
+  return location ? new Response(null, { status: 301, headers: { location, "cache-control": CACHE_RIMANDI } }) : null;
+}
+
+/** Redirect permanente all'indirizzo canonico: dall'apice al www e da http a https. */
+function canonicalRedirect(request: Request): Response | null {
   const url = new URL(request.url);
-  if (url.hostname !== "werentsrl.com") return null;
+  if (!PRODUCTION_HOSTS.has(url.hostname)) return null;
+  // (16/12/2026) http://www.werentsrl.com rispondeva 200 senza passare a https.
+  if (url.hostname === "www.werentsrl.com" && url.protocol === "https:") return null;
   url.hostname = "www.werentsrl.com";
   url.protocol = "https:";
   return Response.redirect(url.toString(), 301);
@@ -198,7 +211,7 @@ function isH3SwallowedErrorBody(body: string): boolean {
 export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
     try {
-      const redirect = apexRedirect(request);
+      const redirect = canonicalRedirect(request);
       if (redirect) return redirect;
 
       // robots.txt prima del cancello: anche chi non entra nell'anteprima deve leggere «Disallow: /».
@@ -225,6 +238,8 @@ export default {
 
       const italian = italianPrefixRedirect(request);
       if (italian) return withSecurityHeaders(italian, request, env);
+      const diPrima = rimandoDiPrima(request);
+      if (diPrima) return withSecurityHeaders(diPrima, request, env);
       if (new URL(request.url).pathname === "/sitemap.xml") {
         const xml = creaSitemap(normalizzaSiteUrl(variabileServer("SITE_URL", env)));
         const sitemap = new Response(xml, {

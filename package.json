@@ -14,6 +14,7 @@
     "format": "prettier --write .",
     "deploy": "npm run build && wrangler deploy --config .output/server/wrangler.json",
     "build:provisionale": "node scripts/build-provvisorio.mjs",
+    "build:produzione": "node scripts/build-produzione.mjs",
     "deploy:provisionale": "npm run build:provisionale && wrangler deploy --config .output/server/wrangler.json",
     "cf-typegen": "wrangler types"
   },
