@@ -53,6 +53,8 @@ export type Valori = {
   /** Età del conducente (`rules.driverAgeMin`, `rules.driverAgeMax`). */
   min?: number;
   max?: number;
+  /** Prima età non ammessa (`max` + 1): «86 anni compiuti sì, 87 no». */
+  oltre?: number;
   /** Cauzione più bassa e più alta tra categorie e protezioni di `/config`, in euro. */
   minimo?: string;
   massimo?: string;
@@ -352,6 +354,7 @@ export function valoriAiuto(config: WConfig | null, locale: string, email?: stri
   if (intero(r?.driverAgeMin) && intero(r?.driverAgeMax) && r.driverAgeMin > 0 && r.driverAgeMax >= r.driverAgeMin) {
     v.min = r.driverAgeMin;
     v.max = r.driverAgeMax;
+    v.oltre = r.driverAgeMax + 1;
   }
   // Cauzioni: quella di ogni categoria (senza protezione) e quelle di ogni protezione per categoria.
   const cauzioni: number[] = [];

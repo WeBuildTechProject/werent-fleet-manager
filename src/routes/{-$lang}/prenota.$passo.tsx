@@ -51,6 +51,7 @@ import {
   extraInTesto,
   leggiRicerca,
   perTipo,
+  problemaEta,
   viaggioDa,
   limitiExtra,
   massimoExtra,
@@ -332,6 +333,7 @@ function Contenuto({
     ore: config.rules.minLeadHours,
     min: config.rules.driverAgeMin,
     max: config.rules.driverAgeMax,
+    oltre: config.rules.driverAgeMax + 1,
   };
 
   // Blocco aperto da questa pagina: sta qui e non nel passo dei dati perché il suo posto è «occupato» solo per gli altri. Con
@@ -964,12 +966,6 @@ function PassoExtra({
 
 /* ------------------------------------------------------------------ passo 4: dati e pagamento */
 
-function etaAl(nascita: string, giorno: string): number {
-  const [y, m, d] = nascita.split("-").map(Number) as [number, number, number];
-  const [Y, M, D] = giorno.split("-").map(Number) as [number, number, number];
-  return Y - y - (M < m || (M === m && D < d) ? 1 : 0);
-}
-
 /** Blocco già aperto: con che chiave, quali dati e per quale auto e date. */
 type Tentativo = { h: string; t: string; scadenza: string; chiave: string; firma: string; auto: string };
 
@@ -1051,15 +1047,14 @@ function PassoDati({
     return () => window.removeEventListener("pageshow", indietro);
   }, []);
 
-  const eta = /^\d{4}-\d{2}-\d{2}$/.test(nascita) ? etaAl(nascita, viaggio.trip.dateFrom) : null;
-  const etaFuori =
-    eta != null && (eta < config.rules.driverAgeMin || eta > config.rules.driverAgeMax);
+  const nascitaScritta = /^\d{4}-\d{2}-\d{2}$/.test(nascita);
+  const etaFuori = nascitaScritta ? problemaEta(nascita, viaggio.trip.dateFrom, viaggio.trip.dateTo, config.rules) : null;
   const errori = {
     firstName: !cliente.firstName.trim(),
     lastName: !cliente.lastName.trim(),
     email: !/^\S+@\S+\.\S+$/.test(cliente.email.trim()),
     phone: cliente.phone.replace(/\D/g, "").length < 6,
-    nascita: eta == null || etaFuori,
+    nascita: !nascitaScritta || etaFuori !== null,
     termini: !termini,
     privacy: !privacy,
     turnstile: Boolean(siteKey) && !gettone,
@@ -1241,7 +1236,7 @@ function PassoDati({
               id={`${id}-nascita-aiuto`}
             >
               {etaFuori
-                ? t("sito.errori.driver_age", valoriErrore)
+                ? t(etaFuori === "riconsegna" ? "sito.prenota.eta_riconsegna" : "sito.errori.driver_age", valoriErrore)
                 : t("sito.prenota.nascita_aiuto", valoriErrore)}
             </span>
           </div>

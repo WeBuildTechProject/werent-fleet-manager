@@ -463,3 +463,21 @@ export function motivoNonDisponibile(
   if (/^Non prenotabile online/i.test(frase)) return { chiave: "sito.errori.price_unavailable" };
   return { chiave: "sito.motivo.non_disponibile" };
 }
+
+/** Anni compiuti in un giorno (AAAA-MM-GG), come `ageOn` del gestionale. */
+export function etaAl(nascita: string, giorno: string): number {
+  const [y, m, d] = nascita.split("-").map(Number) as [number, number, number];
+  const [Y, M, D] = giorno.split("-").map(Number) as [number, number, number];
+  return Y - y - (M < m || (M === m && D < d) ? 1 : 0);
+}
+
+/**
+ * Età del conducente, stessa regola di `checkDriver` del gestionale (decisione del responsabile del 16/12/2026): la minima
+ * si conta al ritiro, la massima alla riconsegna. 86 anni compiuti vanno bene, 87 no, anche se si compiono durante il
+ * noleggio («riconsegna»: il cliente lo sa prima di pagare). null = va bene.
+ */
+export function problemaEta(nascita: string, dal: string, al: string, regole: { driverAgeMin: number; driverAgeMax: number }): "fuori" | "riconsegna" | null {
+  const eta = etaAl(nascita, dal);
+  if (eta < regole.driverAgeMin || eta > regole.driverAgeMax) return "fuori";
+  return etaAl(nascita, al) > regole.driverAgeMax ? "riconsegna" : null;
+}

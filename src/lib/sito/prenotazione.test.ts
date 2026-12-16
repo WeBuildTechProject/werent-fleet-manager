@@ -20,6 +20,7 @@ import {
   numeroWhatsapp,
   orariDelGiorno,
   perTipo,
+  problemaEta,
   slugSede,
   viaggioDa,
 } from "./prenotazione";
@@ -199,4 +200,19 @@ describe("ritorno dalla pagina di pagamento", () => {
     for (const s of ["non_riuscita", "rimborsata"]) expect(dopoLaChiusura(s)).toBe("nuova");
     for (const s of ["confermata", "in_verifica", "in_attesa_pagamento", null, undefined]) expect(dopoLaChiusura(s)).toBe("esito");
   });
+});
+
+describe("età del conducente (decisione del responsabile del 16/12/2026)", () => {
+  const regole = { driverAgeMin: 19, driverAgeMax: 86 };
+  const p = (nascita: string) => problemaEta(nascita, "2027-03-10", "2027-03-15", regole);
+  it.each([
+    ["2008-03-10", null, "19 anni il giorno del ritiro"],
+    ["2008-03-11", "fuori", "19 anni il giorno dopo il ritiro"],
+    ["1941-03-10", null, "86 anni il giorno del ritiro"],
+    ["1941-03-12", null, "86 anni durante il noleggio"],
+    ["1940-03-16", null, "87 anni il giorno dopo la riconsegna"],
+    ["1940-03-15", "riconsegna", "87 anni il giorno della riconsegna"],
+    ["1940-03-11", "riconsegna", "87 anni durante il noleggio"],
+    ["1940-03-10", "fuori", "87 anni il giorno del ritiro"],
+  ])("nato il %s: %s (%s)", (nascita, atteso, _caso) => expect(p(nascita)).toBe(atteso));
 });

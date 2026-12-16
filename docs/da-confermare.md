@@ -14,12 +14,12 @@ giorno; `src/lib/sito/frasi-prudenti.test.ts` impedisce che le frasi tolte torni
 | 4. Protezioni | Cosa copre e cosa esclude si vede nel passo Protezione; la franchigia si dice in sede. |
 | 4. Furgoni | «Chiedi alla sede»: la scheda del furgone oggi non dice la patente richiesta. |
 
-**Testi legali (decisione del responsabile del 16/12/2026)**: sintesi dei termini e centro aiuto allineati in 9 lingue. Età 19
-anni (numeri da `/config`), supplemento sotto i 21 e dagli 80; annullo gratis fino a 48 ore, poi un giorno di tariffa con
+**Testi legali (decisione del responsabile del 16/12/2026)**: sintesi dei termini e centro aiuto allineati in 9 lingue. Età: 19
+anni compiuti al ritiro, 86 ammessi e 87 no alla riconsegna (numeri da `/config`; traduzioni da rileggere da madrelingua), supplemento sotto i 21 e dagli 80; annullo gratis fino a 48 ore, poi un giorno di tariffa con
 minimo 80 € e mai più del versato; mancato ritiro valutato dalla sede; debito sì, prepagate no; cauzione svincolata alla
 chiusura, poi i tempi della banca; Milano Linate tra le sedi. La validazione del legale e del consulente privacy è ancora da
 fare. Lo stato di ogni testo è in `src/lib/sito/approvazioni.ts`: la data 2026-12-16 è la decisione del responsabile, non una
-validazione. Privacy e cookie (sintesi, banner, riserve) seguono i testi italiani `3f3f438` del gestionale.
+validazione. La dichiarazione di accessibilità è ancora da approvare. Privacy e cookie (sintesi, banner, riserve) seguono i testi italiani `3f3f438` del gestionale.
 
 Elenco del 15/12/2026 (revisione indipendente dell'audit). Le proposte erano di Claude.
 

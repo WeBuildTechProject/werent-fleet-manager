@@ -232,6 +232,29 @@ for (const scelta of [null, "necessari"]) {
   await v.ctx.close();
 }
 
+// Chi supera l'età massima durante il noleggio lo sa prima di pagare (decisione del responsabile del 16/12/2026: 86 anni
+// compiuti sì, 87 no). Il limite è quello di /config, scritto sotto il campo: nel gestionale finto è diverso da 86.
+{
+  const v = await nuovaVisita({ fermaPagamento: true });
+  const quante = async () => (await (await fetch(`${FINTO}/__prova/stato`)).json()).bookings.length;
+  const inizio = await quante();
+  await v.apri(`/prenota/dati?${ricerca}`);
+  await v.scegli("necessari");
+  await compila(v.page);
+  // Ritiro tra 20 giorni, riconsegna tra 23.
+  const nato = (g, anni) => `${Number(giorno(g).slice(0, 4)) - anni}${giorno(g).slice(4)}`;
+  const avviso = v.page.locator('[id$="-nascita-aiuto"]');
+  const oltre = Math.max(...(await avviso.innerText()).match(/\d+/g).map(Number)) + 1;
+  await v.page.locator('input[id$="-nascita"]').fill(nato(22, oltre));
+  const testo = await avviso.innerText();
+  await v.page.locator("form button[type=submit]").click();
+  await v.page.waitForTimeout(800);
+  atteso(testo.includes(String(oltre)) && /campo__errore/.test((await avviso.getAttribute("class")) ?? "") && (await quante()) === inizio && v.pagamenti.length === 0, `${oltre} anni durante il noleggio: avviso prima del pagamento, nessuna prenotazione (${testo})`);
+  await v.page.locator('input[id$="-nascita"]').fill(nato(24, oltre));
+  atteso(!/campo__errore/.test((await avviso.getAttribute("class")) ?? ""), `${oltre} anni il giorno dopo la riconsegna: nessun avviso`);
+  await v.ctx.close();
+}
+
 // 5. Ritorno dalla pagina di pagamento: stessa chiave finché il blocco vale, nuova dopo l'annullo, esito se ha già pagato.
 {
   const v = await nuovaVisita({ fermaPagamento: true });

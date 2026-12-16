@@ -206,7 +206,7 @@ describe("centro aiuto: ricerca mentre si scrive", () => {
 
 describe("pagine legali e cookie", () => {
   it("sintesi dei termini: «_senza» senza numeri, le altre solo con i valori di /config o della società", () => {
-    const ammessi = new Set(["societa", "indirizzo", "piva", "email", "giorni", "acconto", "ore", "penale", "min", "max", "versione", "data"]);
+    const ammessi = new Set(["societa", "indirizzo", "piva", "email", "giorni", "acconto", "ore", "penale", "min", "max", "oltre", "versione", "data"]);
     for (const l of CODICI_LINGUA)
       for (const [k, testo] of Object.entries(diz[l]))
         if (k.startsWith("sito.legale.")) {
@@ -216,6 +216,15 @@ describe("pagine legali e cookie", () => {
           if (k.endsWith("_senza")) expect(v, `${l} ${k}`).not.toMatch(/[0-9{}]/);
           if (k.startsWith("sito.legale.termini.") || k.startsWith("sito.legale.privacy.")) expect(v, `${l} ${k}`).not.toMatch(/[0-9]/);
         }
+  });
+
+  it("età nei termini: 19 al ritiro, 86 sì e 87 no alla riconsegna, con i numeri di /config in 9 lingue", () => {
+    const v = valoriAiuto(config, "it-IT");
+    for (const l of CODICI_LINGUA) {
+      const testo = t(l)("sito.legale.termini.s4", v);
+      for (const n of ["19", "86", "87"]) expect(testo, `${l} ${n}`).toContain(n);
+      for (const k of ["sito.legale.termini.s4", "sito.prenota.eta_riconsegna"]) expect(diz[l][k], `${l} ${k}`).toMatch(/\{max\}[^]*\{oltre\}|\{oltre\}[^]*\{max\}/);
+    }
   });
 
   it("banner e cookie policy nelle 9 lingue, senza i cookie della demo", () => {
