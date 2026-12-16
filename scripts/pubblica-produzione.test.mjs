@@ -2,7 +2,7 @@
 // esterno (wrangler, npm, tsc, node) diventa «finto», un programma locale che tiene in un file la versione «online».
 // La copia non contiene più il nome del comando vero (controllato qui sotto): non può pubblicare niente.
 import { execFile, execFileSync, spawn } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmdirSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import http from "node:http";
 import os from "node:os";
 import path from "node:path";
@@ -15,6 +15,7 @@ const originale = readFileSync(path.resolve(import.meta.dirname, "../deploy/pubb
 
 const FINTO = `
 import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { execSync } from "node:child_process";
 const a = process.argv.slice(2).join(" ");
 const s = JSON.parse(readFileSync("stato.json", "utf8"));
 const salva = () => writeFileSync("stato.json", JSON.stringify(s));
@@ -23,6 +24,8 @@ appendFileSync("comandi.log", a + "\\n");
 const dorme = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 if (s.lentoCi && a.startsWith("npm ci")) dorme(s.lentoCi);
 if (s.lento && a.startsWith("cf deploy ")) dorme(s.lento);
+// Il deploy vero usa node dal PATH del lavoro: se node non risponde piu' (cartella sparita) il deploy fallisce.
+if (s.serveNode && a.startsWith("cf deploy ")) { try { execSync("node --version", { stdio: "ignore" }); } catch { process.exit(1); } }
 if (a.startsWith("cf deployments status")) console.log("avviso\\n" + JSON.stringify({ versions: [{ version_id: s.online, percentage: 100 }] }));
 else if (a.startsWith("cf secret list")) console.log(JSON.stringify(s.segreti.map((name) => ({ name, type: "secret_text" })), null, 2));
 else if (a.startsWith("cf deploy ")) {
@@ -516,11 +519,107 @@ describe.skipIf(process.platform !== "win32")("pubblica-produzione.ps1", { timeo
     imposta();
     const speciale = path.join(dir, "cartella speciale");
     mkdirSync(speciale);
-    writeFileSync(path.join(speciale, "npx.cmd"), "@echo npx-finto-9.9.9\r\n");
+    // git e non npx: la cartella vera di node (con npx) va in testa al Path (N1).
+    // Risponde lui a --version; il resto lo passa al git vero.
+    const gitVero = execFileSync("where", ["git"]).toString().split(/\r?\n/)[0].trim();
+    writeFileSync(path.join(speciale, "git.cmd"), `@if "%~1"=="--version" (echo git-finto-9.9.9& exit /b 0)\r\n@"${gitVero}" %*\r\n`);
     const r = await lanciaCon(conPath([speciale, ...(process.env.Path ?? process.env.PATH ?? "").split(";")]), "-Prova");
-    expect(r.out).toContain("npx: npx-finto-9.9.9");
+    expect(r.out).toContain("git: git-finto-9.9.9");
     expect(r.out).toContain("node: v");
     expect(r.rc).toBe(0);
+  });
+
+  it("N1: cartella di node in un collegamento che sparisce dopo l'avvio del lavoro: il lavoro arriva in fondo", async () => {
+    imposta({ lentoCi: 4_000, serveNode: true });
+    const vera = path.dirname(realpathSync(process.execPath));
+    const collegamento = path.join(dir, "sessione-node");
+    symlinkSync(vera, collegamento, "junction");
+    const windows = process.env.SystemRoot ?? "C:\\Windows";
+    const git = path.dirname(execFileSync("where", ["git"]).toString().split(/\r?\n/)[0].trim());
+    const env = conPath([collegamento, path.join(windows, "System32"), path.join(windows, "System32", "WindowsPowerShell", "v1.0"), git]);
+    const p = spawn("powershell", ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", path.join(dir, "deploy/pubblica-produzione.ps1")], { cwd: dir, env });
+    let out = "";
+    p.stdout.on("data", (d) => (out += d));
+    p.stderr.on("data", (d) => (out += d));
+    const fine = new Promise((ok) => p.on("exit", (rc) => ok(rc)));
+    await aspetta(() => registroLavoro().includes("node da:"));
+    // Come fnm a fine sessione: il collegamento sparisce a lavoro avviato.
+    rmdirSync(collegamento);
+    expect(existsSync(collegamento)).toBe(false);
+    expect(await fine).toBe(0);
+    expect(out).toContain("ESITO 0");
+    expect(stato().online).toBe(NUOVA);
+    const reg = registroLavoro();
+    expect(reg.toLowerCase()).toContain(`node da: ${vera}`.toLowerCase());
+    expect(reg).not.toContain("sessione-node");
+  });
+
+  it("N1: npm o npx assenti accanto al node vero: esito 1 prima di avviare il lavoro", async () => {
+    imposta();
+    const sola = path.join(dir, "solo-node");
+    mkdirSync(sola);
+    copyFileSync(process.execPath, path.join(sola, "node.exe"));
+    const windows = process.env.SystemRoot ?? "C:\\Windows";
+    const r = await lanciaCon(conPath([sola, path.join(windows, "System32"), path.join(windows, "System32", "WindowsPowerShell", "v1.0")]));
+    expect(r.rc).toBe(1);
+    expect(r.out).toContain("mancano npm.cmd e npx.cmd");
+    expect(existsSync(blocco())).toBe(false);
+    expect(comandi()).toBe("");
+  });
+
+  /** Esegue AmbienteDiChiLancia dello script con una tabella di variabili data (prove di N1 e N2). */
+  const ambiente = (righePs) => {
+    const testo = originale.slice(originale.indexOf("function AmbienteDiChiLancia"), originale.indexOf("function Processo("));
+    const f = path.join(dir, "ambiente.ps1");
+    writeFileSync(f, testo + "\n" + righePs + "\n");
+    return execFileSync("powershell", ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", f], { cwd: dir }).toString().split(/\r?\n/).filter(Boolean);
+  };
+
+  it("N2: Path e PATH insieme: prima le cartelle della variabile che si chiama esattamente Path, in qualunque ordine arrivino", () => {
+    for (const ordine of [["PATH", "Path", "pAtH"], ["pAtH", "PATH", "Path"], ["Path", "pAtH", "PATH"]]) {
+      const valori = { Path: "C:\\prima;C:\\comune", PATH: "C:\\dopo;C:\\comune", pAtH: "C:\\terza" };
+      const aggiunte = ordine.map((n) => `$t.Add("${n}", "${valori[n]}")`).join("; ");
+      const righe = ambiente(`$t = New-Object System.Collections.Hashtable; ${aggiunte}; $t.Add("ALTRA", "x"); AmbienteDiChiLancia "" $t`);
+      const cartelle = righe[0].replace(/^Path=/, "").split(";");
+      expect(righe[0].startsWith("Path=")).toBe(true);
+      expect(cartelle.slice(0, 2)).toEqual(["C:\\prima", "C:\\comune"]);
+      expect(cartelle.filter((c) => c === "C:\\comune")).toHaveLength(1);
+      expect(cartelle).toContain("C:\\dopo");
+      expect(cartelle).toContain("C:\\terza");
+      expect(righe.filter((r) => /^path=/i.test(r))).toHaveLength(1);
+    }
+  });
+
+  it("N1: la cartella vera di node in testa, il collegamento della sessione tolto", () => {
+    const vera = path.dirname(realpathSync(process.execPath));
+    const collegamento = path.join(dir, "fnm_multishells_finta");
+    symlinkSync(vera, collegamento, "junction");
+    const righe = ambiente(`$t = New-Object System.Collections.Hashtable; $t.Add("Path", "C:\\uno;${collegamento};C:\\due"); AmbienteDiChiLancia "${vera}" $t`);
+    const cartelle = righe[0].replace(/^Path=/, "").split(";");
+    expect(cartelle[0]).toBe(vera);
+    expect(cartelle).not.toContain(collegamento);
+    expect(cartelle.slice(1, 3)).toEqual(["C:\\uno", "C:\\due"]);
+    rmdirSync(collegamento);
+  });
+
+  it("N3: -TornaIndietro con solo node e npx nel PATH: torna indietro; la pubblicazione invece si ferma", async () => {
+    imposta();
+    expect((await lancia()).rc).toBe(0);
+    expect(stato().online).toBe(NUOVA);
+    const solo = path.join(dir, "solo node e npx");
+    mkdirSync(solo);
+    // node finto che non dice la sua cartella vera: il Path resta quello dato (senza npm ne' git).
+    writeFileSync(path.join(solo, "node.cmd"), `@if "%~1"=="-p" (echo C:\\non-esiste\\node.exe& exit /b 0)\r\n@"${process.execPath}" %*\r\n`);
+    writeFileSync(path.join(solo, "npx.cmd"), "@echo npx-finto-9.9.9\r\n");
+    const windows = process.env.SystemRoot ?? "C:\\Windows";
+    const env = conPath([solo, path.join(windows, "System32"), path.join(windows, "System32", "WindowsPowerShell", "v1.0")]);
+    const pubblica = await lanciaCon(env);
+    expect(pubblica.rc).toBe(1);
+    expect(pubblica.out).toContain("nel lavoro non rispondono: npm, git");
+    const r = await lanciaCon(env, "-TornaIndietro");
+    expect(r.out).not.toContain("non rispondono");
+    expect(r.rc).toBe(0);
+    expect(stato().online).toBe(VECCHIA);
   });
 
   it("node mancante nel lavoro: esito 1 con il nome di cio' che manca, prima di ogni passo", async () => {

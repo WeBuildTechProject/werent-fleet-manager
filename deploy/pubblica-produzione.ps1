@@ -195,22 +195,35 @@ function ScriviBlocco($dati) { [IO.File]::WriteAllText($Blocco, ($dati | Convert
 # cartelle per unita' di cmd); i doppioni che differiscono solo per maiuscole (Path e PATH da Git Bash) diventano uno solo,
 # con le cartelle di tutti senza ripetizioni; le cartelle di sistema mancanti o in forma Unix (/tmp) prendono il valore di
 # Windows; PSModulePath e' quello di Windows PowerShell (quello di PowerShell 7 rompe i moduli del 5.1).
-function AmbienteDiChiLancia {
-  $tutte = [Environment]::GetEnvironmentVariables([EnvironmentVariableTarget]::Process)
+# Ordine del Path (revisione del 16/12/2026, N2): prima la variabile che si chiama esattamente Path, poi le altre.
+# Cartella di node (N1): con fnm node sta in un collegamento della sessione (fnm_multishells) che puo' sparire a meta'
+# lavoro; si mette in testa la cartella VERA e si tolgono i collegamenti che contengono node.
+function AmbienteDiChiLancia([string]$cartellaNode = "", $tutte = $null) {
+  # $tutte si passa solo nelle prove (una tabella con Path e PATH insieme, come da Git Bash).
+  if ($null -eq $tutte) { $tutte = [Environment]::GetEnvironmentVariables([EnvironmentVariableTarget]::Process) }
   $nomi = [ordered]@{}
   $valori = @{}
   $cartellePath = New-Object System.Collections.Generic.List[string]
+  $chiaviPath = @(@($tutte.Keys) | Where-Object { "$_".ToUpperInvariant() -eq "PATH" } | Sort-Object { if ("$_" -ceq "Path") { 0 } else { 1 } }, { "$_" })
+  foreach ($k in $chiaviPath) {
+    foreach ($c in ("$($tutte[$k])" -split ";")) {
+      $c = $c.Trim()
+      if ($c -and -not ($cartellePath | Where-Object { $_ -ieq $c })) { $cartellePath.Add($c) }
+    }
+  }
+  if ($cartellaNode) {
+    foreach ($c in @($cartellePath)) {
+      $collegamento = $false
+      try { $collegamento = (Test-Path (Join-Path $c "node.exe")) -and ((Get-Item $c -Force).Attributes -band [IO.FileAttributes]::ReparsePoint) } catch { }
+      if ($collegamento -or $c.TrimEnd("\") -ieq $cartellaNode.TrimEnd("\")) { [void]$cartellePath.Remove($c) }
+    }
+    $cartellePath.Insert(0, $cartellaNode)
+  }
   foreach ($k in @($tutte.Keys)) {
     $nome = "$k"
     if (-not $nome -or $nome.StartsWith("=")) { continue }
     $chiave = $nome.ToUpperInvariant()
-    if ($chiave -eq "PATH") {
-      foreach ($c in ("$($tutte[$k])" -split ";")) {
-        $c = $c.Trim()
-        if ($c -and -not ($cartellePath | Where-Object { $_ -ieq $c })) { $cartellePath.Add($c) }
-      }
-      continue
-    }
+    if ($chiave -eq "PATH") { continue }
     if ($nomi.Contains($chiave)) { continue }
     $nomi[$chiave] = $nome
     $valori[$chiave] = "$($tutte[$k])"
@@ -307,7 +320,9 @@ if (-not $Lavoro) {
   $b = BloccoValido
   if (-not $b) {
     $ErrorActionPreference = "Continue"
-    $commitPieno = "$(& git rev-parse HEAD 2>$null)".Trim()
+    # Senza git (possibile nel -TornaIndietro, N3) il commit resta vuoto e il lavoro parte lo stesso.
+    $commitPieno = ""
+    try { $commitPieno = "$(& git rev-parse HEAD 2>$null)".Trim() } catch { $commitPieno = "" }
     $ErrorActionPreference = "Stop"
     $registroNuovo = Join-Path (Get-Location) "deploy\lavoro-produzione-$(Get-Date -Format 'yyyyMMdd-HHmmss-fff').log"
     # Il blocco si prende PRIMA di avviare (CreateNew: uno solo ci riesce). Quello morto si toglie solo se, riletto subito
@@ -336,7 +351,24 @@ if (-not $Lavoro) {
     }
     if ($preso) {
       $riga = "cmd.exe /d /s /c `"powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File `"$PSCommandPath`" $firma -Lavoro -RegistroLavoro `"$registroNuovo`" > `"$registroNuovo`" 2>&1`""
-      $avvio = New-CimInstance -CimClass (Get-CimClass -ClassName Win32_ProcessStartup) -Property @{ ShowWindow = [uint16]0; EnvironmentVariables = (AmbienteDiChiLancia) } -ClientOnly
+      # Cartella VERA di node (N1), chiesta a node stesso; npm.cmd e npx.cmd devono stare li' accanto.
+      $cartellaNode = ""
+      # Senza node chi lancia va avanti: lo dice il controllo dei programmi nel lavoro (esito 1 con i nomi).
+      $vero = ""
+      $ErrorActionPreference = "Continue"
+      try { $vero = "$(& node -p "require('fs').realpathSync(process.execPath)" 2>$null)".Trim() } catch { $vero = "" }
+      $ErrorActionPreference = "Stop"
+      if ($vero -and (Test-Path $vero)) {
+        $cartellaNode = Split-Path -Parent $vero
+        $accanto = if ($TornaIndietro) { @("npx.cmd") } else { @("npm.cmd", "npx.cmd") }
+        $senza = $accanto | Where-Object { -not (Test-Path (Join-Path $cartellaNode $_)) }
+        if ($senza) {
+          Remove-Item -Force -ErrorAction SilentlyContinue $Blocco
+          Write-Host "ESITO 1 : nella cartella di node ($cartellaNode) mancano $($senza -join ' e '): il lavoro non partirebbe sicuro. Online c'e' ancora il sito vecchio." -ForegroundColor Red
+          exit 1
+        }
+      }
+      $avvio = New-CimInstance -CimClass (Get-CimClass -ClassName Win32_ProcessStartup) -Property @{ ShowWindow = [uint16]0; EnvironmentVariables = (AmbienteDiChiLancia $cartellaNode) } -ClientOnly
       $c = Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{ CommandLine = $riga; CurrentDirectory = (Get-Location).Path; ProcessStartupInformation = $avvio }
       $p = if ($c.ReturnValue -eq 0) { try { Processo ([int]$c.ProcessId) } catch { $null } } else { $null }
       if (-not $p) {
@@ -412,14 +444,18 @@ trap {
 }
 
 # Prima di ogni altro passo: i programmi che servono rispondono nel lavoro (stampa solo la versione, mai l'ambiente).
+# Il ritorno indietro usa solo node e npx.cmd (N3): git e npm non lo devono fermare.
 $mancano = @()
-foreach ($programma in @("node", "npm", "npx", "git")) {
+$servono = if ($TornaIndietro) { @("node", "npx") } else { @("node", "npm", "npx", "git") }
+foreach ($programma in $servono) {
   $ErrorActionPreference = "Continue"
   $risposta = & cmd /c "$programma --version 2>&1"
   $rcProgramma = $LASTEXITCODE
   $ErrorActionPreference = "Stop"
   if ($rcProgramma -ne 0) { $mancano += $programma } else { Write-Host "  ${programma}: $(@($risposta) | Select-Object -Last 1)" }
 }
+$daDove = (Get-Command node -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1).Source
+if ($daDove) { Write-Host "  node da: $(Split-Path -Parent $daDove)" }
 if ($mancano) { Esci 1 "nel lavoro non rispondono: $($mancano -join ', ') (PATH del lavoro senza quei programmi). Niente toccato." }
 
 # ---------------------------------------------------------------- ritorno indietro
