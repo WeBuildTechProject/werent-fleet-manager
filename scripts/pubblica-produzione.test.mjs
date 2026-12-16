@@ -2,7 +2,7 @@
 // esterno (wrangler, npm, tsc, node) diventa «finto», un programma locale che tiene in un file la versione «online».
 // La copia non contiene più il nome del comando vero (controllato qui sotto): non può pubblicare niente.
 import { execFile, execFileSync, spawn } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import http from "node:http";
 import os from "node:os";
 import path from "node:path";
@@ -75,7 +75,11 @@ beforeEach(() => {
     .replaceAll('"node scripts/', '".\\finto.cmd node scripts/')
     .replaceAll(/Start-Sleep -Seconds \d+/g, "Start-Sleep -Seconds 0")
     .replace('$Sito = "https://www.werentsrl.com"', `$Sito = "${base}"`)
-    .replace('$Gestionale = "https://gestionale.werentsrl.com"', `$Gestionale = "${base}"`);
+    .replace('$Gestionale = "https://gestionale.werentsrl.com"', `$Gestionale = "${base}"`)
+    // Guasti imprevisti a richiesta (revisione del 16/12/2026, M2): un file nella cartella fa partire un errore.
+    .replace('$ap = Passo "testi approvati', 'if (Test-Path "guasto-prima.txt") { throw "guasto di prova prima" }\n$ap = Passo "testi approvati')
+    .replace('$nuova = if ($r.out -match', 'if (Test-Path "guasto-dopo.txt") { throw "guasto di prova dopo il deploy" }\n$nuova = if ($r.out -match');
+  if (!copia.includes("guasto-prima.txt") || !copia.includes("guasto-dopo.txt")) throw new Error("guasti di prova non inseriti");
   if (/npx |"npm |"node |= "https:/.test(copia)) throw new Error("nella copia c'è ancora un comando o un indirizzo vero");
   for (const d of ["deploy", "src"]) mkdirSync(path.join(dir, d));
   writeFileSync(path.join(dir, "deploy/pubblica-produzione.ps1"), copia);
@@ -120,6 +124,14 @@ const aspetta = async (cond, ms = 60_000) => {
   for (const fine = Date.now() + ms; Date.now() < fine; await new Promise((ok) => setTimeout(ok, 250))) if (cond()) return;
   throw new Error("tempo scaduto");
 };
+/** Ora di .NET (tick locali) di adesso meno i minuti dati, come testo: il numero non sta in un Number di JavaScript. */
+const tick = (minutiFa = 0) => String((BigInt(Date.now() - new Date().getTimezoneOffset() * 60_000 - minutiFa * 60_000) * 10_000n) + 621_355_968_000_000_000n);
+const inizioDi = (pid) => execFileSync("powershell", ["-NoProfile", "-Command", `(Get-Process -Id ${pid}).StartTime.Ticks`]).toString().trim();
+/** Un processo cmd vivo per qualche secondo, che fa da lavoro in corso. */
+const finto_lavoro = (secondi) => spawn("cmd.exe", ["/c", `ping -n ${secondi} 127.0.0.1 >nul`]);
+const scriviBlocco = ({ pid, inizio, modo = "pubblica", firma = "", minutiFa = 0, registro = path.join(dir, "deploy/lavoro-produzione-20261216-000000-000.log") }) =>
+  writeFileSync(blocco(), `{"processi":[{"pid":${pid},"inizio":${inizio}}],"registro":${JSON.stringify(registro)},"modo":"${modo}","firma":"${firma}","commit":"c0ffee","partito":${tick(minutiFa)}}`);
+const invecchia = (f) => utimesSync(f, new Date(Date.now() - 120_000), new Date(Date.now() - 120_000));
 const commitPieno = () => execFileSync("git", ["rev-parse", "HEAD"], { cwd: dir }).toString().trim();
 
 describe.skipIf(process.platform !== "win32")("pubblica-produzione.ps1", { timeout: 120_000 }, () => {
@@ -306,14 +318,15 @@ describe.skipIf(process.platform !== "win32")("pubblica-produzione.ps1", { timeo
     const b = await lancia();
     const ra = await a.fine;
     expect([ra.rc, b.rc]).toEqual([0, 0]);
-    expect(b.out).toContain("C'e' gia' un lavoro in corso");
+    expect(b.out).toContain("C'e' gia' lo stesso lavoro in corso");
     expect(b.out).toContain("ESITO 0 : sito NUOVO pubblicato e provato");
     expect(comandi().match(/cf deploy /g)).toHaveLength(1);
   });
 
   it("blocco di un processo che non c'e' piu': non vale", async () => {
     imposta();
-    writeFileSync(blocco(), JSON.stringify({ pid: 999_999, inizio: "2026-01-01T00:00:00", registro: "x.log", modo: "pubblica", commit: "x" }));
+    writeFileSync(blocco(), JSON.stringify({ processi: [{ pid: 999_999, inizio: 1 }], registro: "x.log", modo: "pubblica", firma: "", commit: "x" }));
+    invecchia(blocco());
     const r = await lancia();
     expect(r.rc).toBe(0);
     expect(r.out).not.toContain("lavoro in corso");
@@ -323,7 +336,7 @@ describe.skipIf(process.platform !== "win32")("pubblica-produzione.ps1", { timeo
     imposta({ lento: 60_000 });
     const a = avvia();
     await aspetta(() => registroLavoro().includes("deploy su Cloudflare"));
-    chiudiAlbero(JSON.parse(readFileSync(blocco(), "utf8")).pid);
+    chiudiAlbero(JSON.parse(readFileSync(blocco(), "utf8")).processi[0].pid);
     const r = await a.fine;
     expect(r.rc).toBe(4);
     expect(r.out).toContain("SENZA ESITO");
@@ -336,11 +349,99 @@ describe.skipIf(process.platform !== "win32")("pubblica-produzione.ps1", { timeo
     imposta({ lentoCi: 60_000 });
     const a = avvia();
     await aspetta(() => registroLavoro().includes("npm ci"));
-    chiudiAlbero(JSON.parse(readFileSync(blocco(), "utf8")).pid);
+    chiudiAlbero(JSON.parse(readFileSync(blocco(), "utf8")).processi[0].pid);
     const r = await a.fine;
     expect(r.rc).toBe(1);
     expect(r.out).toContain("Online c'e' ancora il sito vecchio");
     expect(existsSync(path.join(dir, "deploy/fermo-produzione.log"))).toBe(false);
     expect(stato().online).toBe(VECCHIA);
+  });
+  it("A1: lavoro in corso di un altro tipo: il comando NON parte e non segue, esito 1 subito", async () => {
+    imposta();
+    const altro = finto_lavoro(15);
+    try {
+      scriviBlocco({ pid: altro.pid, inizio: inizioDi(altro.pid), modo: "prova", firma: "-Prova" });
+      const t0 = Date.now();
+      const r = await lancia();
+      expect(r.rc).toBe(1);
+      expect(Date.now() - t0).toBeLessThan(10_000);
+      expect(r.out).toContain("il tuo comando NON e' stato eseguito: e' in corso un altro lavoro, prova (-Prova)");
+      expect(r.out).toContain("lavoro-produzione-20261216-000000-000.log");
+      expect(r.out).toContain("Aspetta la riga ESITO");
+      // Ritorno indietro a un'altra versione: anche questo e' un lavoro diverso.
+      scriviBlocco({ pid: altro.pid, inizio: inizioDi(altro.pid), modo: "ritorno", firma: `-TornaIndietro -Versione ${VECCHIA}` });
+      const v = await lancia("-TornaIndietro", "-Versione", NUOVA);
+      expect(v.rc).toBe(1);
+      expect(v.out).toContain("ritorno indietro con -TornaIndietro -Versione " + VECCHIA);
+      expect(comandi()).not.toMatch(/cf (deploy |rollback)/);
+    } finally {
+      altro.kill();
+    }
+  });
+
+  it("A1 e tempo massimo: lavoro identico che dura da oltre 45 minuti: si segue e lo si dice", async () => {
+    imposta();
+    const altro = finto_lavoro(6);
+    const registro = path.join(dir, "deploy/lavoro-produzione-20261216-000000-000.log");
+    writeFileSync(registro, "inizio di un lavoro di prova\r\n");
+    scriviBlocco({ pid: altro.pid, inizio: inizioDi(altro.pid), minutiFa: 60, registro });
+    invecchia(blocco());
+    const r = await lancia();
+    expect(r.out).toContain("C'e' gia' lo stesso lavoro in corso");
+    expect(r.out).toContain("dura da piu' di 45 minuti: potrebbe essere bloccato");
+    // Il processo finisce senza ESITO e prima del deploy: 1.
+    expect(r.rc).toBe(1);
+    expect(comandi()).not.toContain("cf deploy ");
+  });
+
+  it("M1: un processo vivo che non e' cmd o powershell non tiene il blocco", async () => {
+    imposta();
+    scriviBlocco({ pid: process.pid, inizio: inizioDi(process.pid) });
+    invecchia(blocco());
+    const r = await lancia();
+    expect(r.rc).toBe(0);
+    expect(r.out).not.toContain("lavoro in corso");
+  });
+
+  it("B1: chi lancia chiuso appena preso il blocco: un secondo lancio segue, un solo deploy", async () => {
+    imposta({ lento: 4_000 });
+    const a = avvia();
+    await aspetta(() => existsSync(blocco()));
+    chiudiAlbero(a.p.pid);
+    const b = await lancia();
+    expect(b.rc).toBe(0);
+    expect(b.out).toContain("C'e' gia' lo stesso lavoro in corso");
+    expect(comandi().match(/cf deploy /g)).toHaveLength(1);
+  });
+
+  it("B3: -Versione di forma sbagliata: si ferma prima di avviare il lavoro", async () => {
+    imposta();
+    const r = await lancia("-TornaIndietro", "-Versione", 'x" & echo guasto');
+    expect(r.rc).toBe(1);
+    expect(r.out).toContain("non ha la forma di un ID di versione");
+    expect(registroLavoro()).toBe("");
+    expect(comandi()).toBe("");
+  });
+
+  it("M2: errore imprevisto prima del deploy: 1, niente pubblicato", async () => {
+    imposta();
+    writeFileSync(path.join(dir, "guasto-prima.txt"), "x");
+    const r = await lancia();
+    expect(r.rc).toBe(1);
+    expect(r.out).toContain("errore imprevisto prima di toccare il sito");
+    expect(comandi()).not.toContain("cf deploy ");
+  });
+
+  it("M2: errore imprevisto dopo il deploy: torna indietro (3), o 4 con il fermo se il ritorno non riesce", async () => {
+    imposta();
+    writeFileSync(path.join(dir, "guasto-dopo.txt"), "x");
+    const r = await lancia();
+    expect(r.rc).toBe(3);
+    expect(r.out).toContain("errore imprevisto");
+    expect(stato().online).toBe(VECCHIA);
+    imposta({ ritornoRotto: 3 });
+    const u = await lancia();
+    expect(u.rc).toBe(4);
+    expect(existsSync(path.join(dir, "deploy/fermo-produzione.log"))).toBe(true);
   });
 });
