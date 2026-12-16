@@ -10,6 +10,7 @@ import { CONSENSO_MARKETING_ATTIVO, consensoDaMandare, dichiarazioneMostrata, mo
 import { chiaveErrore, franchigiaPerCliente } from "./prenotazione";
 import { protezioneScelta, soloConLaSede } from "./prezzi";
 import type { WConfig } from "../werent-booking.functions";
+import { articolo } from "./aiuto";
 import { APPROVATI_IL, daApprovare, type Approvazioni, type TestoDelSito } from "./approvazioni";
 
 const SRC = path.resolve(import.meta.dirname, "../..");
@@ -27,15 +28,15 @@ function testi(l: string): [string, string][] {
 }
 
 const VIETATE: Record<string, RegExp> = {
-  it: /(riconsegna|ritiro|sedi|furgoni) in aeroporto|^in aeroporto$|(a|per) ogni noleggio( ricevi|\.$)|fattura elettronica (a|per) ogni|sempre moderna|prepagat|si guidano con la patente b|controllat[aeio] (e preparat[aeio] )?prima di ogni/i,
-  en: /(return|pick-up|rental) at the airport|^at the airport$|airport (pick-up|branches)|(issued|name) for every rental|invoice for every|modern fleet|prepaid|checked (and prepared )?before/i,
-  de: /(rückgabe|abholung|stationen) am flughafen|^am flughafen$|flughafenstation|zu jeder anmietung|rechnung (zu jeder|für jede)|moderne flotte|prepaid|vor jeder übergabe geprüft/i,
-  es: /(devolución|recogida|sedes) en (el )?aeropuerto|^en el aeropuerto$|en cada alquiler|oficinas del aeropuerto|siempre moderna|prepago|revisado/i,
-  fr: /(restitution|prise en charge|agences) (à l'|en )aéroport|^à l'aéroport$|(pour|à) chaque location|toujours récente|prépayée|contrôlé et préparé/i,
-  pt: /(devolução|levantamento|sedes) (no|em) aeroporto|^no aeroporto$|emitida em cada aluguer|em cada aluguer, recebe|fatura eletrónica em cada|agências no aeroporto|sempre moderna|pré-pago|verificado e preparado/i,
-  ru: /(возврат\S*|получение|офисы) в аэропорт|^в аэропорту$|за каждую аренду|офисах в аэропорту|проверяется и готовится|современный автопарк|предоплаченн/i,
-  ar: /(الإرجاع|التسليم|الاستلام|فروع) في المطار|^في المطار$|فاتورة إلكترونية (لكل|مع كل)|مع كل استئجار|فروعنا بالمطار|تُفحص وتُجهَّز|حديث دائمًا|مسبقة الدفع/,
-  zh: /在机场取|^机场取|机场门店|每次租(车|赁)(均开具|[^。]*电子发票)|机场取车和还车|经过检查和整备|常换常新|预付卡/,
+  it: /(riconsegna|ritiro|sedi|furgoni) in aeroporto|^in aeroporto$|(a|per) ogni noleggio( ricevi|\.$)|fattura elettronica (a|per) ogni|sempre moderna|si guidano con la patente b|controllat[aeio] (e preparat[aeio] )?prima di ogni/i,
+  en: /(return|pick-up|rental) at the airport|^at the airport$|airport (pick-up|branches)|(issued|name) for every rental|invoice for every|modern fleet|checked (and prepared )?before/i,
+  de: /(rückgabe|abholung|stationen) am flughafen|^am flughafen$|flughafenstation|zu jeder anmietung|rechnung (zu jeder|für jede)|moderne flotte|vor jeder übergabe geprüft/i,
+  es: /(devolución|recogida|sedes) en (el )?aeropuerto|^en el aeropuerto$|en cada alquiler|oficinas del aeropuerto|siempre moderna|revisado/i,
+  fr: /(restitution|prise en charge|agences) (à l'|en )aéroport|^à l'aéroport$|(pour|à) chaque location|toujours récente|contrôlé et préparé/i,
+  pt: /(devolução|levantamento|sedes) (no|em) aeroporto|^no aeroporto$|emitida em cada aluguer|em cada aluguer, recebe|fatura eletrónica em cada|agências no aeroporto|sempre moderna|verificado e preparado/i,
+  ru: /(возврат\S*|получение|офисы) в аэропорт|^в аэропорту$|за каждую аренду|офисах в аэропорту|проверяется и готовится|современный автопарк/i,
+  ar: /(الإرجاع|التسليم|الاستلام|فروع) في المطار|^في المطار$|فاتورة إلكترونية (لكل|مع كل)|مع كل استئجار|فروعنا بالمطار|تُفحص وتُجهَّز|حديث دائمًا/,
+  zh: /在机场取|^机场取|机场门店|每次租(车|赁)(均开具|[^。]*电子发票)|机场取车和还车|经过检查和整备|常换常新/,
 };
 
 describe("frasi non confermate", () => {
@@ -130,9 +131,50 @@ describe("consenso alle offerte e mancato ritiro (16/12/2026)", () => {
     const assente = /non ti presenti|turn up|nicht zur abholung erscheinen|no te presentas|ne vous présentez pas|não comparecer|не приходите|لم تحضر|未按时取车/i;
     for (const l of LINGUE) {
       const d = JSON.parse(leggi(`i18n/sito/${l}.json`)) as Record<string, string>;
-      expect(d["sito.aiuto_art.cancellazione.3"], l).toBeTruthy();
-      for (const k of ["1", "1_senza", "3"]) expect(d[`sito.aiuto_art.cancellazione.${k}`], `${l} ${k}`).not.toMatch(assente);
+      expect(d["sito.aiuto_art.cancellazione.4"], l).toBeTruthy();
+      for (const k of ["1", "1_senza", "4"]) expect(d[`sito.aiuto_art.cancellazione.${k}`], `${l} ${k}`).not.toMatch(assente);
     }
+  });
+});
+
+describe("file delle lingue", () => {
+  it("nessuna chiave scritta due volte (JSON tiene solo l'ultima e una frase sparisce senza errori)", () => {
+    for (const l of LINGUE)
+      for (const f of [`i18n/${l}.json`, `i18n/sito/${l}.json`]) {
+        const chiavi = [...leggi(f).matchAll(/^\s*("(?:[^"\\]|\\.)*")\s*:/gm)].map((m) => m[1]!);
+        expect(chiavi.length, f).toBe(Object.keys(JSON.parse(leggi(f))).length + chiavi.length - new Set(chiavi).size);
+        expect(chiavi.filter((c, i) => chiavi.indexOf(c) !== i), f).toEqual([]);
+      }
+  });
+
+  it("cancellazione: come si cancella (.3) e mancato ritiro (.4), tutt'e due nell'articolo", () => {
+    const it_ = JSON.parse(leggi("i18n/sito/it.json")) as Record<string, string>;
+    expect(it_["sito.aiuto_art.cancellazione.3"]).toMatch(/^Per cancellare apri la prenotazione/);
+    expect(it_["sito.aiuto_art.cancellazione.4"]).toMatch(/la sede valuta il caso/);
+    const voci = articolo("cancellazione")!.testo.map((v) => [v].flat().map((x) => x.k).join("/"));
+    expect(voci).toEqual(["0/0_senza", "1/1_senza", "2", "3", "4"]);
+  });
+});
+
+describe("regole decise per i testi legali (16/12/2026)", () => {
+  const tutti = (l: string) => JSON.parse(leggi(`i18n/sito/${l}.json`)) as Record<string, string>;
+  it("in 9 lingue: prepagate no, penale di un giorno, mancato ritiro alla sede, età, svincolo, Milano Linate", () => {
+    const prepagate = /prepagat|prepaid|prepago|prépayée|pré-pago|предоплаченн|مسبقة الدفع|المدفوعة مسبق|预付卡/i;
+    const assente = /non ti presenti|turn up|nicht erscheinen|no te presentas|ne vous présentez pas|não comparecer|неявке|لم تحضر|未按时取车/i;
+    for (const l of LINGUE) {
+      const d = tutti(l);
+      const s = (k: string) => d[`sito.legale.termini.${k}`]!;
+      for (const x of [s("s5"), d["sito.aiuto_art.carte.3"]!]) expect(x, l).toMatch(prepagate);
+      for (const k of ["s3", "s3_senza"]) expect(s(k), `${l} ${k}`).not.toMatch(assente);
+      expect(s("s3"), l).toContain("{penale}");
+      for (const k of ["s4", "s4_senza"]) expect(s(k), `${l} ${k}`).toMatch(/21.*80/);
+      expect(s("s0"), l).toContain("Milano Linate");
+    }
+  });
+
+  it("nessun testo con l'indirizzo vecchio, e mai «validato» da un legale o da un consulente", () => {
+    for (const l of LINGUE) expect(leggi(`i18n/${l}.json`) + leggi(`i18n/sito/${l}.json`), l).not.toMatch(/Archimede/);
+    expect(leggi("i18n/sito/it.json")).not.toMatch(/(validat|approvat)[oaie] (dal|da un) (legale|consulente|avvocato)/i);
   });
 });
 

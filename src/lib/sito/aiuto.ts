@@ -87,9 +87,9 @@ export const ARTICOLI: readonly Articolo[] = [
       [{ k: "0", richiede: ["ore"] }, { k: "0_senza" }],
       [{ k: "1", richiede: ["penale"] }, { k: "1_senza" }],
       sempre("2"),
+      sempre("3"),
       // (decisione del responsabile del 16/12/2026) Mancato ritiro: decide la sede, caso per caso. Nessuna promessa di rimborso.
-      sempre("3"),
-      sempre("3"),
+      sempre("4"),
     ],
     parole: "cancellare annullare rimborso disdetta penale no show cancel refund",
     azione: { href: "/gestisci", chiave: "gestisci" },

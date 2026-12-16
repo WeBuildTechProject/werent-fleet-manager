@@ -208,8 +208,10 @@ describe("pagine legali e cookie", () => {
   it("sintesi dei termini: «_senza» senza numeri, le altre solo con i valori di /config o della società", () => {
     const ammessi = new Set(["societa", "indirizzo", "piva", "email", "giorni", "acconto", "ore", "penale", "min", "max", "versione", "data"]);
     for (const l of CODICI_LINGUA)
-      for (const [k, v] of Object.entries(diz[l]))
+      for (const [k, testo] of Object.entries(diz[l]))
         if (k.startsWith("sito.legale.")) {
+          // (16/12/2026) Fasce del supplemento per età decise dal responsabile: 21 e 80, solo in questi due testi.
+          const v = /termini\.s4(_senza)?$/.test(k) ? testo.replace(/21|80/g, "") : testo;
           for (const u of segnaposto(v)) expect(ammessi.has(u), `${l} ${k} {${u}}`).toBe(true);
           if (k.endsWith("_senza")) expect(v, `${l} ${k}`).not.toMatch(/[0-9{}]/);
           if (k.startsWith("sito.legale.termini.") || k.startsWith("sito.legale.privacy.")) expect(v, `${l} ${k}`).not.toMatch(/[0-9]/);
