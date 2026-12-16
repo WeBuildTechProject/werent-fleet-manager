@@ -223,6 +223,7 @@ describe("pagine legali e cookie", () => {
     for (const l of CODICI_LINGUA) {
       const testo = t(l)("sito.legale.termini.s4", v);
       for (const n of ["19", "86", "87"]) expect(testo, `${l} ${n}`).toContain(n);
+      for (const k of ["sito.aiuto_art.eta.0", "sito.errori.driver_age", "sito.prenota.nascita_aiuto"]) expect(segnaposto(diz[l][k]!), `${l} ${k}`).toEqual(["min", "max"]);
       for (const k of ["sito.legale.termini.s4", "sito.prenota.eta_riconsegna"]) expect(diz[l][k], `${l} ${k}`).toMatch(/\{max\}[^]*\{oltre\}|\{oltre\}[^]*\{max\}/);
     }
   });

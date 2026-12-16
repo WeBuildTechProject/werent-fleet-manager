@@ -33,8 +33,14 @@ export function ricordaConfig(lingua: Lingua, config: WConfig) {
   inMemoria.set(lingua, { scade: Date.now() + 5 * 60_000, dati: Promise.resolve(config) });
 }
 
-/** Prenotare si può? Le prove dell'anteprima non dipendono dall'interruttore del sito vero (API-SITO §3bis). */
+/**
+ * Prenotare si può? Le prove dell'anteprima non dipendono dagli interruttori del sito vero (API-SITO §3bis). Con Stripe vero
+ * (`mode: "live"`) servono tutti e due gli interruttori, prenotazioni e pagamenti: con uno solo il gestionale rifiuta
+ * (`live_payments_off`) e il cliente lo scoprirebbe dopo aver scritto i dati (revisione del 16/12/2026).
+ */
 export function prenotabileOnline(config: WConfig | null): boolean {
   if (!config) return false;
-  return config.siteTest === true || config.rules.onlineBooking?.enabled !== false;
+  if (config.siteTest === true) return true;
+  const o = config.rules.onlineBooking;
+  return !o || (o.enabled && !(o.mode === "live" && !o.live));
 }

@@ -447,6 +447,12 @@ function Contenuto({
       />
       <div className="contenitore pagina">
         <PassoMobile passo={passo} />
+        {/* Prenotazioni online spente: si dice già dalla scelta dell'auto; nel passo dei dati lo dice il modulo. */}
+        {passo !== "dati" && !prenotabileOnline(config) ? (
+          <div style={{ marginBottom: 16 }}>
+            <Errore>{t("sito.errori.online_bookings_off")}</Errore>
+          </div>
+        ) : null}
         {passo === "auto" ? (
           <PassoAuto
             config={config}

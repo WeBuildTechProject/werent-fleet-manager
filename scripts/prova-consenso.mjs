@@ -348,6 +348,21 @@ for (const scelta of [null, "necessari"]) {
   await v.ctx.close();
   await finto("/__prova/azzera");
 }
+// 7. Prenotazioni online spente: il cliente lo sa già dalla scelta dell'auto, una volta sola per passo, e vede i prezzi.
+{
+  const finto = (corpo) => fetch(`${FINTO}/__prova/config`, { method: "POST", body: JSON.stringify(corpo), headers: { "content-type": "application/json" } });
+  const SPENTE = /prenotazione online non è ancora attiva/g;
+  for (const online of [false, true]) {
+    await finto({ online });
+    const v = await nuovaVisita({ fermaPagamento: true });
+    for (const passo of ["auto", "extra", "dati"]) {
+      await v.apri(`/prenota/${passo}?${ricerca}`);
+      const n = ((await v.page.locator("main").innerText()).match(SPENTE) ?? []).length;
+      atteso(n === (online ? 0 : 1), `prenotazioni ${online ? "accese" : "spente"}, passo ${passo}: ${n} avvisi`);
+    }
+    await v.ctx.close();
+  }
+}
 await browser.close();
 console.log(problemi.length ? `NON RIUSCITA: ${problemi.length} problemi.` : "PROVA DEL CONSENSO RIUSCITA.");
 process.exit(problemi.length ? 1 : 0);

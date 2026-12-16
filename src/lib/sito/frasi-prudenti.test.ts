@@ -189,8 +189,9 @@ describe("testi legali: bozza finché non sono approvati", () => {
     expect(daApprovare(["cookie"], undefined, a("sì"))).toEqual(["cookie"]);
   });
 
-  it("al 16/12/2026 manca solo la dichiarazione di accessibilità (la decide il responsabile)", () => {
-    expect(daApprovare(Object.keys(APPROVATI_IL) as TestoDelSito[])).toEqual(["accessibilita"]);
+  it("testi approvati il 16/12/2026; può mancare solo l'accessibilità, finché il responsabile non decide", () => {
+    const mancano = daApprovare(Object.keys(APPROVATI_IL) as TestoDelSito[]);
+    expect(mancano.filter((x) => x !== "accessibilita")).toEqual([]);
   });
 
   it("testo del gestionale: solo «approvato» vale, e l'approvazione dei testi del sito non lo approva", () => {
