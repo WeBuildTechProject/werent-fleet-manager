@@ -37,6 +37,18 @@ export function erroreChiamata(e: unknown): { code: string; message?: string } {
   return { code: codiceEccezione(e) };
 }
 
+/** Risposte che non cambiano riprovando: link sbagliato o scaduto, dati della richiesta non validi, anteprima scaduta. */
+const RISPOSTE_DEFINITIVE: ReadonlySet<string> = new Set(["not_found", "link_expired", "invalid", ANTEPRIMA_SCADUTA]);
+
+/**
+ * (prova da cliente del 17/12/2026) Nuovi tentativi di una lettura con un link (`retry` di react-query): con una risposta
+ * definitiva nessuno. Prima un link sbagliato lasciava la pagina grigia per 7 secondi, il tempo dei tre tentativi. Rete
+ * caduta, gestionale che non risponde e codici non previsti si riprovano come prima, al massimo `max` volte.
+ */
+export function riprovaLettura(max: number): (giaFatti: number, e: unknown) => boolean {
+  return (giaFatti, e) => giaFatti < max && !RISPOSTE_DEFINITIVE.has(erroreChiamata(e).code);
+}
+
 /**
  * Cosa mostrare dopo una lettura: i dati appena letti o, se è andata male, gli ultimi validi; l'errore sempre a parte.
  * `error` è una chiamata senza risposta (react-query tiene comunque i dati di prima).

@@ -25,7 +25,7 @@ import { CHIAVI_ESITO } from "@/i18n/gruppi";
 import { creaTraduttore } from "@/i18n/risolvi";
 import { headPagina } from "@/i18n/seo-lingue";
 import { company } from "@/lib/company";
-import { erroreChiamata } from "@/lib/sito/chiamate";
+import { erroreChiamata, riprovaLettura } from "@/lib/sito/chiamate";
 import { caricaConfig } from "@/lib/sito/config";
 import { euro } from "@/lib/sito/formati";
 import { useFuocoTra } from "@/lib/sito/fuoco";
@@ -115,6 +115,7 @@ function Prenotazione() {
       return r.data;
     },
     enabled: gettone.length >= 10,
+    retry: riprovaLettura(3),
     refetchInterval: (query) =>
       inCorso || (query.state.data?.state === "in_attesa_pagamento" && esito === "ok") ? 4000 : false,
   });

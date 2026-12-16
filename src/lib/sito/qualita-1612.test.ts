@@ -13,7 +13,7 @@ import { CHIAVI_AREA, CHIAVI_PRENOTA, CHIAVI_RICHIESTA } from "@/i18n/gruppi";
 import { CODICI_LINGUA } from "@/i18n/lingue";
 import { chiaveChiesta } from "@/i18n/risolvi";
 
-import { ANTEPRIMA_SCADUTA, erroreChiamata } from "./chiamate";
+import { ANTEPRIMA_SCADUTA, erroreChiamata, riprovaLettura } from "./chiamate";
 import { prossimoFuoco } from "./fuoco";
 import { chiaveErrore } from "./prenotazione";
 
@@ -42,6 +42,22 @@ describe("n. 6: niente messaggi tecnici del browser al cliente", () => {
       expect(f).not.toMatch(/err instanceof Error \? err\.message/);
       expect(f).not.toMatch(/as \{ code\?: string; message\?: string \}/);
     }
+  });
+});
+
+describe("link non valido: la risposta arriva subito (17/12/2026)", () => {
+  it("risposta definitiva: nessun nuovo tentativo; rete, gestionale fermo e codici non previsti: come prima", () => {
+    for (const code of ["not_found", "link_expired", "invalid"]) expect(riprovaLettura(3)(0, { ok: false, code, message: "x" }), code).toBe(false);
+    expect(riprovaLettura(3)(0, new Error(ANTEPRIMA_SCADUTA))).toBe(false);
+    for (const e of [new TypeError("Failed to fetch"), { code: "unreachable" }, { code: "error" }, { code: "internal" }, null])
+      expect([0, 1, 2, 3].map((n) => riprovaLettura(3)(n, e))).toEqual([true, true, true, false]);
+    expect([0, 1].map((n) => riprovaLettura(1)(n, new TypeError("Failed to fetch")))).toEqual([true, false]);
+  });
+  it("le pagine aperte da un link la usano; check-in e area cliente non riprovano mai da soli", () => {
+    expect(PRENOTAZIONE).toContain("retry: riprovaLettura(3)");
+    expect(ESITO).toContain("retry: riprovaLettura(1)");
+    expect(leggi("components/sito/area.tsx")).toContain("LETTURA = { retry: 0,");
+    expect(leggi("routes/{-$lang}/checkin/$code.tsx")).toMatch(/queryKey: chiave, queryFn: [^\n]*\.\.\.LETTURA/);
   });
 });
 

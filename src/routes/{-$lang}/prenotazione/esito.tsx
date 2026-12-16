@@ -19,7 +19,7 @@ import { CHIAVI_ESITO } from "@/i18n/gruppi";
 import { creaTraduttore } from "@/i18n/risolvi";
 import { headPagina } from "@/i18n/seo-lingue";
 import { company } from "@/lib/company";
-import { erroreChiamata } from "@/lib/sito/chiamate";
+import { erroreChiamata, riprovaLettura } from "@/lib/sito/chiamate";
 import { euro, soloOra } from "@/lib/sito/formati";
 import { useLinguaDelPercorso } from "@/lib/sito/lingua-esito";
 import { datiPagina } from "@/lib/sito/pagina";
@@ -84,7 +84,7 @@ function Esito() {
       return r.data;
     },
     enabled: valido,
-    retry: 1,
+    retry: riprovaLettura(1),
     // Il pagamento può arrivare qualche secondo dopo il ritorno da Stripe: si ricontrolla con attese crescenti (il
     // gestionale conta le richieste di tutto il sito insieme), poi una volta al minuto.
     refetchInterval: (query) => {
