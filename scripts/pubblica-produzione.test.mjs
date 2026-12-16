@@ -158,6 +158,20 @@ describe.skipIf(process.platform !== "win32")("pubblica-produzione.ps1", { timeo
     expect(stato().online).toBe(VECCHIA);
   });
 
+  it("giro completo: guasto con ritorno automatico, due pubblicazioni buone, poi -TornaIndietro -SitoVecchio", async () => {
+    imposta({ prove: 1 });
+    const guasto = await lancia();
+    expect([guasto.rc, stato().online]).toEqual([3, VECCHIA]);
+    expect(comandi()).toMatch(new RegExp(`cf deploy [^]*prova-produzione\\.mjs http[^]*cf rollback ${VECCHIA} `));
+    imposta();
+    for (let i = 0; i < 2; i++) expect([(await lancia()).rc, stato().online]).toEqual([0, NUOVA]);
+    // Dopo due pubblicazioni la versione «di prima» è già il sito nuovo: serve quella con RentHub.
+    const r = await lancia("-TornaIndietro", "-SitoVecchio");
+    expect([r.rc, stato().online]).toEqual([0, VECCHIA]);
+    // Per leggere il giro: MOSTRA=<file> npx vitest run scripts/pubblica-produzione.test.mjs
+    if (process.env.MOSTRA) writeFileSync(process.env.MOSTRA, readFileSync(path.join(dir, "deploy/rilasci-sito.log")));
+  });
+
   it("deploy non riuscito: 2; ritorno non riuscito: 4", async () => {
     imposta({ deployRotto: true });
     expect((await lancia()).rc).toBe(2);
