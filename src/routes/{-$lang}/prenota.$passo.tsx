@@ -756,6 +756,12 @@ function PassoProtezione({
             : t("paginaProtezione.la_franchigia_e_quanto_paghi_2")}
         </p>
       </div>
+      {/* Sopra le schede: «Continua» riporta alla prima, e sul telefono in fondo non si vedrebbe. */}
+      {manca ? (
+        <p className="campo__errore" role="alert" style={{ marginBottom: 12 }}>
+          {t("sito.prenota.scegli_protezione")}
+        </p>
+      ) : null}
       <fieldset style={{ border: 0, padding: 0, margin: 0 }}>
         <legend className="sr">{t("paginaProtezione.scegli_la_protezione")}</legend>
         <div className={`protezioni${voci.length > 2 ? " protezioni--molte" : ""}`}>
@@ -832,11 +838,6 @@ function PassoProtezione({
       <p className="nota-piccola" style={{ marginTop: 12 }}>
         {t("paginaProtezione.la_cauzione_viene_bloccata_sulla")}
       </p>
-      {manca ? (
-        <p className="campo__errore" role="alert">
-          {t("sito.prenota.scegli_protezione")}
-        </p>
-      ) : null}
       <div className="azioni-passo">
         <button type="button" className="btn btn--primario btn--grande" onClick={onContinua}>
           {t("paginaProtezione.continua")}
