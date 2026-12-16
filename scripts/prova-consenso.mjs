@@ -1,0 +1,209 @@
+// Prova nel browser, sulla COMPILAZIONE e con il gestionale finto: niente a Google senza consenso (decisione del responsabile
+// del 16/12/2026). Il browser apre https://www.werentsrl.com ma risponde il Worker compilato, in questo processo: stessi
+// indirizzo, CSP e contesto sicuro del sito vero, nessuna rete. Ogni altra uscita è fermata e contata; al posto del tag di
+// Google c'è un finto, che scrive i suoi cookie e manda una richiesta per ogni account configurato.
+//   PLAYWRIGHT=<cartella di playwright> node scripts/prova-consenso.mjs .output
+import { spawn } from "node:child_process";
+import { existsSync, readFileSync } from "node:fs";
+import path from "node:path";
+import { pathToFileURL } from "node:url";
+
+const SITO = "https://www.werentsrl.com";
+const PORTA = 8098;
+const FINTO = `http://localhost:${PORTA}`;
+const cartella = path.resolve(process.argv[2] ?? ".output");
+const { chromium } = process.env.PLAYWRIGHT
+  ? await import(pathToFileURL(path.join(process.env.PLAYWRIGHT, "index.mjs")).href)
+  : await import("playwright");
+
+const finto = spawn(process.execPath, [path.resolve(import.meta.dirname, "gestionale-finto.mjs")], {
+  env: { ...process.env, PORT_FINTO: String(PORTA), SITO_URL: SITO, SITE_URL: SITO, WERENT_API_KEY: "wr_prova_chiave-finta" },
+  stdio: "ignore",
+});
+process.on("exit", () => finto.kill());
+for (let i = 0; ; i++) {
+  if (await fetch(`${FINTO}/__prova/stato`).then(() => true, () => false)) break;
+  if (i > 40) throw new Error("il gestionale finto non parte");
+  await new Promise((f) => setTimeout(f, 250));
+}
+Object.assign(process.env, { SITE_URL: SITO, ANTEPRIMA: "0", WERENT_API_URL: FINTO, WERENT_API_KEY: "wr_prova_chiave-finta" });
+const worker = (await import(pathToFileURL(path.join(cartella, "server", "index.mjs")).href)).default;
+const env = { ASSETS: { fetch: async () => new Response("non trovato", { status: 404 }) } };
+
+const TIPI = { js: "text/javascript", css: "text/css", svg: "image/svg+xml", woff2: "font/woff2", webp: "image/webp", avif: "image/avif", png: "image/png", jpg: "image/jpeg", json: "application/json", ico: "image/x-icon" };
+const TAG_FINTO = `(() => {
+  const casa = "; path=/; domain=.werentsrl.com";
+  const visti = new Set();
+  const leggi = (a) => {
+    if (a[0] === "config" && !visti.has(a[1])) {
+      visti.add(a[1]);
+      const ads = String(a[1]).startsWith("AW-");
+      document.cookie = (ads ? "_gcl_au=1" : "_ga=1") + casa;
+      fetch((ads ? "https://www.googleadservices.com/" : "https://region1.google-analytics.com/") + "?id=" + a[1] + "&dl=" + encodeURIComponent(a[2]?.page_location ?? location.href)).catch(() => {});
+    }
+  };
+  window.dataLayer.forEach(leggi);
+  const push = window.dataLayer.push.bind(window.dataLayer);
+  window.dataLayer.push = (a) => { const r = push(a); leggi(a); return r; };
+})();`;
+
+const problemi = [];
+const atteso = (ok, cosa) => {
+  console.log(`${ok ? "ok   " : "NO   "} ${cosa}`);
+  if (!ok) problemi.push(cosa);
+};
+// Playwright non intercetta le richieste nate da un rimando: senza questa riga un rimando verso www.werentsrl.com uscirebbe
+// davvero in rete, sul sito online. Così il browser conosce solo localhost, qualunque cosa succeda.
+const browser = await chromium.launch({ args: ["--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE localhost"] });
+/** Un rimando diventa una pagina che porta là: la richiesta dopo è nuova e passa di nuovo da qui. */
+const rispondi = async (route, r) => {
+  const dove = r.headers.get("location");
+  if (dove && route.request().isNavigationRequest())
+    return route.fulfill({ contentType: "text/html", body: `<script>location.replace(${JSON.stringify(new URL(dove, route.request().url()).href)})</script>` });
+  const headers = Object.fromEntries(r.headers);
+  delete headers["content-encoding"];
+  delete headers["content-length"];
+  return route.fulfill({ status: r.status, headers, body: Buffer.from(await r.arrayBuffer()) });
+};
+let visitatore = 0;
+
+async function nuovaVisita() {
+  const ctx = await browser.newContext({ locale: "it", timezoneId: "Europe/Rome", viewport: { width: 1440, height: 900 } });
+  const fuori = [];
+  const ip = `10.9.0.${++visitatore}`;
+  await ctx.route("**/*", async (route) => {
+    const q = route.request();
+    const u = new URL(q.url());
+    if (u.origin === FINTO) return rispondi(route, await fetch(q.url(), { method: q.method(), redirect: "manual" }));
+    if (u.origin !== SITO) {
+      fuori.push(q.url());
+      return u.hostname === "www.googletagmanager.com" ? route.fulfill({ contentType: "text/javascript", body: TAG_FINTO }) : route.abort();
+    }
+    const file = path.join(cartella, "public", decodeURIComponent(u.pathname));
+    const est = path.extname(file).slice(1);
+    if (est && existsSync(file)) return route.fulfill({ contentType: TIPI[est] ?? "application/octet-stream", body: readFileSync(file) });
+    const corpo = q.postDataBuffer();
+    const headers = new Headers({ ...q.headers(), "cf-connecting-ip": ip });
+    const r = await worker.fetch(new Request(q.url(), { method: q.method(), headers, ...(corpo ? { body: corpo } : {}) }), env, { waitUntil() {}, passThroughOnException() {} });
+    return rispondi(route, r);
+  });
+  const page = await ctx.newPage();
+  const errori = [];
+  page.on("pageerror", (e) => errori.push(e.message));
+  const google = () => fuori.filter((x) => /google|doubleclick/.test(new URL(x).hostname));
+  const memorie = () => page.evaluate(() => Object.keys(sessionStorage).filter((k) => /^werent\.(attribution|utm|conversions)$/.test(k)).sort().join());
+  const cookie = async () => (await ctx.cookies()).map((c) => c.name).filter((n) => /^_(ga|gcl)/.test(n)).sort().join();
+  const eventi = () => page.evaluate(() => [...(window.dataLayer ?? [])].filter((a) => a[0] === "event").map((a) => a[1]));
+  const apri = async (p) => {
+    await page.goto(SITO + p, { waitUntil: "load" });
+    await page.waitForFunction(() => document.querySelector(".banner-cookie") === null || document.querySelector(".banner-cookie:not(.banner-cookie--prima)") !== null);
+    await page.waitForTimeout(400);
+  };
+  const scegli = async (quale) => {
+    if (quale === "necessari" || quale === "tutti") await page.locator(`.banner-cookie [data-scelta="${quale}"]`).click();
+    else {
+      if (await page.locator('.banner-cookie [data-scelta="altro"]').count()) await page.locator('.banner-cookie [data-scelta="altro"]').click();
+      const c = page.locator(".banner-cookie__scelte input:not([disabled])");
+      await c.nth(0).setChecked(quale === "statistiche");
+      await c.nth(1).setChecked(quale === "pubblicita");
+      await page.locator(".banner-cookie__azioni .btn--contorno").click();
+    }
+    await page.waitForTimeout(900);
+  };
+  return { ctx, page, fuori, google, memorie, cookie, eventi, apri, scegli, errori };
+}
+
+const giorno = (n) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10);
+const ricerca = `da=CAG&dal=${giorno(20)}&oraDal=10:00&al=${giorno(23)}&oraAl=10:00&cat=aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa`;
+const annuncio = "gclid=G1&gbraid=B1&wbraid=W1&utm_source=google&utm_medium=cpc&utm_campaign=prova";
+async function prenota(v) {
+  const { page } = v;
+  await page.fill("input[autocomplete=given-name]", "Ada");
+  await page.fill("input[autocomplete=family-name]", "Prova");
+  await page.fill("input[autocomplete=email]", "ada.prova@example.test");
+  await page.fill("input[autocomplete=tel]", "+39 000 000 0000");
+  await page.fill("input[autocomplete=bday]", "1990-05-05");
+  await page.locator(".consenso input").nth(0).check();
+  await page.locator(".consenso input").nth(1).check();
+  await page.waitForTimeout(600);
+  await page.locator("form button[type=submit]").click();
+  await page.waitForURL(/stripe-finto/, { timeout: 30_000 });
+  await page.click("#paga");
+  await page.waitForSelector("[data-testid=booking-code]", { timeout: 30_000 });
+  const stato = await (await fetch(`${FINTO}/__prova/stato`)).json();
+  return stato.bookings.at(-1).body;
+}
+
+// 1. Nessuna scelta, poi rifiuto: percorso intero fino alla conferma, niente a Google e niente provenienza.
+for (const scelta of [null, "necessari"]) {
+  const nome = scelta ? "rifiuto" : "nessuna scelta";
+  const v = await nuovaVisita();
+  await v.apri(`/?${annuncio}`);
+  if (scelta) await v.scegli(scelta);
+  await v.page.evaluate(() => document.querySelector('a[href^="tel:"]')?.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true })));
+  await v.apri(`/prenota/dati?${ricerca}&${annuncio}`);
+  const corpo = await prenota(v);
+  await v.page.waitForTimeout(500);
+  atteso(v.google().length === 0, `${nome}: nessuna richiesta a Google fino alla conferma (${v.google().length})`);
+  atteso(v.fuori.length === 0, `${nome}: nessun'altra uscita (${[...new Set(v.fuori.map((x) => new URL(x).hostname))].join(", ") || "nessuna"})`);
+  atteso((await v.memorie()) === "" && (await v.cookie()) === "", `${nome}: nessuna memoria e nessun cookie`);
+  atteso(!/G1|B1|W1|google|utm/i.test(JSON.stringify(corpo)), `${nome}: al gestionale nessuna provenienza`);
+
+  // 2. Accetta sulla conferma: purchase e conversion una volta sola, anche ricaricando.
+  if (!scelta) {
+    await v.scegli("tutti");
+    const e = await v.eventi();
+    atteso(e.filter((x) => x === "purchase").length === 1 && e.filter((x) => x === "conversion").length === 1, `accettando sulla conferma: purchase e conversion una volta (${e.join()})`);
+    await v.apri(new URL(v.page.url()).pathname + new URL(v.page.url()).search);
+    await v.page.waitForSelector("[data-testid=booking-code]");
+    await v.page.waitForTimeout(500);
+    atteso(!(await v.eventi()).some((x) => x === "purchase" || x === "conversion"), "ricaricando la conferma non ripartono");
+    const dl = v.google().filter((x) => !x.includes("googletagmanager")).map((x) => new URL(x).searchParams.get("dl"));
+    atteso(dl.length > 0 && dl.every((x) => !/[?&](h|t)=/.test(x)), "i codici personali del link non vanno a Google");
+  }
+  atteso(v.errori.length === 0, `${nome}: nessun errore nella pagina (${v.errori.join(" | ")})`);
+  await v.ctx.close();
+}
+
+// 3. Sole statistiche: Ads mai; i codici degli annunci non escono.
+{
+  const v = await nuovaVisita();
+  await v.apri(`/?${annuncio}`);
+  await v.scegli("statistiche");
+  const g = v.google();
+  atteso(g.some((x) => x.includes("G-THX7GBFP8E")) && !g.some((x) => /AW-|googleadservices|doubleclick/.test(x)), `sole statistiche: solo Analytics (${g.length} richieste)`);
+  atteso(!g.some((x) => /gclid|gbraid|wbraid/.test(decodeURIComponent(x))), "sole statistiche: nessun codice di annuncio a Google");
+  atteso((await v.memorie()) === "" && (await v.cookie()) === "_ga", `sole statistiche: nessuna provenienza, solo _ga (${await v.memorie()} ${await v.cookie()})`);
+  await v.ctx.close();
+}
+
+// 4. Accetta a metà percorso, poi prenota: la provenienza va al gestionale; la revoca pulisce tutto.
+{
+  const v = await nuovaVisita();
+  await v.apri(`/?${annuncio}`);
+  atteso(v.google().length === 0, "metà percorso: prima della scelta niente a Google");
+  await v.scegli("tutti");
+  atteso((await v.memorie()) === "werent.attribution,werent.utm", "metà percorso: provenienza salvata dopo il sì");
+  atteso((await v.cookie()) === "_ga,_gcl_au", `metà percorso: cookie dei due account (${await v.cookie()})`);
+  await v.apri(`/prenota/dati?${ricerca}`);
+  const corpo = await prenota(v);
+  atteso(["G1", "B1", "W1"].join() === [corpo.gclid, corpo.gbraid, corpo.wbraid].join() && corpo.utmSource === "google" && corpo.utmCampaign === "prova", "metà percorso: gclid, gbraid, wbraid e UTM al gestionale");
+  await v.page.waitForTimeout(500);
+  const e = await v.eventi();
+  atteso(e.filter((x) => x === "purchase").length === 1 && e.filter((x) => x === "conversion").length === 1, "metà percorso: conversione una volta");
+
+  await v.page.locator(".piede__preferenze").click();
+  const prima = v.google().length;
+  await v.scegli("necessari");
+  await v.page.waitForLoadState("load");
+  await v.page.waitForTimeout(1_200);
+  atteso(v.google().length === prima, `revoca: nessuna richiesta a Google dopo (${v.google().length - prima})`);
+  atteso((await v.memorie()) === "" && (await v.cookie()) === "", `revoca: memorie e cookie cancellati (${await v.memorie()} ${await v.cookie()})`);
+  await v.apri("/furgoni");
+  atteso(v.google().length === prima, "revoca: niente nemmeno nelle pagine dopo");
+  atteso(v.errori.length === 0, `metà percorso: nessun errore nella pagina (${v.errori.join(" | ")})`);
+  await v.ctx.close();
+}
+await browser.close();
+console.log(problemi.length ? `NON RIUSCITA: ${problemi.length} problemi.` : "PROVA DEL CONSENSO RIUSCITA.");
+process.exit(problemi.length ? 1 : 0);

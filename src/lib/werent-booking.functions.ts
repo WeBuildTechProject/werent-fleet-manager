@@ -419,8 +419,10 @@ const bookingInput = choiceInput.extend({
    * brucerebbe.
    */
   turnstileToken: z.string().max(4096).nullish(),
-  /** (P5) Provenienza della pubblicità letta all'arrivo (sessionStorage): mai dati personali, al massimo 200 caratteri. */
+  /** (P5) Provenienza della pubblicità letta all'arrivo, solo con il consenso: mai dati personali, al massimo 200 caratteri. */
   gclid: z.string().trim().max(200).nullish(),
+  gbraid: z.string().trim().max(200).nullish(),
+  wbraid: z.string().trim().max(200).nullish(),
   utmSource: z.string().trim().max(200).nullish(),
   utmMedium: z.string().trim().max(200).nullish(),
   utmCampaign: z.string().trim().max(200).nullish(),

@@ -3,16 +3,17 @@ import { createContext, useCallback, useContext, useEffect, useState, type React
 import { HOST_ANTEPRIMA, ambienteSito } from "@/lib/ambiente";
 
 /**
- * Consent Mode v2 + GA4 + Google Ads (tag Google caricato dal nostro dominio, così la provenienza
- * dall'annuncio — gclid — resta su werentsrl.com anche quando la prenotazione avviene nell'iframe RentHub).
+ * GA4 + Google Ads, SOLO con il consenso (decisione del responsabile del 16/12/2026: «nel dubbio, niente senza consenso»).
+ * Consent Mode v2 in forma base: prima della scelta, o se si rifiuta, il tag non si carica e a Google non arriva nessuna
+ * richiesta. Statistiche e pubblicità seguono ciascuna la propria scelta: con le sole statistiche Google Ads non si
+ * configura, con la sola pubblicità non si configura Analytics. Lo stesso vale per la provenienza dagli annunci.
  * Configurazione nella build (.env):
  *   VITE_GA4_ID=G-XXXXXXX                      proprietà GA4 (eventi e «purchase»)
  *   VITE_GOOGLE_ADS_ID=AW-XXXXXXX              account Google Ads
  *   VITE_GOOGLE_ADS_PURCHASE_LABEL=xxxxxxxx    etichetta della conversione «prenotazione» (facoltativa:
  *                                              in alternativa si importa in Ads il «purchase» di GA4)
  * Se le variabili non arrivano alla build, valgono gli ID di We Rent scritti qui sotto (comunicati il 06/11/2026):
- * sono ID pubblici, compaiono comunque nel codice della pagina. Il tag si carica su tutte le pagine con
- * consenso predefinito NEGATO (Consent Mode v2): senza consenso Google riceve solo segnali anonimi senza cookie.
+ * sono ID pubblici, compaiono comunque nel codice della pagina.
  */
 const DEFAULT_GA4_ID = "G-THX7GBFP8E";
 const DEFAULT_GOOGLE_ADS_ID = "AW-11360633325";
@@ -25,7 +26,6 @@ export const GOOGLE_ADS_PURCHASE_LABEL = envOr(
   import.meta.env["VITE_GOOGLE_ADS_PURCHASE_LABEL"],
   DEFAULT_GOOGLE_ADS_PURCHASE_LABEL,
 );
-const TAG_ID = GA4_ID || GOOGLE_ADS_ID;
 
 const CONSENT_KEY = "werent.consent";
 /**
@@ -51,8 +51,6 @@ export function sceltaAnticipata(): "necessari" | "tutti" | "altro" | null {
 const UTM_KEY = "werent.utm";
 
 export type Consent = { necessary: true; analytics: boolean; marketing: boolean };
-
-const denied: Consent = { necessary: true, analytics: false, marketing: false };
 
 type Gtag = (...args: unknown[]) => void;
 
@@ -89,20 +87,26 @@ export function readConsent(): Consent | null {
   }
 }
 
-function applyConsent(consent: Consent) {
-  gtag("consent", "update", {
-    ad_storage: consent.marketing ? "granted" : "denied",
-    ad_user_data: consent.marketing ? "granted" : "denied",
-    ad_personalization: consent.marketing ? "granted" : "denied",
-    analytics_storage: consent.analytics ? "granted" : "denied",
-  });
+/** Scelta di questa pagina: vale se la memoria del browser non è disponibile. */
+let sceltaInPagina: Consent | null = null;
+
+/** Scelta in vigore adesso. La memoria viene prima: una revoca fatta in un'altra scheda vale subito anche qui. */
+const consensoAttuale = (): Consent => readConsent() ?? sceltaInPagina ?? SOLO_NECESSARI;
+
+function statoConsenso(c: Consent) {
+  const si = (x: boolean) => (x ? "granted" : "denied");
+  return { ad_storage: si(c.marketing), ad_user_data: si(c.marketing), ad_personalization: si(c.marketing), analytics_storage: si(c.analytics) };
 }
 
-let tagLoaded = false;
+/** Account Google ammessi dalla scelta. */
+const accountAmmessi = (c: Consent): string[] => [...(c.analytics && GA4_ID ? [GA4_ID] : []), ...(c.marketing && GOOGLE_ADS_ID ? [GOOGLE_ADS_ID] : [])];
+
+/** Account già configurati in questa pagina; vuoto = tag non caricato. */
+const configurati = new Set<string>();
 
 const inLocale = () =>
   typeof window !== "undefined" && /^(localhost|127\.0\.0\.1|\[::1\])$/.test(window.location.hostname);
-/** In locale gli eventi finiscono qui al posto di Google: li legge la prova nel browser (scripts/prova-percorso.mjs). */
+/** In locale gli eventi ammessi dal consenso finiscono qui al posto di Google: li legge la prova nel browser (scripts/prova-percorso.mjs). */
 function registraInLocale(nome: string, params: Record<string, unknown>): boolean {
   if (!inLocale()) return false;
   const w = window as unknown as { __eventiProva?: { nome: string; params: Record<string, unknown> }[] };
@@ -123,47 +127,97 @@ export function tagSpentoNellAnteprima(): boolean {
   return typeof window !== "undefined" && window.location?.hostname === HOST_ANTEPRIMA;
 }
 
-/** Esportata solo per le prove: carica il tag Google (una volta sola). */
-export function loadGoogleTag() {
-  if (tagLoaded || !TAG_ID || typeof document === "undefined") return;
+const CODICI_ANNUNCIO = ["gclid", "gbraid", "wbraid"];
+
+/**
+ * Indirizzo da dare alla misurazione, oppure null se va bene com'è.
+ * (revisione del 27/11) Sulle pagine della prenotazione contiene i codici personali del link (?t=…, ?h=…): si toglie tutto.
+ * Chi ha accesso alle statistiche non deve poter aprire le prenotazioni. (P14) Anche con il prefisso di lingua.
+ * (16/12/2026) Con le sole statistiche si tolgono i codici degli annunci: sono di Google Ads, che non è stato accettato.
+ */
+function indirizzoDaMisurare(u: URL, c: Consent): string | null {
+  if (PAGINE_CON_CODICI.test(u.pathname)) return u.origin + u.pathname;
+  if (c.marketing || !CODICI_ANNUNCIO.some((k) => u.searchParams.has(k))) return null;
+  for (const k of CODICI_ANNUNCIO) u.searchParams.delete(k);
+  return u.href;
+}
+
+/**
+ * Carica il tag Google per gli account accettati; senza consenso non fa NIENTE. Si può richiamare: se il cliente accetta
+ * anche l'altra voce si aggiunge solo quell'account. Esportata per le prove.
+ */
+export function loadGoogleTag(consent: Consent) {
+  if (typeof document === "undefined") return;
+  const nuovi = accountAmmessi(consent).filter((id) => !configurati.has(id));
+  if (!nuovi.length) return;
   // Prove sul computer (sito in locale, gestionale finto): niente tag Google, così le prove non mandano
   // visite, inizi di prenotazione o acquisti finti all'account vero (P5, 14/12/2026).
   if (inLocale()) return;
   // (revisione del 14/12/2026, punto basso) Nell'anteprima niente tag Google: le visite dello staff non vanno nelle
   // statistiche né in Google Ads, e Google non deve vedere gli indirizzi dell'anteprima.
   if (tagSpentoNellAnteprima()) return;
-  tagLoaded = true;
-  const w = window as unknown as { dataLayer?: unknown[]; gtag?: Gtag };
-  w.gtag = ensureGtag();
-  w.gtag("js", new Date());
-  w.gtag("consent", "default", {
-    ad_storage: "denied",
-    ad_user_data: "denied",
-    ad_personalization: "denied",
-    analytics_storage: "denied",
-    wait_for_update: 500,
-  });
-  // (revisione del 27/11) Sulle pagine della prenotazione l'indirizzo contiene i codici personali del link (?t=…, ?h=…):
-  // alla misurazione va l'indirizzo senza parametri. Chi ha accesso alle statistiche non deve poter aprire le prenotazioni.
-  // (seconda revisione, 28/11) Lo stesso per la pagina di provenienza: arrivando da una pagina della prenotazione il
-  // browser la passa intera, codici compresi.
-  // (P14, 14/12/2026) Anche con il prefisso di lingua (/en/prenotazione/…) e nelle pagine con codici nell'indirizzo:
-  // area riservata (?accesso=), check-in (?t=).
+  const primo = configurati.size === 0;
+  if (primo) {
+    gtag("js", new Date());
+    gtag("consent", "default", statoConsenso(consent));
+  } else gtag("consent", "update", statoConsenso(consent));
+  gtag("set", "ads_data_redaction", !consent.marketing);
   const cfg: Record<string, string> = {};
-  if (PAGINE_CON_CODICI.test(window.location.pathname)) cfg["page_location"] = window.location.origin + window.location.pathname;
   try {
+    const qui = indirizzoDaMisurare(new URL(window.location.href), consent);
+    if (qui) cfg["page_location"] = qui;
     const ref = new URL(document.referrer);
-    if (ref.origin === window.location.origin && PAGINE_CON_CODICI.test(ref.pathname)) cfg["page_referrer"] = ref.origin + ref.pathname;
+    const prima = ref.origin === window.location.origin ? indirizzoDaMisurare(ref, consent) : null;
+    if (prima) cfg["page_referrer"] = prima;
   } catch {
     // nessuna provenienza
   }
-  const priv = Object.keys(cfg).length ? cfg : undefined;
-  if (GA4_ID) w.gtag("config", GA4_ID, ...(priv ? [priv] : []));
-  if (GOOGLE_ADS_ID) w.gtag("config", GOOGLE_ADS_ID, ...(priv ? [priv] : []));
+  for (const id of nuovi) {
+    configurati.add(id);
+    gtag("config", id, ...(Object.keys(cfg).length ? [cfg] : []));
+  }
+  if (!primo) return;
   const script = document.createElement("script");
   script.async = true;
-  script.src = `https://www.googletagmanager.com/gtag/js?id=${TAG_ID}`;
+  script.src = `https://www.googletagmanager.com/gtag/js?id=${nuovi[0]}`;
   document.head.appendChild(script);
+}
+
+/** Cookie di Google della voce non accettata: si tolgono dal dominio della pagina e da quelli sopra, dove li scrive il tag. */
+function togliCookieGoogle(c: Consent) {
+  const nomi = document.cookie
+    .split(";")
+    .map((x) => x.split("=")[0]!.trim())
+    .filter((n) => (!c.analytics && /^_(ga|gid|gat)(_|$)/.test(n)) || (!c.marketing && /^_(gcl|gac)_/.test(n)));
+  const pezzi = window.location.hostname.split(".");
+  const domini = ["", ...pezzi.slice(0, -1).map((_, i) => `; domain=.${pezzi.slice(i).join(".")}`)];
+  for (const n of nomi) for (const d of domini) document.cookie = `${n}=; path=/; max-age=0${d}`;
+}
+
+/**
+ * Mette in pratica una scelta: cancella ciò che non è accettato (anche alla prima visita dopo un rifiuto) e poi carica ciò
+ * che lo è. Uno script già partito non si può scaricare e continuerebbe a mandare segnali senza cookie: se si revoca una
+ * voce già attiva la pagina si ricarica, e riparte senza. Esportata per le prove.
+ */
+export function applicaScelta(c: Consent) {
+  sceltaInPagina = c;
+  const ammessi = accountAmmessi(c);
+  const revocata = [...configurati].some((id) => !ammessi.includes(id));
+  if (c.marketing) captureUtm();
+  else dimenticaProvenienza();
+  if (!c.analytics && !c.marketing) togliMemoria(FIRED_KEY);
+  if (revocata && GA4_ID && !c.analytics) (window as unknown as Record<string, unknown>)[`ga-disable-${GA4_ID}`] = true;
+  togliCookieGoogle(c);
+  if (revocata) window.location.reload();
+  else loadGoogleTag(c);
+}
+
+function togliMemoria(chiave: string) {
+  try {
+    window.sessionStorage.removeItem(chiave);
+  } catch {
+    /* memoria non disponibile: non c'è niente da togliere */
+  }
 }
 
 type ConsentContext = {
@@ -193,13 +247,13 @@ export function ConsentProvider({ children }: { children: ReactNode }) {
   const [conScelte, setConScelte] = useState(false);
 
   useEffect(() => {
-    // Tag Google su tutte le pagine, con consenso predefinito negato (Consent Mode v2).
-    loadGoogleTag();
+    // Prima la provenienza, solo in questa pagina: si salva se il cliente accetta la pubblicità.
+    captureUtm();
     const stored = readConsent();
     const anticipata = sceltaAnticipata();
     if (stored) {
       setConsent(stored);
-      applyConsent(stored);
+      applicaScelta(stored);
     } else if (anticipata === "necessari" || anticipata === "tutti") {
       save(anticipata === "tutti" ? ACCETTA_TUTTO : SOLO_NECESSARI);
     } else {
@@ -207,7 +261,6 @@ export function ConsentProvider({ children }: { children: ReactNode }) {
       setBannerOpen(true);
     }
     setLetto(true);
-    captureUtm();
     return listenForContactsAndRentHub();
   }, []);
 
@@ -219,8 +272,7 @@ export function ConsentProvider({ children }: { children: ReactNode }) {
     } catch {
       /* storage non disponibile: il consenso resta valido per la sessione */
     }
-    loadGoogleTag();
-    applyConsent(next.marketing || next.analytics ? next : denied);
+    applicaScelta(next);
   }, []);
 
   const reopen = useCallback(() => setBannerOpen(true), []);
@@ -235,12 +287,17 @@ export function useConsent() {
 /* ---------------------------------- UTM ---------------------------------- */
 
 const ATTRIBUTION_KEY = "werent.attribution";
-const CLICK_IDS = ["gclid", "gbraid", "wbraid"];
+
+/**
+ * Provenienza dell'annuncio nella pagina aperta, e basta: nella memoria della scheda e al gestionale va SOLO con il consenso
+ * alla pubblicità (decisione del responsabile del 16/12/2026). Chi cambia pagina senza scegliere la perde: è voluto.
+ */
+let provenienzaInPagina: Record<string, string> = {};
 
 function pickAttribution(search: URLSearchParams): Record<string, string> {
   const out: Record<string, string> = {};
   search.forEach((v, k) => {
-    if (v && (CLICK_IDS.includes(k) || k.startsWith("utm_"))) out[k] = v.slice(0, 500);
+    if (v && (CODICI_ANNUNCIO.includes(k) || k.startsWith("utm_"))) out[k] = v.slice(0, 500);
   });
   return out;
 }
@@ -248,17 +305,17 @@ function pickAttribution(search: URLSearchParams): Record<string, string> {
 /**
  * Parametri di provenienza dell'annuncio da inoltrare al motore RentHub: gclid, gbraid, wbraid e utm_*.
  * Quelli nell'URL della pagina; se mancano (atterraggio su una landing, poi /prenota), quelli salvati
- * all'atterraggio nella stessa sessione.
+ * all'atterraggio nella stessa sessione. Senza consenso alla pubblicità: niente.
  */
 export function attributionParams(): Record<string, string> {
-  if (typeof window === "undefined") return {};
+  if (typeof window === "undefined" || !consensoAttuale().marketing) return {};
   const fromUrl = pickAttribution(new URLSearchParams(window.location.search));
   if (Object.keys(fromUrl).length) return fromUrl;
   try {
     const raw = window.sessionStorage.getItem(ATTRIBUTION_KEY);
-    return raw ? (JSON.parse(raw) as Record<string, string>) : {};
+    return raw ? (JSON.parse(raw) as Record<string, string>) : provenienzaInPagina;
   } catch {
-    return {};
+    return provenienzaInPagina;
   }
 }
 
@@ -268,10 +325,20 @@ export type Utm = {
   utm_campaign?: string | undefined;
 };
 
-/** Salva le UTM di atterraggio così da poterle attaccare alla prenotazione. */
+/** Rifiuto o revoca della pubblicità: via dalla pagina e dalla memoria della scheda. */
+function dimenticaProvenienza() {
+  provenienzaInPagina = {};
+  togliMemoria(ATTRIBUTION_KEY);
+  togliMemoria(UTM_KEY);
+}
+
+/** Legge la provenienza dall'indirizzo; la salva nella scheda, per le pagine dopo, solo con il consenso alla pubblicità. */
 export function captureUtm() {
   if (typeof window === "undefined") return;
-  const attribution = pickAttribution(new URLSearchParams(window.location.search));
+  const trovata = pickAttribution(new URLSearchParams(window.location.search));
+  if (Object.keys(trovata).length) provenienzaInPagina = trovata;
+  if (!consensoAttuale().marketing) return;
+  const attribution = provenienzaInPagina;
   if (Object.keys(attribution).length) {
     try {
       window.sessionStorage.setItem(ATTRIBUTION_KEY, JSON.stringify(attribution));
@@ -279,11 +346,10 @@ export function captureUtm() {
       /* ignora */
     }
   }
-  const params = new URLSearchParams(window.location.search);
   const found: Utm = {
-    utm_source: params.get("utm_source") ?? undefined,
-    utm_medium: params.get("utm_medium") ?? undefined,
-    utm_campaign: params.get("utm_campaign") ?? undefined,
+    utm_source: attribution["utm_source"],
+    utm_medium: attribution["utm_medium"],
+    utm_campaign: attribution["utm_campaign"],
   };
   if (!found.utm_source && !found.utm_medium && !found.utm_campaign) return;
   try {
@@ -295,11 +361,13 @@ export function captureUtm() {
 
 /**
  * (P5, 14/12/2026) Provenienza della pubblicità da mandare con la prenotazione (`POST /bookings`: gclid e UTM,
- * API-SITO §3bis). Si legge quella salvata all'arrivo nella sessione (captureUtm), mai dati personali; al massimo
+ * API-SITO §3bis; gbraid e wbraid li salva la 1.0.272, prima il gestionale li ignora). Solo con il consenso. Si legge quella salvata all'arrivo nella sessione (captureUtm), mai dati personali; al massimo
  * 200 caratteri per campo, come accetta il gestionale.
  */
 export function attribuzionePrenotazione(): {
   gclid?: string;
+  gbraid?: string;
+  wbraid?: string;
   utmSource?: string;
   utmMedium?: string;
   utmCampaign?: string;
@@ -311,20 +379,17 @@ export function attribuzionePrenotazione(): {
   };
   const out = {
     gclid: v("gclid"),
+    gbraid: v("gbraid"),
+    wbraid: v("wbraid"),
     utmSource: v("utm_source"),
     utmMedium: v("utm_medium"),
     utmCampaign: v("utm_campaign"),
   };
-  return Object.fromEntries(Object.entries(out).filter(([, x]) => x)) as {
-    gclid?: string;
-    utmSource?: string;
-    utmMedium?: string;
-    utmCampaign?: string;
-  };
+  return Object.fromEntries(Object.entries(out).filter(([, x]) => x)) as ReturnType<typeof attribuzionePrenotazione>;
 }
 
 export function storedUtm(): Utm {
-  if (typeof window === "undefined") return {};
+  if (typeof window === "undefined" || !consensoAttuale().marketing) return {};
   try {
     const raw = window.sessionStorage.getItem(UTM_KEY);
     return raw ? (JSON.parse(raw) as Utm) : {};
@@ -335,11 +400,12 @@ export function storedUtm(): Utm {
 
 /* --------------------------------- Eventi ---------------------------------- */
 
-/** Evento GA4 (e Ads, se importato). Parte solo se il tag è caricato, cioè dopo il consenso cookie. */
+/** Evento per i soli account accettati (`send_to`): senza consenso non parte niente. */
 export function trackEvent(name: string, params: Record<string, unknown> = {}) {
-  if (registraInLocale(name, params)) return;
-  if (!tagLoaded) return;
-  gtag("event", name, params);
+  const ammessi = accountAmmessi(consensoAttuale());
+  if (!ammessi.length || registraInLocale(name, params)) return;
+  const verso = ammessi.filter((id) => configurati.has(id));
+  if (verso.length) gtag("event", name, { ...params, send_to: verso });
 }
 
 /**
@@ -385,9 +451,10 @@ function listenForContactsAndRentHub() {
     // Prenotazione conclusa nel motore RentHub:
     // { type: "werent_booking_completed", reservationCode, value, currency } (oggetto o stringa JSON).
     const booking = parseBookingCompleted(e.data);
-    if (booking) trackBookingConversion({ ...booking, consent: readConsent() });
+    if (booking) trackBookingConversion(booking);
     const w = window as unknown as { dataLayer?: unknown[]; __renthubMessages?: string[] };
     w.__renthubMessages = [...(w.__renthubMessages ?? []), data.slice(0, 500)].slice(-50);
+    if (!configurati.size) return;
     w.dataLayer = w.dataLayer ?? [];
     w.dataLayer.push({ event: "renthub_message", renthub_data: data.slice(0, 500) });
   };
@@ -466,37 +533,20 @@ function alreadyFired(code: string): boolean {
 }
 
 /**
- * Prenotazione conclusa: «purchase» a GA4 e «conversion» a Google Ads, una sola volta per codice.
- * Inviata SOLO su prenotazione realmente conclusa (mai sulla semplice bozza). Anche senza consenso
- * marketing: con Consent Mode v2 (default «denied») Google riceve un segnale anonimo per la modellazione.
+ * Prenotazione conclusa: «purchase» a GA4 con il consenso alle statistiche, «conversion» a Google Ads con quello alla
+ * pubblicità. Una volta sola per codice e per ciascuno: se il cliente accetta sulla pagina di conferma parte allora, e se
+ * prima accetta una voce e poi l'altra la prima non si ripete. Mai sulla semplice bozza, mai senza consenso.
  */
-export function trackBookingConversion(input: {
-  reservationCode: string;
-  value: number;
-  currency?: string;
-  consent: Consent | null;
-}) {
-  if (inLocale()) {
-    if (!alreadyFired(input.reservationCode))
-      registraInLocale("purchase", { transaction_id: input.reservationCode, value: input.value });
-    return;
-  }
-  if (!tagLoaded) return;
-  if (alreadyFired(input.reservationCode)) return;
+export function trackBookingConversion(input: { reservationCode: string; value: number; currency?: string }) {
+  const c = consensoAttuale();
   const currency = input.currency ?? "EUR";
-  // GA4: «purchase» con valore e codice (da importare in Google Ads come conversione).
-  if (GA4_ID)
-    gtag("event", "purchase", {
-      transaction_id: input.reservationCode,
-      value: input.value,
-      currency,
-    });
-  if (GOOGLE_ADS_ID && GOOGLE_ADS_PURCHASE_LABEL) {
-    gtag("event", "conversion", {
-      send_to: `${GOOGLE_ADS_ID}/${GOOGLE_ADS_PURCHASE_LABEL}`,
-      value: input.value,
-      currency,
-      transaction_id: input.reservationCode,
-    });
-  }
+  const manda = (account: string, nome: string, params: Record<string, unknown>) => {
+    if (!inLocale() && !configurati.has(account)) return;
+    if (alreadyFired(`${nome}:${input.reservationCode}`) || registraInLocale(nome, params)) return;
+    gtag("event", nome, params);
+  };
+  const dati = { transaction_id: input.reservationCode, value: input.value, currency };
+  if (c.analytics && GA4_ID) manda(GA4_ID, "purchase", { ...dati, send_to: GA4_ID });
+  if (c.marketing && GOOGLE_ADS_ID && GOOGLE_ADS_PURCHASE_LABEL)
+    manda(GOOGLE_ADS_ID, "conversion", { ...dati, send_to: `${GOOGLE_ADS_ID}/${GOOGLE_ADS_PURCHASE_LABEL}` });
 }

@@ -104,7 +104,7 @@ function Esito() {
 
   useEffect(() => {
     if (hold?.state === "confermata" && hold.booking && !prova) {
-      trackBookingConversion({ reservationCode: hold.booking.code, value: hold.totalCents / 100, consent });
+      trackBookingConversion({ reservationCode: hold.booking.code, value: hold.totalCents / 100 });
     }
   }, [hold, consent, prova]);
 
