@@ -369,7 +369,7 @@
   "sito.legale.accessibilita.s1_t": "O que o site faz",
   "sito.legale.accessibilita.s1": "As páginas usam-se com o teclado, com o foco sempre visível e um link para saltar para o conteúdo. O site está em 9 línguas, com o árabe da direita para a esquerda. As imagens decorativas são ignoradas pelos leitores de ecrã e as páginas podem ser ampliadas sem perder conteúdos.",
   "sito.legale.accessibilita.s2_t": "O que ainda estamos a melhorar",
-  "sito.legale.accessibilita.s2": "Verificamos cada página antes de ficar online e corrigimos os problemas que encontramos ou que nos comunicam.",
+  "sito.legale.accessibilita.s2": "Verificamos as páginas principais e corrigimos os problemas que encontramos ou que nos comunicam.",
   "sito.legale.accessibilita.s3_t": "Comunicar um problema",
   "sito.legale.accessibilita.s3": "Se não conseguir usar uma página ou uma função, escreva para {email}: diga-nos a página e o que aconteceu, e ajudamos a concluir a reserva de outra forma.",
   "sito.cookie.banner_titolo": "Cookies e privacidade",

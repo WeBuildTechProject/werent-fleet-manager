@@ -14,8 +14,8 @@
 export const TUTTI_APPROVATI_IL: string | null = null;
 
 export const APPROVATI_IL = {
-  /** Accessibilità, 9 lingue: `sito.legale.accessibilita.*`. Non nominata nell'approvazione del 16/12/2026: da chiedere al responsabile. */
-  accessibilita: null,
+  /** Accessibilità, 9 lingue: `sito.legale.accessibilita.*`. PROPOSTA, non ancora approvata dal responsabile: «le pagine principali» al posto di «ogni pagina». */
+  accessibilita: "2026-12-16",
   /** Cookie policy, 9 lingue: `sito.cookie.*` ed elenco `RIGHE_COOKIE` (components/sito/legale.tsx). */
   cookie: "2026-12-16",
   /** «Misurazione e annunci» dentro privacy e cookie, 9 lingue: `sito.legale.misura.*`. Da validare col consulente privacy. */

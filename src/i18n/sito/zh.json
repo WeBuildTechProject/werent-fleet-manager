@@ -369,7 +369,7 @@
   "sito.legale.accessibilita.s1_t": "网站提供的功能",
   "sito.legale.accessibilita.s1": "所有页面均可用键盘操作，焦点始终可见，并有跳转到正文的链接。网站提供 9 种语言，阿拉伯语从右向左显示。屏幕阅读器会跳过装饰性图片，页面放大后也不会丢失内容。",
   "sito.legale.accessibilita.s2_t": "我们仍在改进的地方",
-  "sito.legale.accessibilita.s2": "每个页面上线前我们都会检查，并修正我们发现或您反映的问题。",
+  "sito.legale.accessibilita.s2": "我们会检查主要页面，并修正我们发现或您反映的问题。",
   "sito.legale.accessibilita.s3_t": "反映问题",
   "sito.legale.accessibilita.s3": "如果某个页面或功能无法使用，请发邮件至 {email}：告诉我们是哪个页面以及发生了什么，我们会帮您通过其他方式完成预订。",
   "sito.cookie.banner_titolo": "Cookie 和隐私",
