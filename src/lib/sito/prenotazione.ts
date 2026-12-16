@@ -164,6 +164,25 @@ function fascia(apre: string, chiude: string) {
   return c < a ? { da: a, a: 24 * 60 - 1 } : { da: a, a: c };
 }
 
+/**
+ * (controllo di qualità del 16/12/2026, n. 10) Nelle sedi con il servizio fuori orario il menu propone tutte le 24 ore:
+ * qui si dividono le ore di apertura da quelle fuori orario, così il cliente sa quali costano di più prima del
+ * preventivo. null = un elenco solo (sede senza fuori orario, o senza orari scritti: lì decide il gestionale).
+ */
+export function orariDivisi(
+  sede: Pick<WBranch, "afterHoursAvailable" | "closedDays" | "specialDays" | "pickupHours" | "returnHours">,
+  isoData: string,
+  parte: "pickup" | "return",
+): { normali: string[]; fuori: string[] } | null {
+  if (!sede.afterHoursAvailable) return null;
+  const orari = parte === "pickup" ? sede.pickupHours : sede.returnHours;
+  if (!orari?.length && !sede.specialDays?.some((d) => d.day === isoData)) return null;
+  const tutti = orariDelGiorno({ ...sede, orari }, isoData);
+  const normali = sede.closedDays?.includes(isoData) ? [] : orariDelGiorno({ ...sede, afterHoursAvailable: false, orari }, isoData);
+  const aperte = new Set(normali);
+  return { normali, fuori: tutti.filter((o) => !aperte.has(o)) };
+}
+
 /** La data cade nella stagione della sede («MM-GG»)? Senza stagione la sede è aperta tutto l'anno. */
 export function inStagione(sede: Pick<WBranch, "seasonStart" | "seasonEnd">, isoData: string): boolean {
   if (!sede.seasonStart || !sede.seasonEnd) return true;
@@ -189,7 +208,20 @@ export type ProblemaRicerca =
   | { codice: "date" }
   | { codice: "ordine" }
   | { codice: "preavviso"; ore: number }
-  | { codice: "stagione"; sede: WBranch };
+  | { codice: "stagione"; sede: WBranch }
+  | { codice: "chiusa"; parte: "pickup" | "return" };
+
+/**
+ * (controllo di qualità del 16/12/2026, n. 9) Quel giorno il gestionale rifiuta di sicuro il ritiro o la riconsegna in
+ * quella sede: il menu delle ore restava pieno e l'errore arrivava solo nella pagina delle auto. Come il gestionale
+ * (`branchTimeCheck` e `computeQuote`, packages/api/src/services/pricing.ts): giorno di chiusura = ritiro rifiutato anche
+ * con il fuori orario, riconsegna ammessa (solo un avviso all'ufficio); giorno senza orari e senza fuori orario =
+ * rifiutati tutti e due.
+ */
+export function chiusaQuelGiorno(sede: WBranch, isoData: string, parte: "pickup" | "return"): boolean {
+  if (sede.closedDays?.includes(isoData)) return parte === "pickup";
+  return orariDelGiorno({ ...sede, orari: parte === "pickup" ? sede.pickupHours : sede.returnHours }, isoData).length === 0;
+}
 
 /**
  * Controlli semplici nel browser, con le regole di `/config`: evitano una richiesta che il gestionale rifiuterebbe.
@@ -218,6 +250,8 @@ export function controllaRicerca(
   if (inizio < adesso + ore * 3_600_000) return { codice: "preavviso", ore };
   if (!inStagione(ritiro, r.dal)) return { codice: "stagione", sede: ritiro };
   if (!inStagione(riconsegna, r.al)) return { codice: "stagione", sede: riconsegna };
+  if (chiusaQuelGiorno(ritiro, r.dal, "pickup")) return { codice: "chiusa", parte: "pickup" };
+  if (chiusaQuelGiorno(riconsegna, r.al, "return")) return { codice: "chiusa", parte: "return" };
   return null;
 }
 
@@ -278,6 +312,8 @@ export const ERRORI_CON_TESTO = [
   "antispam",
   "not_configured",
   "unreachable",
+  // (controllo di qualità del 16/12/2026, n. 6) Accesso all'anteprima scaduto: ha già il suo testo nelle 9 lingue.
+  "anteprima_scaduta",
   "invalid_category",
   // (gestionale 1.0.271) Online si prenota solo con una protezione compilata e confermata.
   "invalid_insurance",

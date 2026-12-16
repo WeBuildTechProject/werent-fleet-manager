@@ -7,7 +7,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { CambioDate } from "@/components/sito/cambio-date";
 import { FotoAuto } from "@/components/sito/foto";
@@ -24,7 +24,9 @@ import { CHIAVI_ESITO } from "@/i18n/gruppi";
 import { creaTraduttore } from "@/i18n/risolvi";
 import { headPagina } from "@/i18n/seo-lingue";
 import { company } from "@/lib/company";
+import { erroreChiamata } from "@/lib/sito/chiamate";
 import { euro } from "@/lib/sito/formati";
+import { useFuocoTra } from "@/lib/sito/fuoco";
 import { useLinguaDelPercorso } from "@/lib/sito/lingua-esito";
 import { datiPagina } from "@/lib/sito/pagina";
 import { eCodiceProva, fotoCategoria, hrefTelefono, nomeModelli, percheNonAnnulla } from "@/lib/sito/prenotazione";
@@ -99,6 +101,10 @@ function Prenotazione() {
   // (gestionale 1.0.270) 409 cancel_in_progress: un altro invio sta già annullando. Si rilegge finché non si sa com'è finita.
   const [inCorso, setInCorso] = useState(false);
   const chiave = ["sito-booking", code, gettone, lingua];
+  // (controllo di qualità del 16/12/2026, n. 16) Fuoco sul riquadro di conferma dell'annullo e di nuovo sul bottone.
+  const bottoneAnnulla = useRef<HTMLButtonElement>(null);
+  const riquadroAnnulla = useRef<HTMLDivElement>(null);
+  useFuocoTra(conferma, riquadroAnnulla, bottoneAnnulla);
 
   const q = useQuery({
     queryKey: chiave,
@@ -136,10 +142,19 @@ function Prenotazione() {
       </div>
     </main>
   );
+  // (controllo di qualità del 16/12/2026, n. 8) Ogni pagina d'errore ha una via d'uscita: qui chiedere un link nuovo.
   if (gettone.length < 10)
-    return guscio(<Riquadro segno="errore" titolo={t("sito.gestisci.link_non_valido")} />);
+    return guscio(
+      <Riquadro segno="errore" titolo={t("sito.gestisci.link_non_valido")}>
+        <div className="esito__azioni">
+          <a className="btn btn--bianco" href={percorso("/gestisci")}>
+            {t("sito.errori.link_expired_btn")}
+          </a>
+        </div>
+      </Riquadro>,
+    );
   if (q.isLoading) return guscio(<div className="sagoma" style={{ minHeight: 320 }} />);
-  const x = q.error as { code?: string; message?: string } | null;
+  const x = q.error ? erroreChiamata(q.error) : null;
   // Una rilettura andata male non toglie la pagina: resta l'ultima prenotazione letta, con l'errore sopra.
   if (!b) {
     // (1.0.257) Link «a tempo» di Gestisci prenotazione scaduto (30 minuti): se ne chiede uno nuovo.
@@ -162,7 +177,19 @@ function Prenotazione() {
         <div className="pagina__titolo">
           <h1>{t("sito.gestisci.titolo")}</h1>
         </div>
-        <Errore>
+        <Errore
+          azioni={
+            x?.code === "not_found" ? (
+              <a className="btn btn--contorno btn--piccolo" href={percorso("/gestisci")}>
+                {t("sito.errori.link_expired_btn")}
+              </a>
+            ) : (
+              <button type="button" className="btn btn--primario btn--piccolo" disabled={q.isFetching} onClick={() => void q.refetch()}>
+                {t("sito.esito.riprova")}
+              </button>
+            )
+          }
+        >
           {x?.code === "not_found"
             ? t("sito.gestisci.non_trovata")
             : testoErrore(x?.code ?? "error", x?.message)}
@@ -188,9 +215,19 @@ function Prenotazione() {
   const annulla = async () => {
     setOccupato(true);
     setErrore(null);
-    const r = await annullaFn({ data: { code, t: gettone, lang: lingua } });
-    setOccupato(false);
-    setConferma(false);
+    // (controllo di qualità del 16/12/2026, n. 7) Rete caduta durante l'annullo: prima i bottoni restavano spenti, senza
+    // messaggio. Ora si dice che il sistema non risponde e si rilegge la prenotazione, così il cliente vede se è annullata.
+    let r: Awaited<ReturnType<typeof annullaFn>>;
+    try {
+      r = await annullaFn({ data: { code, t: gettone, lang: lingua } });
+    } catch (e) {
+      setErrore(testoErrore(erroreChiamata(e).code));
+      void qc.invalidateQueries({ queryKey: chiave });
+      return;
+    } finally {
+      setOccupato(false);
+      setConferma(false);
+    }
     if (!r.ok && r.code === "not_cancellable") {
       setRifiuto(r.motivo ?? "stato");
       void qc.invalidateQueries({ queryKey: chiave });
@@ -442,11 +479,11 @@ function Prenotazione() {
         ) : b.cancellation.possible ? (
           <div style={{ borderTop: "1px solid var(--linea)", paddingTop: 16 }}>
             {!conferma ? (
-              <button type="button" className="btn btn--contorno" onClick={() => setConferma(true)}>
+              <button ref={bottoneAnnulla} type="button" className="btn btn--contorno" onClick={() => setConferma(true)}>
                 {t("sito.gestisci.annulla")}
               </button>
             ) : (
-              <div className="avviso-riga" role="group" aria-label={t("sito.gestisci.annulla")}>
+              <div ref={riquadroAnnulla} tabIndex={-1} className="avviso-riga" role="group" aria-label={t("sito.gestisci.annulla")}>
                 <div style={{ display: "grid", gap: 12 }}>
                   <p>
                     {b.cancellation.free

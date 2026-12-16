@@ -16,6 +16,7 @@ import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } fr
 
 import { CaricaDocumento, LETTURA, mandaFile, useErroreArea, useUltimoValido } from "@/components/sito/area";
 import { AiutoBox } from "@/components/sito/blocchi";
+import { ErroreCampo, descrittoDa, fuocoSulPrimoErrore } from "@/components/sito/errore-campo";
 import { Icona } from "@/components/sito/icona";
 import { TestoMarkdown } from "@/components/sito/legale";
 import { Riquadro } from "@/components/sito/percorso";
@@ -160,7 +161,17 @@ function Checkin({ numero, gettone }: { numero: string; gettone: string }) {
     return (
       <div className={`avviso-riga${c === "site_test_checkin" ? "" : " avviso-riga--errore"}`} role="alert">
         <Icona nome="info" />
-        <p>{testoErrore(c)}</p>
+        <div style={{ display: "grid", gap: 10 }}>
+          <p>{testoErrore(c)}</p>
+          {/* (controllo di qualità del 16/12/2026, n. 8) Lettura non riuscita: si riprova senza ricaricare. */}
+          {c === "site_test_checkin" ? null : (
+            <div>
+              <button type="button" className="btn btn--contorno btn--piccolo" disabled={q.isFetching} onClick={() => void rileggi()}>
+                {t("sito.prenota.riprova")}
+              </button>
+            </div>
+          )}
+        </div>
       </div>
     );
   }
@@ -396,10 +407,12 @@ function ModuloConducente({
   const [errore, setErrore] = useState<string | null>(null);
   const sbagliati = campiConducenteSbagliati(v);
 
-  const invia = async (e: FormEvent) => {
+  const invia = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setProva(true);
     setErrore(null);
+    // (controllo di qualità del 16/12/2026, n. 14) Sul telefono i campi sono una ventina: il fuoco va sul primo sbagliato.
+    if (sbagliati.length) fuocoSulPrimoErrore(e.currentTarget);
     if (sbagliati.length || occupato) return;
     setOccupato(true);
     try {
@@ -422,13 +435,9 @@ function ModuloConducente({
   const campo = (c: Campo) => {
     const fid = `${id}-${c}`;
     const obbl = (CAMPI_OBBLIGATORI as readonly string[]).includes(c);
-    const comuni = {
-      id: fid,
-      value: v[c],
-      required: obbl,
-      "aria-invalid": (prova && sbagliati.includes(c)) || undefined,
-      onChange: (e: { target: { value: string } }) => setV((x) => ({ ...x, [c]: e.target.value })),
-    };
+    // (controllo di qualità del 16/12/2026, n. 14) Testo sotto il campo sbagliato: vuoto o email scritta male; gli altri
+    // formati li spiega l'aiuto del campo.
+    const tipoErrore = !(prova && sbagliati.includes(c)) ? null : !v[c].trim() ? "vuoto" : c === "email" ? "email" : null;
     // Dei facoltativi già salvati il gestionale dice solo il nome: un vuoto non li cancella, e qui si dice.
     const aiuto = giaSalvato(iniziale, v, c)
       ? t("sito.checkin.gia_salvato")
@@ -437,6 +446,14 @@ function ModuloConducente({
         : (c === "licenseNumber" || c === "idDocumentNumber") && iniziale
           ? t("sito.checkin.riscrivi_numero")
           : null;
+    const comuni = {
+      id: fid,
+      value: v[c],
+      required: obbl,
+      "aria-invalid": (prova && sbagliati.includes(c)) || undefined,
+      "aria-describedby": descrittoDa(tipoErrore && `${fid}-errore`, aiuto && `${fid}-aiuto`),
+      onChange: (e: { target: { value: string } }) => setV((x) => ({ ...x, [c]: e.target.value })),
+    };
     return (
       <div className="campo" key={c}>
         <label htmlFor={fid}>
@@ -461,9 +478,9 @@ function ModuloConducente({
             dir={SINISTRA.includes(c) || DATE.includes(c) ? "ltr" : undefined}
             autoCapitalize={c === "licenseCountry" || c === "licenseNumber" || c === "idDocumentNumber" ? "characters" : undefined}
             spellCheck={false}
-            aria-describedby={aiuto ? `${fid}-aiuto` : undefined}
           />
         )}
+        {tipoErrore ? <ErroreCampo id={`${fid}-errore`} tipo={tipoErrore} /> : null}
         {aiuto ? (
           <span className="campo__aiuto" id={`${fid}-aiuto`}>
             {aiuto}

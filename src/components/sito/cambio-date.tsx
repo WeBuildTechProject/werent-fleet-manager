@@ -3,13 +3,14 @@
  * niente cambia da solo, la sede conferma. Si vede solo se il gestionale manda il campo `change`.
  */
 import { useServerFn } from "@tanstack/react-start";
-import { useId, useRef, useState, type FormEvent } from "react";
+import { useId, useRef, useState, type FormEvent, type RefObject } from "react";
 
 import { useLingua } from "@/i18n/contesto";
 import { cambioPreventivo, cambioRichiedi, giornoEOra, percheNo, richiestaDaMostrare, type WCambioPreventivo, type WRichiestaCambio } from "@/lib/sito/cambio-date";
 import { inviaConChiave, type Invio } from "@/lib/sito/chiave-invio";
 import { codiceEccezione } from "@/lib/sito/chiamate";
 import { euro, istanteLungo } from "@/lib/sito/formati";
+import { useFuocoTra } from "@/lib/sito/fuoco";
 import { ERRORI_CON_TESTO, hrefTelefono, oggiRoma } from "@/lib/sito/prenotazione";
 import type { WBookingView } from "@/lib/werent-booking.functions";
 
@@ -23,6 +24,10 @@ export function CambioDate({ b, gettone, rileggi }: { b: WBookingView; gettone: 
   const quando = (iso: string) => istanteLungo(iso, info.locale);
   const [aperto, setAperto] = useState(false);
   const [inviata, setInviata] = useState<WRichiestaCambio | null>(null);
+  // (controllo di qualità del 16/12/2026, n. 16) Fuoco sul modulo all'apertura e di nuovo sul bottone alla chiusura.
+  const bottone = useRef<HTMLButtonElement>(null);
+  const modulo = useRef<HTMLFormElement>(null);
+  useFuocoTra(aperto, modulo, bottone);
   const c = b.change;
   // Prenotazione annullata, chiusa o non ritirata: non c'è niente da cambiare e niente da dire.
   if (!c || (!c.possible && !c.request && !inviata && c.reason === "stato")) return null;
@@ -49,7 +54,7 @@ export function CambioDate({ b, gettone, rileggi }: { b: WBookingView; gettone: 
           </div>
         </div>
       ) : null}
-      {possibile && aperto ? <Modulo b={b} gettone={gettone} rileggi={rileggi} mandata={(r) => {
+      {possibile && aperto ? <Modulo fuoco={modulo} b={b} gettone={gettone} rileggi={rileggi} mandata={(r) => {
         setInviata(r);
         setAperto(false);
         rileggi();
@@ -58,7 +63,7 @@ export function CambioDate({ b, gettone, rileggi }: { b: WBookingView; gettone: 
         <>
           <p style={{ margin: 0 }}>{t("sito.cambio.sotto")}</p>
           <div>
-            <button type="button" className="btn btn--contorno" onClick={() => setAperto(true)}>
+            <button ref={bottone} type="button" className="btn btn--contorno" onClick={() => setAperto(true)}>
               <Icona nome="cal" />
               {t("sito.cambio.bottone")}
             </button>
@@ -79,7 +84,7 @@ export function CambioDate({ b, gettone, rileggi }: { b: WBookingView; gettone: 
   );
 }
 
-function Modulo({ b, gettone, rileggi, mandata, chiudi }: { b: WBookingView; gettone: string; rileggi: () => void; mandata: (r: WRichiestaCambio) => void; chiudi: () => void }) {
+function Modulo({ fuoco, b, gettone, rileggi, mandata, chiudi }: { fuoco: RefObject<HTMLFormElement | null>; b: WBookingView; gettone: string; rileggi: () => void; mandata: (r: WRichiestaCambio) => void; chiudi: () => void }) {
   const { t, lingua, info } = useLingua();
   const id = useId();
   const testoErrore = useTestoErrore();
@@ -145,7 +150,7 @@ function Modulo({ b, gettone, rileggi, mandata, chiudi }: { b: WBookingView; get
   const problema = prezzo?.problem;
   const problemaNoto = problema && problema.code !== "price_unavailable" && problema.code !== "too_soon" && (ERRORI_CON_TESTO as readonly string[]).includes(problema.code);
   return (
-    <form className="cambio" onSubmit={vedi} noValidate>
+    <form ref={fuoco} tabIndex={-1} className="cambio" onSubmit={vedi} noValidate>
       <p style={{ margin: 0 }}>{t("sito.cambio.sotto")}</p>
       <div className="campi campi--2">
         {campo("dal", t("sito.cambio.giorno_ritiro"), "date")}

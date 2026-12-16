@@ -17,6 +17,7 @@ import {
   articolo,
   cerca,
   estratto,
+  frasiEta,
   frasiPrimaDiPagare,
   norm,
   paragrafi,
@@ -301,5 +302,16 @@ describe("frasi prima di pagare (controllo di qualità del 16/12/2026, n. 3 e 4)
       "sito.aiuto_art.cancellazione.0",
       "sito.aiuto_art.cancellazione.1_senza",
     ]);
+  });
+});
+
+describe("età e supplemento prima di scegliere l'auto (controllo di qualità del 16/12/2026, n. 5)", () => {
+  it("età del gestionale e supplemento; senza età la variante «_senza»", () => {
+    const chiavi = frasiEta(valoriAiuto(config, "it-IT"));
+    expect(chiavi).toEqual(["sito.aiuto_art.eta.0", "sito.aiuto_art.eta.1"]);
+    expect(t("it")(chiavi[0]!, { min: 19, max: 86 })).toContain("19");
+    expect(t("it")(chiavi[1]!)).toMatch(/supplemento/);
+    expect(frasiEta({})[0]).toBe("sito.aiuto_art.eta.0_senza");
+    for (const l of CODICI_LINGUA) for (const k of [...chiavi, "sito.aiuto_art.eta.0_senza"]) expect(diz[l][k], `${l} ${k}`).toBeTruthy();
   });
 });

@@ -33,7 +33,8 @@ export const Route = createFileRoute("/{-$lang}/")({
     return headPagina({
       percorsoBase: "/",
       lingua: loaderData.lingua,
-      titolo: t("aggiornaMeta.noleggio_auto") || "WeRent",
+      // (controllo di qualità del 16/12/2026, n. 22) Su Google il titolo dice anche dove: «Noleggio auto a Cagliari, Olbia e Milano Linate».
+      titolo: t("sito.home.titolo") || t("aggiornaMeta.noleggio_auto") || "WeRent",
       descrizione: t("sito.home.descrizione"),
       altriLink: precaricaFotoHero(FOTO_HERO),
     });

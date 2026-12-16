@@ -320,10 +320,18 @@ export function AccessoScaduto() {
 
 export function NonRaggiungibile() {
   const { t } = useLingua();
+  // (controllo di qualità del 16/12/2026, n. 8) Una via d'uscita: si ricarica la pagina e si rilegge tutto.
   return (
     <div className="avviso-riga avviso-riga--errore" role="alert">
       <Icona nome="info" />
-      <p>{t("sito.area.non_raggiungibile")}</p>
+      <div style={{ display: "grid", gap: 10 }}>
+        <p>{t("sito.area.non_raggiungibile")}</p>
+        <div>
+          <button type="button" className="btn btn--contorno btn--piccolo" onClick={() => window.location.reload()}>
+            {t("sito.prenota.riprova")}
+          </button>
+        </div>
+      </div>
     </div>
   );
 }

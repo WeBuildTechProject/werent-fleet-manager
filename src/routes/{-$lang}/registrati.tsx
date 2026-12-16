@@ -12,6 +12,7 @@ import { useId, useRef, useState, type FormEvent } from "react";
 import { Turnstile } from "@/components/booking/turnstile";
 import { CampoCodice, useErroreArea } from "@/components/sito/area";
 import { AiutoBox, TestaPagina } from "@/components/sito/blocchi";
+import { ErroreCampo, fuocoSulPrimoErrore } from "@/components/sito/errore-campo";
 import { Icona } from "@/components/sito/icona";
 import { Riquadro } from "@/components/sito/percorso";
 import { LinguaProvider, useLingua } from "@/i18n/contesto";
@@ -84,10 +85,12 @@ function Contenuto() {
     setGiro((n) => n + 1);
   };
 
-  const manda = async (e?: FormEvent) => {
+  const manda = async (e?: FormEvent<HTMLFormElement>) => {
     e?.preventDefault();
     setProva(true);
     setErrore(null);
+    // (controllo di qualità del 16/12/2026, n. 14) Fuoco sul primo campo sbagliato.
+    if (sbagliati.nome || sbagliati.cognome || sbagliati.email || !privacy) fuocoSulPrimoErrore(e?.currentTarget);
     if (sbagliati.nome || sbagliati.cognome || sbagliati.email || !privacy || occupato) return;
     if (siteKey && !gettone) return setErrore(testoErrore("turnstile_failed"));
     setOccupato(true);
@@ -150,7 +153,14 @@ function Contenuto() {
                 </button>
               </form>
               <p className="nota-piccola">{t("sito.accedi.codice_nota")}</p>
+              {/* (controllo di qualità del 16/12/2026, n. 23) Codice non arrivato: se ne chiede un altro senza tornare
+                  indietro. La richiesta è la stessa della registrazione (il gestionale manda un codice nuovo) e serve
+                  una verifica antispam nuova. */}
+              {siteKey ? <Turnstile key={giro} siteKey={siteKey} lang={lingua === "zh" ? "zh-cn" : lingua} onToken={setGettone} className="turnstile" /> : null}
               <div className="accedi__azioni">
+                <button type="button" className="btn btn--contorno" disabled={occupato} onClick={() => void manda()}>
+                  {t("sito.accedi.rimanda")}
+                </button>
                 <button
                   type="button"
                   className="btn btn--contorno"
@@ -170,23 +180,26 @@ function Contenuto() {
               <div className="campi campi--2">
                 <div className="campo">
                   <label htmlFor={`${id}-nome`}>{t("sito.registrati.nome")}</label>
-                  <input id={`${id}-nome`} value={nome} maxLength={80} autoComplete="given-name" required aria-invalid={(prova && sbagliati.nome) || undefined} onChange={(e) => setNome(e.target.value)} />
+                  <input id={`${id}-nome`} value={nome} maxLength={80} autoComplete="given-name" required aria-invalid={(prova && sbagliati.nome) || undefined} aria-describedby={prova && sbagliati.nome ? `${id}-nome-errore` : undefined} onChange={(e) => setNome(e.target.value)} />
+                  {prova && sbagliati.nome ? <ErroreCampo id={`${id}-nome-errore`} tipo="vuoto" /> : null}
                 </div>
                 <div className="campo">
                   <label htmlFor={`${id}-cognome`}>{t("sito.registrati.cognome")}</label>
-                  <input id={`${id}-cognome`} value={cognome} maxLength={80} autoComplete="family-name" required aria-invalid={(prova && sbagliati.cognome) || undefined} onChange={(e) => setCognome(e.target.value)} />
+                  <input id={`${id}-cognome`} value={cognome} maxLength={80} autoComplete="family-name" required aria-invalid={(prova && sbagliati.cognome) || undefined} aria-describedby={prova && sbagliati.cognome ? `${id}-cognome-errore` : undefined} onChange={(e) => setCognome(e.target.value)} />
+                  {prova && sbagliati.cognome ? <ErroreCampo id={`${id}-cognome-errore`} tipo="vuoto" /> : null}
                 </div>
               </div>
               <div className="campo">
                 <label htmlFor={`${id}-email`}>{t("sito.prenota.email")}</label>
-                <input id={`${id}-email`} type="email" value={email} maxLength={200} autoComplete="email" required dir="ltr" aria-invalid={(prova && sbagliati.email) || undefined} onChange={(e) => setEmail(e.target.value)} />
+                <input id={`${id}-email`} type="email" value={email} maxLength={200} autoComplete="email" required dir="ltr" aria-invalid={(prova && sbagliati.email) || undefined} aria-describedby={prova && sbagliati.email ? `${id}-email-errore` : undefined} onChange={(e) => setEmail(e.target.value)} />
+                {prova && sbagliati.email ? <ErroreCampo id={`${id}-email-errore`} tipo={email.trim() ? "email" : "vuoto"} /> : null}
               </div>
               <div className="trappola" aria-hidden="true">
                 <label htmlFor={`${id}-sito`}>Sito</label>
                 <input id={`${id}-sito`} name="werent_hp_url" tabIndex={-1} autoComplete="off" value={trappola} onChange={(e) => setTrappola(e.target.value)} />
               </div>
               <label className="consenso" htmlFor={`${id}-privacy`}>
-                <input id={`${id}-privacy`} type="checkbox" checked={privacy} required aria-invalid={(prova && !privacy) || undefined} onChange={(e) => setPrivacy(e.target.checked)} />
+                <input id={`${id}-privacy`} type="checkbox" checked={privacy} required aria-invalid={(prova && !privacy) || undefined} aria-describedby={prova && !privacy ? `${id}-privacy-errore` : undefined} onChange={(e) => setPrivacy(e.target.checked)} />
                 <span>
                   {t("sito.registrati.privacy")}{" "}
                   <a href={percorso("/privacy-policy")} target="_blank" rel="noreferrer">
@@ -205,8 +218,10 @@ function Contenuto() {
                 <p className="campo__errore" role="alert">
                   {t("sito.registrati.controlla")}
                 </p>
-              ) : prova && !privacy ? (
-                <p className="campo__errore" role="alert">
+              ) : null}
+              {/* (controllo di qualità del 16/12/2026, n. 14) Il messaggio della privacy è collegato alla casella. */}
+              {prova && !privacy ? (
+                <p className="campo__errore" id={`${id}-privacy-errore`} role="alert">
                   {t("sito.registrati.serve_privacy")}
                 </p>
               ) : null}

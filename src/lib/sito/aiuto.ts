@@ -384,6 +384,17 @@ export function frasiPrimaDiPagare(v: Valori, conCauzione: boolean): string[] {
   return out;
 }
 
+/**
+ * (controllo di qualità del 16/12/2026, n. 5) Età ammessa e possibile supplemento, sopra l'elenco delle auto: la data di
+ * nascita si chiede solo all'ultimo passo e il totale lì può salire. Paragrafi del centro aiuto, con l'età del gestionale.
+ */
+export function frasiEta(v: Valori): string[] {
+  return [
+    v.min !== undefined && v.max !== undefined ? "sito.aiuto_art.eta.0" : "sito.aiuto_art.eta.0_senza",
+    "sito.aiuto_art.eta.1",
+  ];
+}
+
 /** Chiave del paragrafo da mostrare (relativa all'articolo) con i valori che servono. */
 export function sceltaParagrafo(p: Paragrafo, v: Valori): Variante {
   const varianti: readonly Variante[] = Array.isArray(p) ? p : [p as Variante];

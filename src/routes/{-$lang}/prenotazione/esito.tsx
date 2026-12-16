@@ -19,6 +19,7 @@ import { CHIAVI_ESITO } from "@/i18n/gruppi";
 import { creaTraduttore } from "@/i18n/risolvi";
 import { headPagina } from "@/i18n/seo-lingue";
 import { company } from "@/lib/company";
+import { erroreChiamata } from "@/lib/sito/chiamate";
 import { euro, soloOra } from "@/lib/sito/formati";
 import { useLinguaDelPercorso } from "@/lib/sito/lingua-esito";
 import { datiPagina } from "@/lib/sito/pagina";
@@ -113,8 +114,8 @@ function Esito() {
     try {
       await fn();
     } catch (e) {
-      const x = e as { code?: string; message?: string };
-      setErrore(testoErrore(x.code ?? "error", x.message));
+      const x = erroreChiamata(e);
+      setErrore(testoErrore(x.code, x.message));
       void q.refetch();
     } finally {
       setOccupato(false);
@@ -146,11 +147,19 @@ function Esito() {
   );
 
   let corpo: ReactNode;
-  if (!valido) corpo = <Riquadro segno="errore" titolo={t("sito.esito.link_non_valido")} testo={t("sito.esito.se_hai_pagato")} />;
+  // (controllo di qualità del 16/12/2026, n. 8) Link non valido: si può chiedere il link della prenotazione da Gestisci.
+  if (!valido)
+    corpo = (
+      <Riquadro segno="errore" titolo={t("sito.esito.link_non_valido")} testo={t("sito.esito.se_hai_pagato")}>
+        <a className="btn btn--bianco" href={percorso("/gestisci")}>
+          {t("sito.errori.link_expired_btn")}
+        </a>
+      </Riquadro>
+    );
   else if (q.isLoading)
     corpo = <Riquadro segno="attesa" titolo={t("sito.esito.verifica")} testo={t("sito.esito.verifica_p")} gira />;
   else if (q.error || !hold) {
-    const x = q.error as { code?: string; message?: string } | null;
+    const x = q.error ? erroreChiamata(q.error) : null;
     corpo = (
       <Riquadro segno="errore" titolo={t("sito.esito.non_leggibile")} testo={`${testoErrore(x?.code ?? "error", x?.message)} ${t("sito.esito.se_hai_pagato")}`}>
         <button type="button" className="btn btn--bianco" onClick={() => void q.refetch()}>

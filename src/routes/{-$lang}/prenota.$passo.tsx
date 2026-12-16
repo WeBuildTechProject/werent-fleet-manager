@@ -18,6 +18,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from "react";
 
 import { Turnstile } from "@/components/booking/turnstile";
+import { ErroreCampo, descrittoDa, fuocoSulPrimoErrore } from "@/components/sito/errore-campo";
 import { Icona } from "@/components/sito/icona";
 import {
   BarraPercorso,
@@ -37,7 +38,8 @@ import { linguaDaParametro } from "@/i18n/lingue";
 import { creaTraduttore } from "@/i18n/risolvi";
 import { headPagina } from "@/i18n/seo-lingue";
 import { CONSENSO_MARKETING_ATTIVO } from "@/lib/sito/consenso-marketing";
-import { frasiPrimaDiPagare, valoriAiuto, valoriTesto } from "@/lib/sito/aiuto";
+import { erroreChiamata } from "@/lib/sito/chiamate";
+import { frasiEta, frasiPrimaDiPagare, valoriAiuto, valoriTesto } from "@/lib/sito/aiuto";
 import { caricaConfig, prenotabileOnline, ricordaConfig } from "@/lib/sito/config";
 import { datiPrenota } from "@/lib/sito/dati-prenota";
 import { euro } from "@/lib/sito/formati";
@@ -183,7 +185,16 @@ function Percorso({ config, prezzi }: { config: WConfig | null; prezzi: PrezziPa
     return (
       <Guscio>
         <div className="contenitore pagina">
-          <Errore>{t("sito.errori.unreachable")}</Errore>
+          {/* (controllo di qualità del 16/12/2026, n. 8) Riprova: le regole si rileggono ricaricando la pagina. */}
+          <Errore
+            azioni={
+              <button type="button" className="btn btn--primario btn--piccolo" onClick={() => window.location.reload()}>
+                {t("sito.prenota.riprova")}
+              </button>
+            }
+          >
+            {t("sito.errori.unreachable")}
+          </Errore>
         </div>
       </Guscio>
     );
@@ -396,7 +407,7 @@ function Contenuto({
     staleTime: 30_000,
     retry: 1,
   });
-  const erroreQuote = preventivo.error as { code?: string; message?: string } | null;
+  const erroreQuote = preventivo.error ? erroreChiamata(preventivo.error) : null;
   const testoErroreQuote = erroreQuote
     ? testoErrore(erroreQuote.code ?? "error", erroreQuote.message, valoriErrore)
     : // Il gestionale dà il prezzo anche di un'auto esaurita (available: false): senza dirlo il bottone resta spento e basta.
@@ -414,6 +425,7 @@ function Contenuto({
         preventivo={preventivo.data}
         caricamento={preventivo.isFetching}
         errore={testoErroreQuote}
+        onRiprova={erroreQuote ? () => void preventivo.refetch() : undefined}
       />
       {tel ? (
         <div className="aiuto-lato">
@@ -571,9 +583,10 @@ function PassoAuto({
   hrefRicerca: string;
   onScegli: (c: WCategory, totale: number | null) => void;
 }) {
-  const { t, lingua } = useLingua();
+  const { t, lingua, info } = useLingua();
   const testoErrore = useTestoErrore();
   const searchFn = useServerFn(werentSearch);
+  const valoriRegole = useMemo(() => valoriAiuto(config, info.locale), [config, info.locale]);
   const [soloAutomatico, setSoloAutomatico] = useState(false);
   const [ordine, setOrdine] = useState<Ordine>("prezzo");
   const chiave = chiaveRicerca(viaggio.trip, lingua);
@@ -608,7 +621,7 @@ function PassoAuto({
   // Sede chiusa, fuori orario, durata minima: si dice il perché, non solo «prova con date vicine».
   const comune = disponibili.length ? null : motivoComune(categorie.flatMap((c) => righe.get(c.id) ?? []));
   const conAutomatico = categorie.filter((c) => automatico(c) && righe.has(c.id)).length;
-  const errore = ricerca.error as { code?: string; message?: string } | null;
+  const errore = ricerca.error ? erroreChiamata(ricerca.error) : null;
 
   return (
     <>
@@ -629,6 +642,12 @@ function PassoAuto({
           {t("sito.prenota.pagamento_sicuro")}
         </li>
       </ul>
+      {/* (controllo di qualità del 16/12/2026, n. 5) Età e supplemento detti prima di scegliere, non all'ultimo passo. */}
+      <p className="nota-piccola nota-eta">
+        {frasiEta(valoriRegole)
+          .map((k) => t(k, valoriTesto(valoriRegole)))
+          .join(" ")}
+      </p>
       {errore && ricerca.data ? (
         // Ricontrollo non riuscito: l'elenco resta da guardare, ma non si sceglie su prezzi non verificati.
         <Errore
@@ -649,9 +668,15 @@ function PassoAuto({
       {errore && !ricerca.data ? (
         <Errore
           azioni={
-            <a className="btn btn--primario btn--piccolo" href={hrefRicerca}>
-              {t("paginaAuto.cambia_date")}
-            </a>
+            <>
+              {/* (controllo di qualità del 16/12/2026, n. 8) Rete caduta o gestionale lento: si riprova senza rifare la ricerca. */}
+              <button type="button" className="btn btn--primario btn--piccolo" disabled={ricerca.isFetching} onClick={() => void ricerca.refetch()}>
+                {t("sito.prenota.riprova")}
+              </button>
+              <a className="btn btn--contorno btn--piccolo" href={hrefRicerca}>
+                {t("paginaAuto.cambia_date")}
+              </a>
+            </>
           }
         >
           {testoErrore(errore.code ?? "error", errore.message, {
@@ -1074,13 +1099,18 @@ function PassoDati({
     turnstile: Boolean(siteKey) && !gettone,
   };
   const valido = !Object.values(errori).some(Boolean);
+  // (controllo di qualità del 16/12/2026, n. 15) Il messaggio «Controlla i campi evidenziati» solo se c'è davvero un
+  // campo sbagliato: se manca soltanto la verifica antispam si mostra solo il suo avviso.
+  const campoSbagliato = Object.entries(errori).some(([k, v]) => k !== "turnstile" && v);
   const mostra = (k: keyof typeof errori) => prova && errori[k];
 
-  const invia = async (e: FormEvent) => {
+  const invia = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setProva(true);
     setErrore(null);
-    // Campi mancanti: il messaggio lo mostra la pagina finché restano (sotto, `prova && !valido`).
+    // Campi mancanti: il messaggio lo mostra la pagina finché restano (sotto, `prova && campoSbagliato`), e il fuoco va
+    // sul primo campo sbagliato (controllo di qualità del 16/12/2026, n. 14).
+    if (!valido) fuocoSulPrimoErrore(e.currentTarget);
     if (!valido || !online || !prenotabile) return;
     // Codice promo scritto ma non applicato: lo si applica e si chiede di ricontrollare il totale.
     if (codice.trim() !== (r.codice ?? "")) {
@@ -1139,11 +1169,7 @@ function PassoDati({
         website: trappola || null,
         idempotencyKey: chiave,
       },
-    }).catch((err: unknown) => ({
-      ok: false as const,
-      code: "error",
-      message: err instanceof Error ? err.message : "",
-    }));
+    }).catch((err: unknown) => ({ ok: false as const, message: undefined, ...erroreChiamata(err) }));
     if (!esito.ok) {
       setOccupato(false);
       setErrore(testoErrore(esito.code, esito.message, valoriErrore));
@@ -1190,9 +1216,10 @@ function PassoDati({
         maxLength={k === "email" ? 200 : 80}
         required
         aria-invalid={mostra(k) || undefined}
-        aria-describedby={aiuto ? `${id}-${k}-aiuto` : undefined}
+        aria-describedby={descrittoDa(mostra(k) && `${id}-${k}-errore`, aiuto && `${id}-${k}-aiuto`)}
         onChange={(e) => setCliente({ ...cliente, [k]: e.target.value })}
       />
+      {mostra(k) ? <ErroreCampo id={`${id}-${k}-errore`} tipo={k === "email" && cliente.email.trim() ? "email" : "vuoto"} /> : null}
       {aiuto ? (
         <span className="campo__aiuto" id={`${id}-${k}-aiuto`}>
           {aiuto}
@@ -1242,16 +1269,18 @@ function PassoDati({
               max={viaggio.trip.dateFrom}
               required
               aria-invalid={mostra("nascita") || undefined}
-              aria-describedby={`${id}-nascita-aiuto`}
+              aria-describedby={descrittoDa(mostra("nascita") && !nascitaScritta && `${id}-nascita-errore`, `${id}-nascita-aiuto`)}
               onChange={(e) => setNascita(e.target.value)}
             />
+            {mostra("nascita") && !nascitaScritta ? <ErroreCampo id={`${id}-nascita-errore`} tipo="vuoto" /> : null}
             <span
               className={etaFuori ? "campo__errore" : "campo__aiuto"}
               id={`${id}-nascita-aiuto`}
             >
               {etaFuori
                 ? t(etaFuori === "riconsegna" ? "sito.prenota.eta_riconsegna" : "sito.errori.driver_age", valoriErrore)
-                : t("sito.prenota.nascita_aiuto", valoriErrore)}
+                : // (controllo di qualità del 16/12/2026, n. 5) Con l'età ammessa anche il possibile supplemento.
+                  `${t("sito.prenota.nascita_aiuto", valoriErrore)} ${t("sito.aiuto_art.eta.1")}`}
             </span>
           </div>
           {viaggio.ritiro.showFlightDetails !== false ? (
@@ -1265,7 +1294,8 @@ function PassoDati({
                 aria-describedby={`${id}-volo-aiuto`}
               />
               <span className="campo__aiuto" id={`${id}-volo-aiuto`}>
-                {t("paginaDati.se_il_volo_ritarda_lo")}
+                {/* (controllo di qualità del 16/12/2026, n. 12) Nessuna promessa di seguire il volo: si chiede di avvisare. */}
+                {t("sito.prenota.volo_aiuto")}
               </span>
             </div>
           ) : null}
@@ -1367,6 +1397,7 @@ function PassoDati({
             checked={termini}
             onChange={(e) => setTermini(e.target.checked)}
             aria-invalid={mostra("termini") || undefined}
+            aria-describedby={mostra("termini") ? `${id}-termini-errore` : undefined}
           />
           <span>
             {t("sito.prenota.accetto_termini")}{" "}
@@ -1375,12 +1406,14 @@ function PassoDati({
             </a>
           </span>
         </label>
+        {mostra("termini") ? <ErroreCampo id={`${id}-termini-errore`} tipo="spunta" /> : null}
         <label className="consenso">
           <input
             type="checkbox"
             checked={privacy}
             onChange={(e) => setPrivacy(e.target.checked)}
             aria-invalid={mostra("privacy") || undefined}
+            aria-describedby={mostra("privacy") ? `${id}-privacy-errore` : undefined}
           />
           <span>
             <a href={percorso("/privacy-policy")} target="_blank" rel="noreferrer">
@@ -1388,6 +1421,7 @@ function PassoDati({
             </a>
           </span>
         </label>
+        {mostra("privacy") ? <ErroreCampo id={`${id}-privacy-errore`} tipo="spunta" /> : null}
         {CONSENSO_MARKETING_ATTIVO ? (
           <label className="consenso">
             <input type="checkbox" checked={marketing} onChange={(e) => setMarketing(e.target.checked)} />
@@ -1404,9 +1438,11 @@ function PassoDati({
           />
         ) : null}
         {mostra("turnstile") ? (
-          <p className="campo__errore">{t("sito.errori.turnstile_failed")}</p>
+          <p className="campo__errore" role="alert">
+            {t("sito.errori.turnstile_failed")}
+          </p>
         ) : null}
-        {prova && !valido ? (
+        {prova && campoSbagliato ? (
           <p className="campo__errore" role="alert">
             {t("sito.prenota.controlla_campi")}
           </p>

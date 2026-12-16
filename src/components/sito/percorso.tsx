@@ -149,14 +149,23 @@ export function PassoMobile({ passo }: { passo: Passo }) {
   );
 }
 
-export function Sagome({ n = 6 }: { n?: number }) {
+export function Sagome({ n = 6, tipo = "auto" }: { n?: number; tipo?: "auto" | "furgone" }) {
   const { t } = useLingua();
+  // (controllo di qualità del 16/12/2026, n. 25) Chi cerca un furgone legge «furgoni», non «auto».
+  const testo = t(tipo === "furgone" ? "sito.prenota.caricamento_furgoni" : "sito.prenota.caricamento");
   return (
-    <ul className="elenco-auto" aria-busy="true" aria-label={t("sito.prenota.caricamento")}>
-      {Array.from({ length: n }, (_, i) => (
-        <li key={i} className="sagoma" />
-      ))}
-    </ul>
+    <>
+      {/* (controllo di qualità del 16/12/2026, n. 17) L'etichetta delle sagome da sola può non essere letta: una regione
+          di stato la annuncia ai lettori di schermo. */}
+      <p className="sr" role="status">
+        {testo}
+      </p>
+      <ul className="elenco-auto" aria-busy="true" aria-label={testo}>
+        {Array.from({ length: n }, (_, i) => (
+          <li key={i} className="sagoma" />
+        ))}
+      </ul>
+    </>
   );
 }
 
@@ -274,12 +283,15 @@ export function Riepilogo({
   preventivo,
   caricamento,
   errore,
+  onRiprova,
 }: {
   categoria: WCategory | null;
   viaggio: Viaggio;
   preventivo: WFullQuote | undefined;
   caricamento: boolean;
   errore: string | null;
+  /** (controllo di qualità del 16/12/2026, n. 8) Prezzo non arrivato: si richiede senza ricaricare la pagina. */
+  onRiprova?: (() => void) | undefined;
 }) {
   const { t, tp, info, lingua } = useLingua();
   const iso = (d: string, o: string) => `${giornoBreve(d, info.locale)}, ${o}`;
@@ -322,6 +334,11 @@ export function Riepilogo({
           <p className="campo__errore" role="alert">
             {errore}
           </p>
+        ) : null}
+        {errore && onRiprova ? (
+          <button type="button" className="btn btn--contorno btn--piccolo" disabled={caricamento} onClick={onRiprova}>
+            {t("sito.prenota.riprova")}
+          </button>
         ) : null}
         {preventivo ? (
           <>

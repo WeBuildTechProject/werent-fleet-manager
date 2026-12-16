@@ -1782,7 +1782,8 @@
   .campo textarea,
   .campo select {
     min-height: 52px;
-    border: 1px solid #c3cac6;
+    /* (controllo di qualità del 16/12/2026, n. 18) contorno a 3,6:1 sul bianco (WCAG 1.4.11): #c3cac6 era 1,7:1 */
+    border: 1px solid #7f8a84;
     border-radius: 10px;
     padding: 10px 14px;
     font: inherit;

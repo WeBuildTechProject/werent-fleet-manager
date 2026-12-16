@@ -7,7 +7,9 @@ import {
   acquistoDaContare,
   aggiungiGiorni,
   chiaveErrore,
+  chiusaQuelGiorno,
   controllaRicerca,
+  orariDivisi,
   dopoIlRitorno,
   dopoLaChiusura,
   eCodiceProva,
@@ -131,6 +133,42 @@ describe("controlli della ricerca con le regole di /config", () => {
     expect(controllaRicerca({ da: "CAG", dal: "2027-03-05", al: "2027-03-04" }, c, adesso, romeToIso)).toEqual({ codice: "ordine" });
     expect(controllaRicerca({ da: "ZZZ", dal: "2027-03-05", al: "2027-03-06" }, c, adesso, romeToIso)).toEqual({ codice: "sede" });
     expect(controllaRicerca({ da: "OLB", dal: "2027-03-05", al: "2027-03-06" }, c, adesso, romeToIso)?.codice).toBe("stagione");
+  });
+  it("n. 9: sede chiusa quel giorno = la ricerca si ferma con il motivo, come nel gestionale", () => {
+    const chiusa = sede({ code: "OLB", closedDays: ["2027-03-08"] });
+    const c = config([sede({}), chiusa]);
+    // Ritiro in un giorno di chiusura: il gestionale lo rifiuta, anche con il fuori orario.
+    expect(controllaRicerca({ da: "OLB", dal: "2027-03-08", al: "2027-03-10" }, c, adesso, romeToIso)).toEqual({ codice: "chiusa", parte: "pickup" });
+    const fuori = config([sede({ code: "OLB", closedDays: ["2027-03-08"], afterHoursAvailable: true })]);
+    expect(controllaRicerca({ da: "OLB", dal: "2027-03-08", al: "2027-03-10" }, fuori, adesso, romeToIso)).toEqual({ codice: "chiusa", parte: "pickup" });
+    // Riconsegna in un giorno di chiusura: il gestionale la accetta (solo un avviso all'ufficio), quindi passa.
+    expect(controllaRicerca({ da: "CAG", a: "OLB", dal: "2027-03-05", al: "2027-03-08" }, c, adesso, romeToIso)).toBeNull();
+    expect(controllaRicerca({ da: "OLB", dal: "2027-03-07", al: "2027-03-09" }, c, adesso, romeToIso)).toBeNull();
+    // Giorno della settimana senza orari e senza fuori orario: rifiutati ritiro e riconsegna. 2027-03-07 è domenica.
+    const feriale = [1, 2, 3, 4, 5, 6].map((weekday) => ({ weekday, opensAt: "08:00", closesAt: "20:00" }));
+    const soloFeriale = config([sede({ pickupHours: feriale, returnHours: feriale })]);
+    expect(controllaRicerca({ da: "CAG", dal: "2027-03-07", al: "2027-03-09" }, soloFeriale, adesso, romeToIso)).toEqual({ codice: "chiusa", parte: "pickup" });
+    expect(controllaRicerca({ da: "CAG", dal: "2027-03-05", al: "2027-03-07" }, soloFeriale, adesso, romeToIso)).toEqual({ codice: "chiusa", parte: "return" });
+    expect(chiusaQuelGiorno(chiusa, "2027-03-08", "return")).toBe(false);
+  });
+  it("n. 10: con il fuori orario le ore si dividono in apertura e fuori orario", () => {
+    const ore = [{ weekday: 5, opensAt: "08:00", closesAt: "20:00" }];
+    const g = orariDivisi(sede({ afterHoursAvailable: true, pickupHours: ore, returnHours: ore }), "2027-03-05", "pickup")!;
+    expect(g.normali[0]).toBe("08:00");
+    expect(g.normali.at(-1)).toBe("20:00");
+    expect(g.fuori).toContain("07:45");
+    expect(g.fuori).toContain("20:15");
+    expect(g.normali.length + g.fuori.length).toBe(96);
+    // Senza fuori orario, o senza orari scritti: un elenco solo, come prima.
+    expect(orariDivisi(sede({ pickupHours: ore }), "2027-03-05", "pickup")).toBeNull();
+    expect(orariDivisi(sede({ afterHoursAvailable: true }), "2027-03-05", "pickup")).toBeNull();
+  });
+  it("n. 11: noleggio in giornata ammesso se l'ora di riconsegna è dopo quella di ritiro", () => {
+    const c = config([sede({})]);
+    const r = { da: "CAG", dal: "2027-03-05", oraDal: "09:00", al: "2027-03-05" };
+    expect(controllaRicerca({ ...r, oraAl: "18:00" }, c, adesso, romeToIso)).toBeNull();
+    expect(controllaRicerca({ ...r, oraAl: "09:00" }, c, adesso, romeToIso)).toEqual({ codice: "ordine" });
+    expect(controllaRicerca({ ...r, oraAl: "08:45" }, c, adesso, romeToIso)).toEqual({ codice: "ordine" });
   });
   it("n. 2: «riconsegna in un'altra sede» spuntata senza sede = la ricerca si ferma", () => {
     const c = config([sede({}), sede({ code: "OLB" })]);

@@ -410,7 +410,8 @@
     min-height: 48px;
     margin: 6px 0 4px;
     padding-inline: 14px 40px;
-    border: 1px solid #c3cac6;
+    /* (controllo di qualità del 16/12/2026, n. 18) contorno a 3,6:1 sul bianco (WCAG 1.4.11): #c3cac6 era 1,7:1 */
+    border: 1px solid #7f8a84;
     border-radius: 12px;
     background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23111614' stroke-width='2'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 14px center / 16px;
     font: inherit;

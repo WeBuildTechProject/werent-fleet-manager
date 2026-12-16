@@ -16,6 +16,7 @@ import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } fr
 import { Turnstile } from "@/components/booking/turnstile";
 import { CampiPasswordNuova, CampoCodice, InArrivo, useErroreArea, useMe } from "@/components/sito/area";
 import { AiutoBox, TestaPagina } from "@/components/sito/blocchi";
+import { ErroreCampo, fuocoSulPrimoErrore } from "@/components/sito/errore-campo";
 import { Icona } from "@/components/sito/icona";
 import { LinguaProvider, useLingua } from "@/i18n/contesto";
 import { CHIAVI_AREA } from "@/i18n/gruppi";
@@ -365,10 +366,12 @@ function ConPassword({ email, setEmail, dimenticata }: { email: string; setEmail
   const [errore, setErrore] = useState<string | null>(null);
   const emailOk = emailValida(email);
 
-  const entra = async (e: FormEvent) => {
+  const entra = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setProva(true);
     setErrore(null);
+    // (controllo di qualità del 16/12/2026, n. 14) Fuoco sul primo campo sbagliato.
+    if (!emailOk || !password) fuocoSulPrimoErrore(e.currentTarget);
     if (!emailOk || !password || occupato) return;
     if (ts.manca) return setErrore(testoErrore("turnstile_failed"));
     setOccupato(true);
@@ -398,8 +401,10 @@ function ConPassword({ email, setEmail, dimenticata }: { email: string; setEmail
           required
           dir="ltr"
           aria-invalid={(prova && !password) || undefined}
+          aria-describedby={prova && !password ? `${id}-pw-errore` : undefined}
           onChange={(e) => setPassword(e.target.value)}
         />
+        {prova && !password ? <ErroreCampo id={`${id}-pw-errore`} tipo="vuoto" /> : null}
       </div>
       <Trappola id={id} valore={trappola} cambia={setTrappola} />
       {ts.riquadro}
@@ -482,6 +487,15 @@ function Recupero({ email, setEmail, indietro }: { email: string; setEmail: (v: 
             </Invia>
           </form>
           <p className="nota-piccola">{t("sito.accedi.codice_nota")}</p>
+          {/* (controllo di qualità del 16/12/2026, n. 23) Codice non arrivato: se ne chiede un altro, come nell'accesso con
+              il codice, con la sua verifica antispam. */}
+          {rc.ts.riquadro}
+          <Errore testo={rc.errore} />
+          <div className="accedi__azioni">
+            <button type="button" className="btn btn--contorno" onClick={() => void rc.manda(email)} disabled={rc.occupato}>
+              {t("sito.accedi.rimanda")}
+            </button>
+          </div>
         </div>
       )}
       <p>

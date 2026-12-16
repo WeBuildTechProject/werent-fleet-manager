@@ -119,7 +119,12 @@ export const CHIAVI_VETRINA = [
 ] as const;
 
 /** (P12) Modulo di richiesta (aziende, partner, mensile, lavoro, contatti): campi, esito, errori. */
-export const CHIAVI_RICHIESTA = ["sito.richiesta.", "sito.errori.turnstile_failed"] as const;
+export const CHIAVI_RICHIESTA = [
+  "sito.richiesta.",
+  "sito.errori.turnstile_failed",
+  // (controllo di qualità del 16/12/2026, n. 14) testi sotto i campi sbagliati
+  "sito.errori.campo_",
+] as const;
 
 /** Home completa (P4). */
 export const CHIAVI_HOME = [
@@ -325,6 +330,8 @@ export const CHIAVI_AREA = [
   "sito.richiesta.facoltativo",
   "sito.richiesta.scegli",
   "sito.prenota.email",
+  // (controllo di qualità del 16/12/2026, n. 8) bottone «Riprova» degli errori di lettura
+  "sito.prenota.riprova",
   "sito.home.first_btn",
   "gestisci",
   "ritiro",

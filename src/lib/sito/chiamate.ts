@@ -24,6 +24,20 @@ export function codiceEccezione(e: unknown): typeof ANTEPRIMA_SCADUTA | "unreach
 }
 
 /**
+ * (controllo di qualità del 16/12/2026, n. 6) Errore di una chiamata da mostrare al cliente: la risposta del gestionale
+ * (`{ code, message }`, scritta per il cliente) com'è; un'eccezione del browser (rete caduta: «Failed to fetch», «Load
+ * failed»…) diventa solo un codice, senza il messaggio tecnico, che in italiano finiva a schermo così com'era.
+ */
+export function erroreChiamata(e: unknown): { code: string; message?: string } {
+  if (e && typeof e === "object" && !(e instanceof Error)) {
+    const x = e as { code?: unknown; message?: unknown };
+    if (typeof x.code === "string" && x.code)
+      return typeof x.message === "string" ? { code: x.code, message: x.message } : { code: x.code };
+  }
+  return { code: codiceEccezione(e) };
+}
+
+/**
  * Cosa mostrare dopo una lettura: i dati appena letti o, se è andata male, gli ultimi validi; l'errore sempre a parte.
  * `error` è una chiamata senza risposta (react-query tiene comunque i dati di prima).
  */

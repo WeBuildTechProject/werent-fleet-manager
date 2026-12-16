@@ -49,14 +49,16 @@ export function Calendario({
     g?.focus();
   }, [fuoco, mese]);
 
-  const limite = turno === "al" ? aggiungiGiorni(scelta.dal, 1) : min;
+  // (controllo di qualità del 16/12/2026, n. 11) Riconsegna anche lo stesso giorno del ritiro: il gestionale la accetta;
+  // l'ora la controlla la ricerca all'invio.
+  const limite = turno === "al" ? scelta.dal : min;
   const scegli = (g: string) => {
     if (turno === "dal") {
-      // Il giorno del ritiro si spegne (la riconsegna parte dal giorno dopo): il fuoco passa al primo giorno utile.
+      // Il fuoco passa al giorno dopo, la scelta più comune; il giorno del ritiro resta sceglibile per la riconsegna.
       daTastiera.current = true;
       setFuoco(aggiungiGiorni(g, 1));
       if (meseDi(aggiungiGiorni(g, 1)) > spostaMese(mese, 1)) setMese(spostaMese(mese, 1));
-      setScelta({ dal: g, al: scelta.al > g ? scelta.al : aggiungiGiorni(g, 3) });
+      setScelta({ dal: g, al: scelta.al >= g ? scelta.al : aggiungiGiorni(g, 3) });
       setTurno("al");
     } else {
       onDate(scelta.dal, g);

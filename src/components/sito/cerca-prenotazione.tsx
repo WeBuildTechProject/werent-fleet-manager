@@ -10,6 +10,7 @@ import { Turnstile } from "@/components/booking/turnstile";
 import { useLingua } from "@/i18n/contesto";
 import { werentCercaPrenotazione, type WConfig } from "@/lib/werent-booking.functions";
 
+import { ErroreCampo, descrittoDa, fuocoSulPrimoErrore } from "./errore-campo";
 import { Icona, type NomeIcona } from "./icona";
 import { Errore, Riquadro, useTestoErrore } from "./percorso";
 
@@ -56,10 +57,12 @@ export function CercaPrenotazione({ config, numeroIniziale }: { config: WConfig 
   const emailOk = EMAIL.test(email.trim());
   const turnstileOk = !siteKey || Boolean(gettone);
 
-  const invia = async (e: FormEvent) => {
+  const invia = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setProva(true);
     setErrore(null);
+    // (controllo di qualità del 16/12/2026, n. 14) Fuoco sul primo campo sbagliato.
+    if (!numeroOk || !emailOk) fuocoSulPrimoErrore(e.currentTarget);
     if (!numeroOk || !emailOk || !turnstileOk || occupato) return;
     setOccupato(true);
     try {
@@ -119,9 +122,10 @@ export function CercaPrenotazione({ config, numeroIniziale }: { config: WConfig 
                 required
                 dir="ltr"
                 aria-invalid={(prova && !numeroOk) || undefined}
-                aria-describedby={`${id}-numero-aiuto`}
+                aria-describedby={descrittoDa(prova && !numero.trim() && `${id}-numero-errore`, `${id}-numero-aiuto`)}
                 onChange={(e) => setNumero(e.target.value)}
               />
+              {prova && !numero.trim() ? <ErroreCampo id={`${id}-numero-errore`} tipo="vuoto" /> : null}
               <span className="campo__aiuto" id={`${id}-numero-aiuto`}>
                 {t("sito.gestisci_cerca.numero_aiuto")}
               </span>
@@ -137,8 +141,10 @@ export function CercaPrenotazione({ config, numeroIniziale }: { config: WConfig 
                 required
                 dir="ltr"
                 aria-invalid={(prova && !emailOk) || undefined}
+                aria-describedby={prova && !emailOk ? `${id}-email-errore` : undefined}
                 onChange={(e) => setEmail(e.target.value)}
               />
+              {prova && !emailOk ? <ErroreCampo id={`${id}-email-errore`} tipo={email.trim() ? "email" : "vuoto"} /> : null}
             </div>
           </div>
           {/* Campo trappola: invisibile alle persone, un nome che i gestori di password non compilano. */}

@@ -14,6 +14,7 @@ import { nomeModelli } from "@/lib/sito/prenotazione";
 import { RE_DATA, RE_EMAIL, RE_PIVA, RE_SDI, inviaRichiesta, type TipoRichiesta } from "@/lib/sito/richieste";
 import type { WConfig } from "@/lib/werent-booking.functions";
 
+import { ErroreCampo, descrittoDa, fuocoSulPrimoErrore } from "./errore-campo";
 import { Icona } from "./icona";
 import { Riquadro } from "./percorso";
 
@@ -154,11 +155,13 @@ export function ModuloRichiesta({
     setGiroTurnstile((n) => n + 1);
   };
 
-  const manda = async (e: FormEvent) => {
+  const manda = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setProva(true);
     setErrore(null);
     setFuoriServizio(false);
+    // (controllo di qualità del 16/12/2026, n. 14) Fuoco sul primo campo sbagliato.
+    if (sbagliati.length || !privacy) fuocoSulPrimoErrore(e.currentTarget);
     if (sbagliati.length || !privacy || (siteKey && !gettone) || occupato) return;
     setOccupato(true);
     const dati: Record<string, unknown> = { kind: tipo, lang: lingua, acceptPrivacy: true, turnstileToken: gettone, website: trappola || null };
@@ -220,12 +223,16 @@ export function ModuloRichiesta({
   const campo = (c: Campo, obbl: boolean): ReactNode => {
     const fid = `${id}-${c}`;
     const a = aiuto(c);
+    // (controllo di qualità del 16/12/2026, n. 14) Testo sotto il campo: vuoto o email scritta male. Gli altri formati
+    // (partita IVA, SDI, data…) li spiega già l'aiuto del campo, collegato anche lui.
+    const vuoto = !valori[c].trim();
+    const tipoErrore = !sbagliato(c) ? null : vuoto ? "vuoto" : c === "email" || c === "pec" ? "email" : null;
     const comuni = {
       id: fid,
       value: valori[c],
       required: obbl,
       "aria-invalid": sbagliato(c) || undefined,
-      "aria-describedby": a ? `${fid}-aiuto` : undefined,
+      "aria-describedby": descrittoDa(tipoErrore && `${fid}-errore`, a && `${fid}-aiuto`),
     };
     let input: ReactNode;
     if (c === "message")
@@ -285,6 +292,7 @@ export function ModuloRichiesta({
       <div className={`campo${c === "message" ? " campo--largo" : ""}`} key={c}>
         <label htmlFor={fid}>{etichetta(c, obbl)}</label>
         {input}
+        {tipoErrore ? <ErroreCampo id={`${fid}-errore`} tipo={tipoErrore} /> : null}
         {a ? (
           <span className="campo__aiuto" id={`${fid}-aiuto`}>
             {a}
@@ -322,6 +330,7 @@ export function ModuloRichiesta({
               checked={privacy}
               required
               aria-invalid={(prova && !privacy) || undefined}
+              aria-describedby={prova && !privacy ? `${id}-privacy-errore` : undefined}
               onChange={(e) => setPrivacy(e.target.checked)}
             />
             <span>
@@ -331,6 +340,7 @@ export function ModuloRichiesta({
               </a>
             </span>
           </label>
+          {prova && !privacy ? <ErroreCampo id={`${id}-privacy-errore`} tipo="spunta" /> : null}
           {siteKey ? (
             <Turnstile key={giroTurnstile} siteKey={siteKey} lang={lingua === "zh" ? "zh-cn" : lingua} onToken={setGettone} className="turnstile" />
           ) : null}

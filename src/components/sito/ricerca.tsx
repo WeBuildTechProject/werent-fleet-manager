@@ -8,13 +8,16 @@ import { useRouter } from "@tanstack/react-router";
 import { useEffect, useId, useMemo, useState, type FormEvent } from "react";
 
 import { useLingua } from "@/i18n/contesto";
+import { euro } from "@/lib/sito/formati";
 import { romeToIso } from "@/lib/sito/fuso";
 import {
   aggiungiGiorni,
+  chiusaQuelGiorno,
   controllaRicerca,
   giornoDellAnno,
   oggiRoma,
   orariDelGiorno,
+  orariDivisi,
   sedePerCodice,
   type ProblemaRicerca,
   type Ricerca as StatoRicerca,
@@ -70,6 +73,14 @@ export function Ricerca({
         : tuttoIlGiorno,
     [riconsegna, al],
   );
+  // (controllo di qualità del 16/12/2026, n. 10) Ore di apertura e ore fuori orario in due gruppi, con il supplemento
+  // della sede scritto dal gestionale (`afterHoursFeeCents`); senza importo si dice solo «Fuori orario».
+  const etichettaFuori = (s: WBranch | null) =>
+    s?.afterHoursFeeCents
+      ? t("sito.ricerca.fuori_orario", { importo: euro(s.afterHoursFeeCents, info.locale) })
+      : t("sito.ricerca.fuori_orario_senza");
+  const gruppiRitiro = ritiro && dal ? orariDivisi(ritiro, dal, "pickup") : null;
+  const gruppiRiconsegna = riconsegna && al ? orariDivisi(riconsegna, al, "return") : null;
   // Ora non più proposta (cambio di sede o di giorno): si passa alla prima ora utile dalle 10 in poi.
   useEffect(() => {
     if (orariRitiro.length && !orariRitiro.includes(oraDal)) setOraDal(primaUtile(orariRitiro));
@@ -78,8 +89,11 @@ export function Ricerca({
     if (orariRiconsegna.length && !orariRiconsegna.includes(oraAl))
       setOraAl(primaUtile(orariRiconsegna));
   }, [orariRiconsegna, oraAl]);
+  // (controllo di qualità del 16/12/2026, n. 11) Il gestionale accetta il noleggio in giornata (riconsegna dopo il
+  // ritiro, almeno un giorno di prezzo): la riconsegna lo stesso giorno resta com'è e l'ora la controlla `controllaRicerca`
+  // all'invio («ordine»). Si sposta solo una riconsegna rimasta PRIMA del ritiro, che il campo non ammette più.
   useEffect(() => {
-    if (al <= dal) setAl(aggiungiGiorni(dal, 3));
+    if (al < dal) setAl(aggiungiGiorni(dal, 3));
   }, [dal, al]);
 
   const invia = (e: FormEvent<HTMLFormElement>) => {
@@ -102,7 +116,16 @@ export function Ricerca({
     router.history.push(`${percorso("/prenota/auto")}?${q.toString()}`);
   };
 
-  const messaggio = problema ? testoProblema(problema, t, info.locale) : null;
+  // (controllo di qualità del 16/12/2026, n. 9) Sede chiusa quel giorno: si dice subito sotto le date, senza aspettare
+  // l'invio; `controllaRicerca` ferma comunque l'invio con lo stesso motivo.
+  const chiusura: ProblemaRicerca | null =
+    ritiro && dal && chiusaQuelGiorno(ritiro, dal, "pickup")
+      ? { codice: "chiusa", parte: "pickup" }
+      : riconsegna && al && chiusaQuelGiorno(riconsegna, al, "return")
+        ? { codice: "chiusa", parte: "return" }
+        : null;
+  const mostrato = problema ?? chiusura;
+  const messaggio = mostrato ? testoProblema(mostrato, t, info.locale) : null;
   const errId = `${id}-errore`;
   const linguette: {
     k: Scheda;
@@ -177,11 +200,17 @@ export function Ricerca({
             ora={oraDal}
             min={oggi}
             orari={orariRitiro}
+            gruppi={gruppiRitiro}
+            etichettaFuori={etichettaFuori(ritiro)}
             onData={setDal}
             onCalendario={() => setCalendario("dal")}
             onOra={setOraDal}
             etichettaOra={t("ora_ritiro")}
-            errore={problema?.codice === "preavviso" || problema?.codice === "date"}
+            errore={
+              problema?.codice === "preavviso" ||
+              problema?.codice === "date" ||
+              (mostrato?.codice === "chiusa" && mostrato.parte === "pickup")
+            }
             descritto={messaggio ? errId : undefined}
           />
           <CampoData
@@ -192,11 +221,13 @@ export function Ricerca({
             ora={oraAl}
             min={dal}
             orari={orariRiconsegna}
+            gruppi={gruppiRiconsegna}
+            etichettaFuori={etichettaFuori(riconsegna)}
             onData={setAl}
             onCalendario={() => setCalendario("al")}
             onOra={setOraAl}
             etichettaOra={t("ora_riconsegna")}
-            errore={problema?.codice === "ordine"}
+            errore={problema?.codice === "ordine" || (mostrato?.codice === "chiusa" && mostrato.parte === "return")}
             descritto={messaggio ? errId : undefined}
           />
         </div>
@@ -283,6 +314,8 @@ export function testoProblema(
       return t("err_date");
     case "preavviso":
       return t("sito.ricerca.preavviso", { ore: p.ore });
+    case "chiusa":
+      return t(`sito.ricerca.chiusa.${p.parte}`);
     case "stagione":
       return t("sito.ricerca.stagione", {
         sede: p.sede.name,
@@ -350,6 +383,8 @@ function CampoData({
   ora,
   min,
   orari,
+  gruppi,
+  etichettaFuori,
   onData,
   onOra,
   onCalendario,
@@ -364,6 +399,8 @@ function CampoData({
   ora: string;
   min: string;
   orari: string[];
+  gruppi?: { normali: string[]; fuori: string[] } | null;
+  etichettaFuori?: string;
   onData: (v: string) => void;
   onOra: (v: string) => void;
   onCalendario: () => void;
@@ -404,11 +441,38 @@ function CampoData({
             onChange={(e) => onOra(e.target.value)}
             aria-label={etichettaOra}
           >
-            {(orari.length ? orari : [ora]).map((o) => (
-              <option key={o} value={o}>
-                {o}
-              </option>
-            ))}
+            {gruppi && gruppi.fuori.length && gruppi.normali.length ? (
+              <>
+                <optgroup label={t("sito.ricerca.orario_sede")}>
+                  {gruppi.normali.map((o) => (
+                    <option key={o} value={o}>
+                      {o}
+                    </option>
+                  ))}
+                </optgroup>
+                <optgroup label={etichettaFuori}>
+                  {gruppi.fuori.map((o) => (
+                    <option key={o} value={o}>
+                      {o}
+                    </option>
+                  ))}
+                </optgroup>
+              </>
+            ) : gruppi && gruppi.fuori.length ? (
+              <optgroup label={etichettaFuori}>
+                {gruppi.fuori.map((o) => (
+                  <option key={o} value={o}>
+                    {o}
+                  </option>
+                ))}
+              </optgroup>
+            ) : (
+              (orari.length ? orari : [ora]).map((o) => (
+                <option key={o} value={o}>
+                  {o}
+                </option>
+              ))
+            )}
           </select>
         </span>
       </span>
