@@ -368,15 +368,26 @@ export function valoriAiuto(config: WConfig | null, locale: string, email?: stri
   return v;
 }
 
+/** Termine per cancellare senza penale già passato: stesso conto del gestionale (`cancellationTerms`, gratis se mancano almeno {ore} ore). */
+export function annulloScaduto(v: Valori, ritiroIso: string, adesso: number): boolean {
+  return typeof v.ore === "number" && new Date(ritiroIso).getTime() - adesso < v.ore * 3_600_000;
+}
+
 /**
  * (controllo di qualità del 16/12/2026, n. 3 e 4) Frasi da mostrare nel blocco Pagamento, sopra il bottone: regole di
  * annullo e carta per la cauzione. Sono i paragrafi già scritti per il centro aiuto, in 9 lingue, con i numeri delle
  * regole del gestionale. Senza le ore di annullo da `/config` le regole di annullo non si mostrano: la variante «_senza»
  * rimanda proprio al riepilogo e non avrebbe senso qui.
+ *
+ * (prova da cliente del 16/12/2026, n. 2) `scaduto`: chi prenota a ridosso del ritiro leggeva «puoi cancellare senza penale» e
+ * annullando pagava la penale. Se il termine è già passato si dice prima di pagare.
  */
-export function frasiPrimaDiPagare(v: Valori, conCauzione: boolean): string[] {
+export function frasiPrimaDiPagare(v: Valori, conCauzione: boolean, scaduto = false): string[] {
   const out: string[] = [];
-  if (v.ore !== undefined) {
+  if (v.ore !== undefined && scaduto) {
+    out.push("sito.prenota.annullo_scaduto");
+    out.push(v.penale !== undefined ? "sito.prenota.annullo_scaduto_penale" : "sito.prenota.annullo_scaduto_penale_senza");
+  } else if (v.ore !== undefined) {
     out.push("sito.aiuto_art.cancellazione.0");
     out.push(v.penale !== undefined ? "sito.aiuto_art.cancellazione.1" : "sito.aiuto_art.cancellazione.1_senza");
   }

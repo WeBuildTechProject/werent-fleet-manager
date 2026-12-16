@@ -11,6 +11,8 @@ import { CHIAVI_ESITO, CHIAVI_PRENOTA } from "@/i18n/gruppi";
 import { CODICI_LINGUA } from "@/i18n/lingue";
 import { chiaveChiesta } from "@/i18n/risolvi";
 
+import { annulloScaduto, frasiPrimaDiPagare } from "./aiuto";
+import { romeToIso } from "./fuso";
 import { rigaProtezione, senzaProtezione } from "./righe";
 
 const radice = path.resolve(import.meta.dirname, "../..");
@@ -57,5 +59,35 @@ describe("n. 1: chi resta senza protezione lo legge, con la franchigia", () => {
     for (const f of [PRENOTA, PERCORSO]) expect(f).not.toMatch(/t\("sito\.prenota\.franchigia"\)\}:(<\/strong>)? \{/);
     expect(PRENOTA.match(/<bdi>\{franchigiaPerCliente/g)).toHaveLength(2);
     expect(PERCORSO).toContain("<bdi>{franchigia}</bdi>");
+  });
+});
+
+describe("n. 2: termine per cancellare senza penale già passato", () => {
+  const ritiro = romeToIso("2026-12-20", "10:00");
+  const ora = (h: number) => new Date(ritiro).getTime() - h * 3_600_000;
+  it("le ore sono quelle del gestionale: gratis se ne mancano almeno tante, come nel suo conto", () => {
+    expect(annulloScaduto({ ore: 48 }, ritiro, ora(49))).toBe(false);
+    expect(annulloScaduto({ ore: 48 }, ritiro, ora(48))).toBe(false);
+    expect(annulloScaduto({ ore: 48 }, ritiro, ora(47.9))).toBe(true);
+    expect(annulloScaduto({ ore: 24 }, ritiro, ora(47.9))).toBe(false);
+    expect(annulloScaduto({}, ritiro, ora(1))).toBe(false);
+  });
+  it("scaduto: niente «senza penale fino a», si dice la penale; non scaduto: come prima", () => {
+    expect(frasiPrimaDiPagare({ ore: 48, penale: "80,00 €" }, true, true)).toEqual([
+      "sito.prenota.annullo_scaduto",
+      "sito.prenota.annullo_scaduto_penale",
+      "sito.aiuto_art.carte.3",
+    ]);
+    expect(frasiPrimaDiPagare({ ore: 48 }, false, true)).toEqual(["sito.prenota.annullo_scaduto", "sito.prenota.annullo_scaduto_penale_senza"]);
+    expect(frasiPrimaDiPagare({ ore: 48 }, false, false)[0]).toBe("sito.aiuto_art.cancellazione.0");
+    expect(frasiPrimaDiPagare({}, false, true)).toEqual([]);
+  });
+  it("testi nelle 9 lingue con i segnaposto, senza ore né importi scritti a mano", () => {
+    for (const l of CODICI_LINGUA) {
+      expect(diz[l]["sito.prenota.annullo_scaduto"], l).toContain("{ore}");
+      expect(diz[l]["sito.prenota.annullo_scaduto_penale"], l).toContain("{penale}");
+      for (const k of ["annullo_scaduto", "annullo_scaduto_penale", "annullo_scaduto_penale_senza"]) expect(diz[l][`sito.prenota.${k}`], `${l} ${k}`).toMatch(/^\D+$/);
+    }
+    expect(PRENOTA).toContain("annulloScaduto(valoriRegole, romeToIso(viaggio.trip.dateFrom, viaggio.trip.timeFrom), Date.now())");
   });
 });

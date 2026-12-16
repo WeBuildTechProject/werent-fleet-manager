@@ -39,7 +39,7 @@ import { creaTraduttore } from "@/i18n/risolvi";
 import { headPagina } from "@/i18n/seo-lingue";
 import { CONSENSO_MARKETING_ATTIVO } from "@/lib/sito/consenso-marketing";
 import { erroreChiamata } from "@/lib/sito/chiamate";
-import { frasiEta, frasiPrimaDiPagare, valoriAiuto, valoriTesto } from "@/lib/sito/aiuto";
+import { annulloScaduto, frasiEta, frasiPrimaDiPagare, valoriAiuto, valoriTesto } from "@/lib/sito/aiuto";
 import { caricaConfig, prenotabileOnline, ricordaConfig } from "@/lib/sito/config";
 import { datiPrenota } from "@/lib/sito/dati-prenota";
 import { euro } from "@/lib/sito/formati";
@@ -1070,7 +1070,11 @@ function PassoDati({
   // pagamento, con i numeri delle regole del gestionale: prima si leggevano solo nel centro aiuto.
   const valoriRegole = useMemo(() => valoriAiuto(config, info.locale), [config, info.locale]);
   const cauzione = preventivo?.depositCents ?? null;
-  const frasiPagamento = frasiPrimaDiPagare(valoriRegole, cauzione !== 0);
+  const frasiPagamento = frasiPrimaDiPagare(
+    valoriRegole,
+    cauzione !== 0,
+    annulloScaduto(valoriRegole, romeToIso(viaggio.trip.dateFrom, viaggio.trip.timeFrom), Date.now()),
+  );
   // Il suo blocco tiene già il posto: si può andare avanti anche se per gli altri l'auto è esaurita.
   const prenotabile = Boolean(preventivo && (preventivo.available || tentativo?.auto === autoScelta));
 
