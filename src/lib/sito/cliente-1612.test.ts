@@ -15,7 +15,7 @@ import { chiaveChiesta } from "@/i18n/risolvi";
 import { annulloScaduto, frasiPrimaDiPagare } from "./aiuto";
 import { romeToIso } from "./fuso";
 import { iconaExtra } from "./prenotazione";
-import { EXTRA_DEL_CATALOGO, nomeExtra, nomeRiga, rigaProtezione, senzaProtezione } from "./righe";
+import { EXTRA_DEL_CATALOGO, nomeExtra, nomeProtezione, nomeRiga, rigaProtezione, senzaProtezione } from "./righe";
 
 const radice = path.resolve(import.meta.dirname, "../..");
 const leggi = (f: string) => fs.readFileSync(path.join(radice, f), "utf8").replaceAll("\r\n", "\n");
@@ -50,6 +50,15 @@ describe("n. 1: chi resta senza protezione lo legge, con la franchigia", () => {
     for (const l of CODICI_LINGUA) expect(diz[l]["sito.riga.protezione_nessuna"], l).toBeTruthy();
     for (const g of [CHIAVI_PRENOTA, CHIAVI_ESITO])
       for (const k of ["sito.riga.protezione_nessuna", "sito.prenota.franchigia"]) expect(chiaveChiesta(k, g), k).toBe(true);
+  });
+  const t = (l: keyof typeof diz) => (k: string) => diz[l][k] ?? "";
+  it("la scheda dice che resta senza nella lingua del cliente, finché il gestionale dà il nome italiano", () => {
+    const p = { code: "NESSUNA_PROTEZIONE", name: "Nessuna protezione" };
+    expect(nomeProtezione(p, "it", t("it"))).toBe("Nessuna protezione");
+    expect(nomeProtezione(p, "en", t("en"))).toBe("Protection: none");
+    for (const l of CODICI_LINGUA) if (l !== "it") expect(nomeProtezione(p, l, t(l)), l).not.toBe(p.name);
+    expect(nomeProtezione({ ...p, name: "No protection" }, "de", t("de"))).toBe("No protection");
+    expect(nomeProtezione({ code: "BASIC", name: "Basic" }, "de", t("de"))).toBe("Basic");
   });
   it("a costo zero niente «Inclusa»; riga e franchigia nel riepilogo, sopra il bottone e nella prenotazione", () => {
     expect(PRENOTA).not.toContain("paginaProtezione.inclusa");

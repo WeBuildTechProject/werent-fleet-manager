@@ -87,6 +87,15 @@ export function nomeExtra(
   return tradotto ? `${tradotto}${first}` : x.name;
 }
 
+/**
+ * Nome della protezione sulla scheda da scegliere. (16/12/2026) Il tariffario copia il nome italiano in quello inglese: finché l'ufficio
+ * non lo scrive, un cliente straniero leggeva «Nessuna protezione» proprio dove deve capire che resta senza.
+ */
+export function nomeProtezione(p: Pick<WProtection, "code" | "name">, lingua: Lingua, t: (chiave: string) => string): string {
+  if (lingua === "it" || !senzaProtezione(p) || confrontabile(p.name) !== "nessuna protezione") return p.name;
+  return t("sito.riga.protezione_nessuna") || p.name;
+}
+
 export function nomeRiga(
   l: Pick<WLine, "kind" | "code" | "label" | "quantity">,
   lingua: Lingua,

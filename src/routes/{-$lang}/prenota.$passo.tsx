@@ -67,7 +67,7 @@ import {
   iconaExtra,
 } from "@/lib/sito/prenotazione";
 import { chiavePreventivo, chiaveRicerca, partenza, protezioneObbligatoria, protezioneScelta, soloConLaSede, type PrezziPagina } from "@/lib/sito/prezzi";
-import { nomeExtra, senzaProtezione } from "@/lib/sito/righe";
+import { nomeExtra, nomeProtezione, senzaProtezione } from "@/lib/sito/righe";
 import { attribuzionePrenotazione, trackAddToCart, trackBeginCheckout } from "@/lib/tracking";
 import { safeCheckoutUrl } from "@/lib/werent-ui";
 import {
@@ -788,7 +788,7 @@ function PassoProtezione({
   onScegli: (id: string) => void;
   onContinua: () => void;
 }) {
-  const { t, info } = useLingua();
+  const { t, lingua, info } = useLingua();
   const nome = useId();
   const voci = config.protections.map((p) => {
     const perCat = p.byCategory?.find((b) => b.categoryId === categoria.id);
@@ -829,7 +829,7 @@ function PassoProtezione({
               />
               <span className="prot__testa">
                 <span className="prot__riga">
-                  <span className="prot__nome">{p.name}</span>
+                  <span className="prot__nome">{nomeProtezione(p, lingua, t)}</span>
                   <span className="prot__tondo" aria-hidden="true" />
                 </span>
                 {p.recommended ? (
