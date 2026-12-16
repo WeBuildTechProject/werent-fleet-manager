@@ -2,9 +2,13 @@
 // con il gestionale finto non si vedevano. Dati inventati.
 import { describe, expect, it } from "vitest";
 
-import { avvisoPosto, postoLiberato, type CheckinStato } from "./checkin";
+import { readFileSync } from "node:fs";
+
+import { CODICI_LINGUA } from "@/i18n/lingue";
+
+import { avvisoPosto, numeroErroreConducente, postoLiberato, type CheckinStato } from "./checkin";
 import { dataLunga, euro, numero } from "./formati";
-import { motivoComune, nomeModelli, prezzoExtra } from "./prenotazione";
+import { limitiExtra, motivoComune, nomeModelli, percheNonAnnulla, prezzoExtra } from "./prenotazione";
 import { nomeRiga } from "./righe";
 
 const pulito = (x: string) => x.replace(/[  ]/g, " ");
@@ -70,5 +74,50 @@ describe("prova con il gestionale vero", () => {
     expect(avvisoPosto(postoLiberato(st(1, 2, 3), st(1, 3)), st(1, 3))).toBe("doppione");
     expect(avvisoPosto(1, st(1, 2))).toBeNull();
     expect(avvisoPosto(null, st(1))).toBeNull();
+  });
+});
+
+describe("gestionale 1.0.269", () => {
+  it("annullo: il motivo si dice solo se c'è e se la prenotazione è ancora viva", () => {
+    for (const m of ["iniziata", "consegnata", "broker", "stato"]) expect(percheNonAnnulla(m, "confermata")).toBe(`sito.gestisci.no_annullo.${m}`);
+    expect(percheNonAnnulla("nuovo_motivo", "confermata")).toBe("sito.gestisci.no_annullo.stato");
+    expect(percheNonAnnulla(undefined, "confermata")).toBeNull(); // gestionale 1.0.268 e prima
+    expect(percheNonAnnulla(null, "confermata")).toBeNull();
+    for (const s of ["annullata", "in_attesa_pagamento", "chiusa", "no_show"]) expect(percheNonAnnulla("stato", s)).toBeNull();
+  });
+
+  it("check-in: il posto dai dettagli, l'età dal messaggio", () => {
+    expect(numeroErroreConducente("driver_duplicate", "x", { n: 1 })).toBe(1);
+    expect(numeroErroreConducente("driver_duplicate", "x", null)).toBeUndefined();
+    expect(numeroErroreConducente("driver_age_category", "Per questa categoria il conducente deve avere almeno 23 anni", null)).toBe(23);
+    expect(numeroErroreConducente("driver_age_category", "Altro testo", null)).toBeUndefined();
+    expect(numeroErroreConducente("driver_troppo_giovane", "almeno 21 anni", { n: 2 })).toBeUndefined();
+  });
+
+  it("extra: limiti del prezzo a giorno, niente con i campi assenti", () => {
+    const x = { pricing: "giorno" as const, maxPerRentalCents: null };
+    expect(limitiExtra(x)).toEqual([]);
+    expect(limitiExtra({ ...x, minChargeDays: 1, maxChargeDays: null })).toEqual([]);
+    expect(limitiExtra({ ...x, minChargeDays: 3, maxChargeDays: 10, maxPerRentalCents: 5600 })).toEqual([
+      { chiave: "sito.prenota.extra_min", giorni: 3 },
+      { chiave: "sito.prenota.extra_max", giorni: 10 },
+      { chiave: "sito.prenota.extra_tetto", centesimi: 5600 },
+    ]);
+    expect(limitiExtra({ pricing: "noleggio", maxPerRentalCents: 5600 })).toEqual([]);
+  });
+
+  it("franchigia: nessuna pagina usa gli importi per categoria del gestionale", () => {
+    for (const f of ["src/routes/{-$lang}/prenota.$passo.tsx", "src/components/booking/prenota-werent-page.tsx"]) expect(readFileSync(f, "utf8"), f).not.toMatch(/(damage|theft)DeductibleCents/);
+  });
+
+  it("i testi nuovi ci sono in tutte le lingue, con i loro segnaposto", () => {
+    const chiavi = { "sito.prenota.franchigia": "", "sito.prenota.franchigia_in_sede": "", "sito.prenota.franchigia_originale": "", "sito.prenota.extra_min": "{giorni}", "sito.prenota.extra_max": "{giorni}", "sito.prenota.extra_tetto": "{importo}", "sito.gestisci.no_annullo.iniziata": "", "sito.gestisci.no_annullo.consegnata": "", "sito.gestisci.no_annullo.broker": "", "sito.gestisci.no_annullo.stato": "", "sito.checkin.gia_inserito": "{posto}", "sito.checkin.eta_categoria": "{n}", "sito.checkin.doppione": "" };
+    for (const l of CODICI_LINGUA) {
+      const d = JSON.parse(readFileSync(`src/i18n/sito/${l}.json`, "utf8")) as Record<string, string>;
+      for (const [k, segno] of Object.entries(chiavi)) {
+        expect(d[k], `${l} ${k}`).toBeTruthy();
+        expect(d[k], `${l} ${k}`).toContain(segno);
+      }
+    }
   });
 });

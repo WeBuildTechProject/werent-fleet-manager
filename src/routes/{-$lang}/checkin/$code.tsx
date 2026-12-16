@@ -405,13 +405,19 @@ function ModuloConducente({
     try {
       const r = await salva({ data: { code: numero, t: gettone, n, driver: v } });
       if (r.ok) return fatto(r.data);
-      setErrore(testoErrore(r.code));
+      // I dati scritti restano nel modulo: il cliente corregge e salva di nuovo.
+      if (r.code === "driver_duplicate" && r.n) setErrore(t("sito.checkin.gia_inserito", { posto: nomePosto(r.n) }));
+      else if (r.code === "driver_age_category" && r.n) setErrore(t("sito.checkin.eta_categoria", { n: r.n }));
+      // Senza l'età: il testo della ricerca dice «scegli un'altra categoria», che qui non si può più fare.
+      else if (r.code === "driver_age_category") setErrore(testoErrore("driver_troppo_giovane"));
+      else setErrore(testoErrore(r.code));
     } catch (e) {
       setErrore(testoErrore(codiceEccezione(e)));
     } finally {
       setOccupato(false);
     }
   };
+  const nomePosto = (posto: number) => (posto === 1 ? t("sito.checkin.principale") : t("sito.checkin.aggiuntivo", { n: posto - 1 }));
 
   const campo = (c: Campo) => {
     const fid = `${id}-${c}`;

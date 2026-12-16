@@ -286,7 +286,33 @@ export const ERRORI_CON_TESTO = [
   "too_many_attempts",
 ] as const;
 
+/* ------------------------------------------------------------------ annullo */
+
+/**
+ * (gestionale 1.0.269) Perché la prenotazione non si annulla online: chiave del testo, o null se non c'è niente da dire
+ * (annullo possibile, gestionale più vecchio senza `reason`, prenotazione da pagare o già finita).
+ */
+export function percheNonAnnulla(motivo: string | null | undefined, stato: string): string | null {
+  if (!motivo || ["in_attesa_pagamento", "annullata", "chiusa", "no_show"].includes(stato)) return null;
+  return `sito.gestisci.no_annullo.${["iniziata", "consegnata", "broker"].includes(motivo) ? motivo : "stato"}`;
+}
+
 /* ------------------------------------------------------------------ extra */
+
+/**
+ * Limiti del prezzo di un extra a giorno, da dire accanto al prezzo: senza, «7 € al giorno» e un totale diverso da 7 € per i
+ * giorni sembrano un errore. I conti li fa sempre il gestionale.
+ */
+export function limitiExtra(x: Pick<WExtra, "pricing" | "maxPerRentalCents" | "minChargeDays" | "maxChargeDays">): { chiave: string; giorni?: number; centesimi?: number }[] {
+  if (x.pricing !== "giorno") return [];
+  const min = x.minChargeDays ?? 0;
+  const max = x.maxChargeDays ?? 0;
+  return [
+    ...(min > 1 ? [{ chiave: "sito.prenota.extra_min", giorni: min }] : []),
+    ...(max > 0 ? [{ chiave: "sito.prenota.extra_max", giorni: max }] : []),
+    ...((x.maxPerRentalCents ?? 0) > 0 ? [{ chiave: "sito.prenota.extra_tetto", centesimi: x.maxPerRentalCents! }] : []),
+  ];
+}
 
 /**
  * Quantità massima per extra: dal gestionale (`maxQuantity`, 1.0.257), mai oltre 5 (il massimo che l'API accetta).

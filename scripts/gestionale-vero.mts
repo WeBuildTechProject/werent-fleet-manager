@@ -72,6 +72,8 @@ for (const q of [
   "update insurance_packages set to_verify = false, name_en = name_it",
   "insert into branch_opening_hours (branch_id, weekday, opens_at, closes_at, kind) select b.id, d, '08:00', '20:00', 'ufficio' from branches b, generate_series(1, 7) d where b.code = 'CAG' or (b.code in ('LIN', 'OLB') and d < 7)",
   "update branches set after_hours_available = false where code = 'LIN'",
+  "update vehicle_categories set min_driver_age = 23 where code = 'ECONOMY'",
+  "update extras set min_charge_days = 3, max_per_rental_cents = 9000 where code = 'SEGGIOLINO_BAMBINI'",
   `insert into branch_special_days (branch_id, day, closed, note) select id, '${chiusura}', true, 'Chiusura di prova' from branches where code = 'CAG'`,
   "update message_template_versions v set status = 'approvata', approved_at = now() from message_templates t where t.id = v.template_id and t.key in ('codice_area_cliente', 'link_gestione_prenotazione')",
   "update message_templates t set current_version_id = v.id from message_template_versions v where v.template_id = t.id and t.key in ('codice_area_cliente', 'link_gestione_prenotazione')",

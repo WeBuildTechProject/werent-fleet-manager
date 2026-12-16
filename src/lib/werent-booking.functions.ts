@@ -11,13 +11,16 @@ import { romeToIso, WerentApiError, werentApi } from "@/lib/werent-api.server";
  * Ogni funzione restituisce { ok: true, data } oppure { ok: false, code, message } (messaggio per il cliente).
  */
 
-export type Result<T> = { ok: true; data: T } | { ok: false; code: string; message: string };
+export type Result<T> = { ok: true; data: T } | { ok: false; code: string; message: string; motivo?: string };
 
 async function avvolgi<T>(fn: () => Promise<T>): Promise<Result<T>> {
   try {
     return { ok: true, data: await fn() };
   } catch (e) {
-    if (e instanceof WerentApiError) return { ok: false, code: e.code, message: e.message };
+    if (e instanceof WerentApiError) {
+      const motivo = e.dettagli?.["reason"];
+      return { ok: false, code: e.code, message: e.message, ...(typeof motivo === "string" ? { motivo } : {}) };
+    }
     if (e instanceof z.ZodError)
       return { ok: false, code: "invalid", message: e.issues[0]?.message ?? "Dati non validi" };
     console.error("werent-booking", e);
@@ -97,6 +100,9 @@ export type WExtra = {
   priceCents: number;
   priceTier2Cents: number | null;
   maxPerRentalCents: number | null;
+  /** (1.0.269) Extra a giorno: giorni che si addebitano almeno e al massimo; null o assenti se non ci sono limiti. */
+  minChargeDays?: number | null;
+  maxChargeDays?: number | null;
   /** (1.0.257) Quantità massima per noleggio (1 per un servizio non quantificabile, mai oltre 5). */
   maxQuantity?: number;
 };
@@ -112,12 +118,14 @@ export type WProtection = {
   recommended?: boolean;
   coveredDamages?: string[];
   excludedDamages?: string[];
-  /** Per categoria: prezzo al giorno, franchigie e cauzione che il cliente vede prima di scegliere (gestionale 17.2). */
+  /**
+   * Per categoria: prezzo al giorno e cauzione che il cliente vede prima di scegliere (gestionale 17.2). Arrivano anche
+   * `damageDeductibleCents` e `theftDeductibleCents`, ma qui non ci sono apposta: per Smart e All Inclusive valgono come
+   * per Basic (16/12/2026), quindi la franchigia si dice solo con `deductibleNote` finché il gestionale non le corregge.
+   */
   byCategory?: {
     categoryId: string;
     dailyPriceCents: number;
-    damageDeductibleCents: number | null;
-    theftDeductibleCents: number | null;
     depositCents: number | null;
   }[];
 };
@@ -252,6 +260,8 @@ export type WBookingView = {
     penaltyCents: number;
     refundCents: number;
     noticeHours: number | null;
+    /** (1.0.269) Perché non si annulla online: iniziata, consegnata, broker, stato. Prima il campo non c'era. */
+    reason?: string | null;
   };
   cancelReason: string | null;
   siteTest?: boolean;

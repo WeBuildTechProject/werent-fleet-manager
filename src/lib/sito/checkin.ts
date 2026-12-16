@@ -182,6 +182,15 @@ const gettone = z.string().regex(/^[A-Za-z0-9._~-]{10,64}$/);
 const giorno = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const facoltativo = (max: number) => z.string().trim().max(max).nullish().transform((v) => (v ? v : null));
 
+/**
+ * Numero da mettere nel testo dell'errore di un conducente: il posto dove la persona c'è già (`details.n`), o l'età minima
+ * della categoria, che il gestionale scrive solo nel messaggio («almeno 23 anni»).
+ */
+export function numeroErroreConducente(codice: string, messaggio: string, dettagli: Record<string, unknown> | null): number | undefined {
+  const n = codice === "driver_duplicate" ? dettagli?.["n"] : codice === "driver_age_category" ? Number(/(\d{2})\s+anni/.exec(messaggio)?.[1]) : undefined;
+  return typeof n === "number" && Number.isInteger(n) && n > 0 ? n : undefined;
+}
+
 const errore = (e: unknown): { ok: false; code: ReturnType<typeof codiceErrore> } => {
   if (e instanceof WerentApiError) return { ok: false, code: codiceErrore(e.code, e.status) };
   console.error("checkin", e);
@@ -242,7 +251,8 @@ export const checkinSalvaConducente = createServerFn({ method: "POST" })
       const r = await werentApi<Record<string, unknown>>("PUT", `/checkin/${encodeURIComponent(data.code)}/conducenti/${data.n}`, { t: data.t, ...data.driver });
       return { ok: true, data: pulisciCheckin(r) };
     } catch (e) {
-      return errore(e);
+      const n = e instanceof WerentApiError ? numeroErroreConducente(e.code, e.message, e.dettagli) : undefined;
+      return n === undefined ? errore(e) : { ...errore(e), n };
     }
   });
 

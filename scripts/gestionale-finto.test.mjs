@@ -185,10 +185,49 @@ it("extra della seconda fascia: nel preventivo vale priceTier2Cents", async () =
   expect(await extra("ffffffff-ffff-4fff-8fff-ffffffffffff")).toBe(3500);
 });
 
-it("check-in: la stessa persona come aggiuntivo libera il posto del principale", async () => {
+it("check-in prima della 1.0.269: la stessa persona come aggiuntivo libera il posto del principale", async () => {
   const { p, t } = await checkin();
+  await config({ prima269: true });
   await api("PUT", `${p}/conducenti/1`, { t, ...PERSONA });
   const { j } = await api("PUT", `${p}/conducenti/2`, { t, ...PERSONA });
   expect(j.drivers.map((d) => d.n)).toEqual([2]);
   expect(j.steps.dati).toBe(false);
+});
+
+it("1.0.269, check-in: conducente doppio e età della categoria rifiutati senza cambiare niente", async () => {
+  const { p, t } = await checkin();
+  await api("PUT", `${p}/conducenti/1`, { t, ...PERSONA });
+  const doppio = await api("PUT", `${p}/conducenti/2`, { t, ...PERSONA });
+  expect([doppio.status, doppio.j.error, doppio.j.details]).toEqual([422, "driver_duplicate", { n: 1 }]);
+  const stessoNome = await api("PUT", `${p}/conducenti/2`, { t, ...PERSONA, licenseNumber: "PROVA99999" });
+  expect(stessoNome.j.error).toBe("driver_duplicate");
+  await config({ etaCategoria: 23 });
+  const giovane = await api("PUT", `${p}/conducenti/2`, { t, ...PERSONA, licenseNumber: "PROVA99999", birthDate: "2004-06-01" });
+  expect([giovane.status, giovane.j.error]).toEqual([422, "driver_age_category"]);
+  expect(giovane.j.message).toContain("23 anni");
+  expect((await api("GET", `${p}?t=${t}`)).j.drivers.map((d) => d.n)).toEqual([1]);
+});
+
+it("1.0.269, annullo: rifiutato con il motivo; prima il motivo non c'era", async () => {
+  const { j } = await api("GET", "/member/rentals?lang=it", undefined, await entra());
+  const u = new URL(j.rentals.find((r) => r.checkinUrl).checkinUrl);
+  const [code, t] = [u.pathname.split("/").pop(), u.searchParams.get("t")];
+  const leggi = async () => (await api("GET", `/bookings/${code}?t=${t}`)).j.cancellation;
+  expect(await leggi()).toMatchObject({ possible: true, reason: null });
+  await config({ annulloBlocco: "broker" });
+  expect(await leggi()).toMatchObject({ possible: false, reason: "broker" });
+  const r = await api("POST", `/bookings/${code}/cancel`, { t });
+  expect([r.status, r.j.error, r.j.details]).toEqual([409, "not_cancellable", { reason: "broker" }]);
+  await config({ prima269: true });
+  expect((await leggi()).reason).toBeUndefined();
+});
+
+it("1.0.269, extra: giorni minimi in /config e nel preventivo", async () => {
+  const viaggio = { pickupAt: "2027-03-01T09:00:00.000Z", returnAt: "2027-03-02T09:00:00.000Z", pickupBranchId: "11111111-1111-4111-8111-111111111111", returnBranchId: "11111111-1111-4111-8111-111111111111", categoryId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", extras: [{ extraId: "cccccccc-cccc-4ccc-8ccc-cccccccccccc", quantity: 1 }] };
+  const totale = async () => (await api("POST", "/quote", viaggio)).j.quote.lines.find((l) => l.kind === "extra").totalCents;
+  expect((await api("GET", "/config?lang=it")).j.extras[0].minChargeDays).toBe(3);
+  expect(await totale()).toBe(2400);
+  await config({ prima269: true });
+  expect((await api("GET", "/config?lang=it")).j.extras[0]).not.toHaveProperty("minChargeDays");
+  expect(await totale()).toBe(800);
 });

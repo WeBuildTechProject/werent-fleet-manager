@@ -20,6 +20,8 @@ export class WerentApiError extends Error {
     readonly status: number,
     readonly code: string,
     message: string,
+    /** Campi in più dell'errore, se il gestionale li manda (dalla 1.0.269: `reason` dell'annullo, `n` del conducente doppio). */
+    readonly dettagli: Record<string, unknown> | null = null,
   ) {
     super(message);
   }
@@ -92,6 +94,7 @@ function erroreDa(res: Response, data: Record<string, unknown> | null): WerentAp
     generic && res.status !== 503
       ? "Prenotazione online momentaneamente non disponibile: riprova tra poco o contattaci"
       : String(data?.["message"] ?? "Richiesta non riuscita"),
+    data?.["details"] && typeof data["details"] === "object" ? (data["details"] as Record<string, unknown>) : null,
   );
 }
 

@@ -158,6 +158,10 @@ async function prova() {
   const extra = cfg.extras.find((x) => x.priceTier2Cents != null && x.priceTier2Cents !== x.priceCents);
   const seconda = cfg.categories.find((c) => c.protectionTier === 2);
   if (!extra || !seconda) throw new Error("il tariffario non ha più una seconda fascia: rivedere la prova");
+  // (1.0.269) I campi nuovi degli extra dicono la versione: la prova vale anche con un gestionale più vecchio.
+  const nuova = cfg.extras.some((x) => "minChargeDays" in x);
+  const limitato = cfg.extras.findIndex((x) => x.code === "SEGGIOLINO_BAMBINI");
+  console.log(`gestionale ${nuova ? "dalla 1.0.269" : "prima della 1.0.269"}`);
   let giro = 0;
 
   for (const l of LINGUE)
@@ -181,6 +185,19 @@ async function prova() {
       await vai(passo("extra", g(0), g(2), `&cat=${seconda.id}`));
       const prezzo = await page.locator(".extra-riga").nth(cfg.extras.indexOf(extra)).innerText();
       atteso(prezzo.split("\n").some((x) => cent(x.split("/")[0]) === extra.priceTier2Cents), n(`extra di seconda fascia: ${riga(prezzo)}`));
+      const limiti = await page.locator(".extra-riga").nth(limitato).locator(".extra-riga__limite").allInnerTexts();
+      atteso(limiti.length === (nuova ? 2 : 1) && cent(limiti.at(-1) ?? "") === 9000 && (!nuova || limiti[0].includes("3")), n(`limiti dell'extra: ${limiti.join(" / ")}`));
+
+      /* protezioni: la franchigia è solo il testo del tariffario, mai gli importi per categoria */
+      await vai(passo("protezione", g(0), g(2), `&cat=${economy.id}`));
+      const schede = await page.locator(".prot").all();
+      atteso(schede.length === cfg.protections.length, n(`${schede.length} protezioni invece di ${cfg.protections.length}`));
+      for (const [i, p] of cfg.protections.entries()) {
+        const voci = await schede[i].locator(".prot__cifre dt").count();
+        const testo = riga(await schede[i].locator(".prot__franchigia").innerText());
+        atteso(voci <= 1 && (!p.deductibleNote || testo.includes(riga(p.deductibleNote))), n(`franchigia di ${p.name}: ${voci} importi, «${testo}»`));
+      }
+      await foto("protezioni");
       await vai(passo("auto", st.chiusura, new Date(Date.parse(st.chiusura) + 3 * 864e5).toISOString().slice(0, 10)));
       const chiusa = riga(await page.locator(".vuoto").innerText());
       await vai(passo("auto", "2028-02-02", "2028-02-05"));
@@ -264,12 +281,16 @@ async function prova() {
       /* check-in: la stessa persona due volte (avviso), due conducenti, foto, accettazione, patente cambiata, annullata */
       await vai(`/checkin/${prenotazione.code}?t=${prenotazione.t}`);
       const modulo = page.locator("form.checkin-modulo");
-      const persona = (k) => ({ firstName: "Persona", lastName: "Di Prova", birthDate: "1990-01-01", licenseNumber: `PROVA${giro}X${k}`, licenseCountry: "IT", licenseIssuedBy: "Ufficio di prova", licenseExpiresOn: "2031-01-01", idDocumentNumber: `AA000${giro}${k}`, idDocumentExpiresOn: "2032-01-01" });
+      // Nome e data di nascita diversi: con gli stessi il gestionale riconosce la stessa persona anche se cambia la patente.
+      const persona = (k) => ({ firstName: k === 1 ? "Persona" : "Seconda", lastName: "Di Prova", birthDate: `199${k}-01-01`, licenseNumber: `PROVA${giro}X${k}`, licenseCountry: "IT", licenseIssuedBy: "Ufficio di prova", licenseExpiresOn: "2031-01-01", idDocumentNumber: `AA000${giro}${k}`, idDocumentExpiresOn: "2032-01-01" });
       const aggiungi = page.locator('section[aria-labelledby="t-conducenti"] > div > button');
-      const conducente = async (dati, quanti) => {
+      const riempi = async (dati) => {
         for (const [k, v] of Object.entries(dati)) await modulo.locator(`input[id$="-${k}"]`).fill(v);
         await modulo.locator('select[id$="-idDocumentType"]').selectOption({ index: 3 });
         await modulo.locator("button[type=submit]").click();
+      };
+      const conducente = async (dati, quanti) => {
+        await riempi(dati);
         await modulo.waitFor({ state: "detached", timeout: 20_000 });
         const visti = await page.locator(".checkin-conducente").count();
         atteso(visti === quanti, n(`check-in, ${visti} conducenti invece di ${quanti}`));
@@ -277,15 +298,30 @@ async function prova() {
       const avviso = page.locator(".area-corpo > .avviso-riga--errore");
       await conducente(persona(1), 1);
       await aggiungi.click();
-      await conducente(persona(1), 1);
-      await avviso.waitFor({ timeout: 20_000 }).catch(() => problemi.push(n("check-in, conducente spostato senza avviso")));
-      await foto("checkin-doppione");
-      // Di nuovo al primo posto: il doppione che sparisce è l'aggiuntivo, quindi solo una nota.
-      await aggiungi.click();
-      await conducente(persona(1), 1);
-      atteso((await avviso.count()) === 0 && (await page.locator(".area-corpo > .avviso-riga[role=status]").count()) > 0, n("check-in, aggiuntivo doppione senza la nota neutra"));
-      await aggiungi.click();
-      await conducente(persona(2), 2);
+      if (nuova) {
+        // (1.0.269) Rifiutato accanto al modulo, che resta aperto con i dati scritti; poi un conducente troppo giovane.
+        const errore = modulo.locator(".campo__errore[role=alert]");
+        await riempi(persona(1));
+        await errore.waitFor({ timeout: 20_000 });
+        const doppio = riga(await errore.innerText());
+        atteso(doppio.includes("«") || doppio.includes("„") || doppio.includes("“"), n(`conducente doppio senza il posto: ${doppio}`));
+        atteso((await modulo.locator('input[id$="-licenseNumber"]').inputValue()) === persona(1).licenseNumber, n("conducente doppio: dati scritti persi"));
+        atteso((await page.locator(".checkin-conducente").count()) === 1, n("conducente doppio: il primo non c'è più"));
+        await foto("checkin-doppione");
+        await riempi({ ...persona(2), birthDate: "2005-01-01" });
+        await errore.filter({ hasText: "23" }).waitFor({ timeout: 20_000 }).catch(() => problemi.push(n("età della categoria non detta nel check-in")));
+        await conducente(persona(2), 2);
+      } else {
+        await conducente(persona(1), 1);
+        await avviso.waitFor({ timeout: 20_000 }).catch(() => problemi.push(n("check-in, conducente spostato senza avviso")));
+        await foto("checkin-doppione");
+        // Di nuovo al primo posto: il doppione che sparisce è l'aggiuntivo, quindi solo una nota.
+        await aggiungi.click();
+        await conducente(persona(1), 1);
+        atteso((await avviso.count()) === 0 && (await page.locator(".area-corpo > .avviso-riga[role=status]").count()) > 0, n("check-in, aggiuntivo doppione senza la nota neutra"));
+        await aggiungi.click();
+        await conducente(persona(2), 2);
+      }
       const slot = page.locator(".checkin-doc-conducente .doc-slot");
       atteso((await slot.count()) === 8, n(`check-in, ${await slot.count()} foto invece di 8`));
       for (let i = 0; i < (await slot.count()); i++) {
@@ -305,7 +341,29 @@ async function prova() {
       await page.locator(".checkin-conducente button").first().click();
       await conducente({ ...persona(1), licenseNumber: `CAMBIATA${giro}` }, 2);
       atteso((await page.locator(".area-corpo > .avviso-riga[role=status]").count()) > 0 && !(await registrato())?.completo, n("patente cambiata: foto e accettazione non risultano da rifare"));
-      await api("POST", `/bookings/${prenotazione.code}/cancel`, { t: prenotazione.t });
+      if (nuova) {
+        // (1.0.269) L'ora del ritiro passa con la pagina aperta: l'annullo è rifiutato e il motivo prende il posto del bottone.
+        const dove = `/prenotazione/${prenotazione.code}?t=${prenotazione.t}`;
+        const gestisci = page.locator('section[aria-labelledby="t-ritiro"]');
+        const motivo = gestisci.locator(".no-annullo");
+        const prima = await sql(`select pickup_at::text as ritiro, source::text as origine from reservations where code = '${prenotazione.code}'`);
+        await vai(dove);
+        await gestisci.locator("button.btn--contorno").last().click();
+        await sql(`update reservations set pickup_at = now() - interval '2 hours' where code = '${prenotazione.code}'`);
+        await gestisci.locator(".btn--scuro").click();
+        await motivo.waitFor({ timeout: 20_000 });
+        const iniziata = riga(await motivo.innerText());
+        await vai(dove);
+        atteso(riga(await motivo.innerText()) === iniziata && (await gestisci.locator("button").count()) === 0, n("ora del ritiro passata: motivo o bottone sbagliati dopo il ricaricamento"));
+        await foto("annullo-no");
+        await sql(`update reservations set pickup_at = '${prima[0].ritiro}', source = 'broker' where code = '${prenotazione.code}'`);
+        await vai(dove);
+        const broker = riga(await motivo.innerText());
+        atteso(broker !== iniziata && (await gestisci.locator("button").count()) === 0, n(`broker: «${broker}»`));
+        await sql(`update reservations set source = '${prima[0].origine}' where code = '${prenotazione.code}'`);
+      }
+      const annullata = await api("POST", `/bookings/${prenotazione.code}/cancel`, { t: prenotazione.t });
+      atteso(annullata.booking?.state === "annullata", n(`annullo non riuscito: ${JSON.stringify(annullata).slice(0, 200)}`));
       await vai(`/checkin/${prenotazione.code}?t=${prenotazione.t}`);
       atteso((await page.locator("form.checkin-modulo, .checkin-conducente button, .doc-slot input").count()) === 0, n("check-in ancora aperto dopo l'annullo"));
 

@@ -115,6 +115,9 @@ export const ERRORI_AREA = [
   "driver_troppo_anziano",
   "driver_patente_scaduta",
   "driver_documento_scaduto",
+  // (gestionale 1.0.269) Persona già in un altro posto; età minima della categoria.
+  "driver_duplicate",
+  "driver_age_category",
   "invalid_driver",
   // (gestionale 1.0.264) Segnalazioni con foto.
   "reports_unavailable",
@@ -158,7 +161,7 @@ export function codiceErroreCaricamento(codice: string | null | undefined, statu
   return codiceErrore(codice, status);
 }
 
-export type EsitoArea<T> = { ok: true; data: T } | { ok: false; code: CodiceErrore };
+export type EsitoArea<T> = { ok: true; data: T } | { ok: false; code: CodiceErrore; n?: number };
 
 const daErrore = (e: unknown): { ok: false; code: CodiceErrore } => {
   if (e instanceof WerentApiError) return { ok: false, code: codiceErrore(e.code, e.status) };

@@ -1674,6 +1674,10 @@
     display: block;
     font-size: 16px;
   }
+  .extra-riga__limite {
+    display: block;
+    font-size: 13px;
+  }
   .extra-riga__testo span {
     color: var(--salvia);
     font-size: 14px;

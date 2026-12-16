@@ -48,6 +48,7 @@ import {
   leggiRicerca,
   perTipo,
   viaggioDa,
+  limitiExtra,
   massimoExtra,
   motivoComune,
   prezzoExtra,
@@ -681,15 +682,13 @@ function PassoProtezione({
   onScegli: (id: string) => void;
   onContinua: () => void;
 }) {
-  const { t, info } = useLingua();
+  const { t, lingua, info } = useLingua();
   const nome = useId();
   const voci = config.protections.map((p) => {
     const perCat = p.byCategory?.find((b) => b.categoryId === categoria.id);
     return {
       p,
       giorno: perCat?.dailyPriceCents ?? p.dailyPriceCents,
-      danni: perCat?.damageDeductibleCents ?? null,
-      furto: perCat?.theftDeductibleCents ?? null,
       cauzione:
         perCat?.depositCents ?? p.depositByCategory[categoria.id] ?? categoria.depositCents ?? null,
     };
@@ -707,7 +706,7 @@ function PassoProtezione({
       <fieldset style={{ border: 0, padding: 0, margin: 0 }}>
         <legend className="sr">{t("paginaProtezione.scegli_la_protezione")}</legend>
         <div className={`protezioni${voci.length > 2 ? " protezioni--molte" : ""}`}>
-          {voci.map(({ p, giorno, danni, furto, cauzione }) => (
+          {voci.map(({ p, giorno, cauzione }) => (
             <label key={p.id} className="prot">
               <input
                 type="radio"
@@ -745,18 +744,6 @@ function PassoProtezione({
               <span className="prot__corpo">
                 {p.description ? <p>{p.description}</p> : null}
                 <dl className="prot__cifre">
-                  {danni != null ? (
-                    <>
-                      <dt>{t("paginaProtezione.franchigia_danni")}</dt>
-                      <dd>{euro(danni, info.locale)}</dd>
-                    </>
-                  ) : null}
-                  {furto != null ? (
-                    <>
-                      <dt>{t("paginaProtezione.furto_e_incendio")}</dt>
-                      <dd>{euro(furto, info.locale)}</dd>
-                    </>
-                  ) : null}
                   {cauzione != null ? (
                     <>
                       <dt>{t("paginaProtezione.cauzione")}</dt>
@@ -779,7 +766,19 @@ function PassoProtezione({
                     {t("sito.prenota.esclusi")}: {p.excludedDamages.join(", ")}
                   </p>
                 ) : null}
-                {p.deductibleNote ? <p className="nota-piccola">{p.deductibleNote}</p> : null}
+                {/* Solo il testo del tariffario, mai gli importi per categoria (vedi WProtection). È un valore del contratto e
+                    c'è solo in italiano: nelle altre lingue resta com'è, e si dice che è il testo originale. */}
+                <p className="prot__franchigia">
+                  <strong>{t("sito.prenota.franchigia")}:</strong>{" "}
+                  {p.deductibleNote?.trim() ? (
+                    <>
+                      <bdi lang="it">{p.deductibleNote.trim()}</bdi>
+                      {lingua === "it" ? null : <span className="nota-piccola"> ({t("sito.prenota.franchigia_originale")})</span>}
+                    </>
+                  ) : (
+                    t("sito.prenota.franchigia_in_sede")
+                  )}
+                </p>
               </span>
             </label>
           ))}
@@ -813,7 +812,7 @@ function PassoExtra({
   onCambia: (e: { extraId: string; quantity: number }[]) => void;
   onContinua: () => void;
 }) {
-  const { t, info } = useLingua();
+  const { t, tp, info } = useLingua();
   const q = (id: string) => extra.find((e) => e.extraId === id)?.quantity ?? 0;
   const imposta = (id: string, n: number, max: number) =>
     onCambia([
@@ -853,6 +852,14 @@ function PassoExtra({
                   <span>
                     {euro(prezzoExtra(x, categoria), info.locale)} /{" "}
                     {x.pricing === "giorno" ? t("extraRiga.giorno") : t("extraRiga.noleggio")}
+                    {limitiExtra(x).map((l) => (
+                      <small key={l.chiave} className="extra-riga__limite">
+                        {t(l.chiave, {
+                          giorni: l.giorni ? tp("plurale.giorni", l.giorni) : "",
+                          importo: l.centesimi ? euro(l.centesimi, info.locale) : "",
+                        })}
+                      </small>
+                    ))}
                   </span>
                 </span>
                 <span className="quantita">

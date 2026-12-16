@@ -27,7 +27,7 @@ import { company } from "@/lib/company";
 import { euro } from "@/lib/sito/formati";
 import { useLinguaDelPercorso } from "@/lib/sito/lingua-esito";
 import { datiPagina } from "@/lib/sito/pagina";
-import { eCodiceProva, fotoCategoria, hrefTelefono, nomeModelli } from "@/lib/sito/prenotazione";
+import { eCodiceProva, fotoCategoria, hrefTelefono, nomeModelli, percheNonAnnulla } from "@/lib/sito/prenotazione";
 import { scaricaCalendario } from "@/lib/sito/calendario";
 import { nomeRiga } from "@/lib/sito/righe";
 import { safeCheckoutUrl } from "@/lib/werent-ui";
@@ -94,6 +94,8 @@ function Prenotazione() {
   const [occupato, setOccupato] = useState(false);
   const [errore, setErrore] = useState<string | null>(null);
   const [fatto, setFatto] = useState<string | null>(null);
+  // Motivo di un annullo rifiutato: la pagina era aperta da prima che non si potesse più.
+  const [rifiuto, setRifiuto] = useState<string | null>(null);
   const chiave = ["sito-booking", code, gettone, lingua];
 
   const q = useQuery({
@@ -171,12 +173,19 @@ function Prenotazione() {
   // Il motivo il gestionale lo scrive solo in italiano: nelle altre lingue basta «Annullata».
   const motivo = fatto ?? (lingua === "it" ? b.cancelReason : null);
 
+  const noAnnullo = percheNonAnnulla(rifiuto ?? (b.cancellation.possible ? null : b.cancellation.reason), b.state);
+
   const annulla = async () => {
     setOccupato(true);
     setErrore(null);
     const r = await annullaFn({ data: { code, t: gettone, lang: lingua } });
     setOccupato(false);
     setConferma(false);
+    if (!r.ok && r.code === "not_cancellable") {
+      setRifiuto(r.motivo ?? "stato");
+      void qc.invalidateQueries({ queryKey: chiave });
+      return;
+    }
     if (!r.ok) return setErrore(testoErrore(r.code, r.message));
     setFatto(
       r.data.refundedCents > 0
@@ -409,7 +418,12 @@ function Prenotazione() {
             {t("paginaContatti.chiama")}
           </a>
         </div>
-        {b.cancellation.possible ? (
+        {noAnnullo ? (
+          <p className="avviso-riga no-annullo" role="status">
+            <Icona nome="info" />
+            <span>{t(noAnnullo)}</span>
+          </p>
+        ) : b.cancellation.possible ? (
           <div style={{ borderTop: "1px solid var(--linea)", paddingTop: 16 }}>
             {!conferma ? (
               <button type="button" className="btn btn--contorno" onClick={() => setConferma(true)}>

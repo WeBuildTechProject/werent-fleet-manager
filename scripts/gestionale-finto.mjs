@@ -31,6 +31,11 @@
 //        {"chiusoCodice": "iniziata"}            GET /checkin/:code chiuso con closedReasonCode (dalla 1.0.268)
 //        {"mismatch": 1}                         i prossimi n invii con chiave rispondono 422 idempotency_mismatch
 //        {"cambioBlocco": "broker"}              change.reason di GET /bookings/:code
+//        {"prima269": true}                      gestionale prima della 1.0.269: annullo senza motivo e sempre possibile, niente
+//                                                giorni minimi degli extra, conducente doppio spostato senza errore
+//        {"annulloBlocco": "broker"}             annullo rifiutato: cancellation.reason e 409 not_cancellable (1.0.269);
+//                                                iniziata | consegnata | broker | stato
+//        {"etaCategoria": 23}                    età minima della categoria nel check-in: 422 driver_age_category (1.0.269)
 //        {"righeConCodice": true}                GET /bookings/:code manda il code delle righe (gestionale dalla 1.0.267)
 //   GET  /api/public/v1/testi-legali/:tipo       (P7, 1.0.257) testo legale di prova: { …, version, body, status }
 //   POST /api/public/v1/prenotazioni/cerca       (P6, 1.0.257) numero + email: sempre 202 {"ok": true}
@@ -84,13 +89,13 @@ const categoriesFull = [
 const categories = categoriesFull.map(({ _daily, ...c }) => c);
 const NON_DISPONIBILE = "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee";
 const extras = [
-  { id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc", code: "SEGGIOLINO", name: "Seggiolino (prova)", pricing: "giorno", priceCents: 800, priceTier2Cents: null, maxPerRentalCents: 5600, maxQuantity: 3 },
-  { id: "c2c2c2c2-c2c2-4c2c-8c2c-c2c2c2c2c2c2", code: "GUIDATORE", name: "Guidatore aggiuntivo (prova)", pricing: "noleggio", priceCents: 2500, priceTier2Cents: 3500, maxPerRentalCents: null, maxQuantity: 1 },
+  { id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc", code: "SEGGIOLINO", name: "Seggiolino (prova)", pricing: "giorno", priceCents: 800, priceTier2Cents: null, maxPerRentalCents: 5600, maxQuantity: 3, minChargeDays: 3, maxChargeDays: null },
+  { id: "c2c2c2c2-c2c2-4c2c-8c2c-c2c2c2c2c2c2", code: "GUIDATORE", name: "Guidatore aggiuntivo (prova)", pricing: "noleggio", priceCents: 2500, priceTier2Cents: 3500, maxPerRentalCents: null, maxQuantity: 1, minChargeDays: null, maxChargeDays: null },
 ];
 const perCategoria = (prezzo, danni, furto) => categoriesFull.map((c) => ({ categoryId: c.id, dailyPriceCents: prezzo, damageDeductibleCents: danni, theftDeductibleCents: furto, depositCents: c.depositCents }));
 const protections = [
   { id: "d0d0d0d0-d0d0-4d0d-8d0d-d0d0d0d0d0d0", code: "NESSUNA", name: "Nessuna", description: "Franchigia piena (prova).", dailyPriceCents: 0, dailyPriceTier2Cents: null, deductibleNote: null, depositByCategory: {}, recommended: false, coveredDamages: [], excludedDamages: ["Pneumatici"], byCategory: perCategoria(0, 150000, 200000) },
-  { id: "dddddddd-dddd-4ddd-8ddd-dddddddddddd", code: "PLUS", name: "Protezione di prova", description: "Solo per le prove.", dailyPriceCents: 1500, dailyPriceTier2Cents: null, deductibleNote: null, depositByCategory: {}, recommended: true, coveredDamages: ["Carrozzeria"], excludedDamages: ["Pneumatici"], byCategory: perCategoria(1500, 30000, 50000) },
+  { id: "dddddddd-dddd-4ddd-8ddd-dddddddddddd", code: "PLUS", name: "Protezione di prova", description: "Solo per le prove.", dailyPriceCents: 1500, dailyPriceTier2Cents: null, deductibleNote: "zero sui danni (testo di prova)", depositByCategory: {}, recommended: true, coveredDamages: ["Carrozzeria"], excludedDamages: ["Pneumatici"], byCategory: perCategoria(1500, 30000, 50000) },
 ];
 const rules = { driverAgeMin: 21, driverAgeMax: 80, minLeadHours: 2, holdMinutes: 15, advancePct: 20, fullPaymentWithinDays: 7, cancellationNoticeHours: 48, cancellationMinPenaltyCents: 8000 };
 
@@ -129,7 +134,7 @@ const areaIniziale = () => ({
   checkin: new Map(),
 });
 
-const iniziale = () => ({ funzioni: null, soccorso: null, segnalazioni: [], cambi: new Map(), cambioProblema: null, cambioPieno: false, ritardo: {}, motivo: "Esaurita per queste date", motivoCodice: null, motivoTutte: false, righeConCodice: false, passkey: false, condizioni: true, versioneCondizioni: "0.9-prova", caricamentiMax: 20, caricati: [], codiciMandati: [], online: true, esito: "confermata", siteTest: false, turnstile: null, errori: {}, anteprimaAttivo: true, legali: true, recensioni: { summaries: [], reviews: [] }, richiesteGiu: false, linkScaduto: false, bookings: [], calls: [], ricerche: [], richieste: [], accessi: [], counter: 0, contaRichieste: 0 });
+const iniziale = () => ({ funzioni: null, soccorso: null, segnalazioni: [], cambi: new Map(), cambioProblema: null, cambioPieno: false, ritardo: {}, motivo: "Esaurita per queste date", motivoCodice: null, motivoTutte: false, prima269: false, annulloBlocco: null, etaCategoria: null, righeConCodice: false, passkey: false, condizioni: true, versioneCondizioni: "0.9-prova", caricamentiMax: 20, caricati: [], codiciMandati: [], online: true, esito: "confermata", siteTest: false, turnstile: null, errori: {}, anteprimaAttivo: true, legali: true, recensioni: { summaries: [], reviews: [] }, richiesteGiu: false, linkScaduto: false, bookings: [], calls: [], ricerche: [], richieste: [], accessi: [], counter: 0, contaRichieste: 0 });
 
 // (P8) Area riservata di prova: un solo cliente inventato, con due noleggi e una fattura inventati.
 const CLIENTE_AREA = { email: "cliente.prova@example.test", name: "Cliente Di Prova" };
@@ -177,7 +182,7 @@ function quoteFor(b) {
     const x = extras.find((y) => y.id === e.extraId);
     if (!x || !(e.quantity > 0)) continue;
     const prezzo = c.protectionTier === 2 ? (x.priceTier2Cents ?? x.priceCents) : x.priceCents; // come pricing.ts
-    const unit = x.pricing === "giorno" ? Math.min(x.maxPerRentalCents ?? Infinity, prezzo * d) : prezzo;
+    const unit = x.pricing === "giorno" ? Math.min(x.maxPerRentalCents ?? Infinity, prezzo * Math.max(state.prima269 ? 0 : (x.minChargeDays ?? 0), Math.min(d, x.maxChargeDays ?? d))) : prezzo;
     lines.push({ kind: "extra", code: x.code, label: x.name, quantity: e.quantity, unitCents: unit, totalCents: unit * e.quantity });
   }
   const p = protections.find((x) => x.id === b.insurancePackageId);
@@ -569,7 +574,12 @@ createServer(async (req, res) => {
       if (eta < rules.driverAgeMin) return fail(res, 422, "driver_troppo_giovane", "Conducente non ammesso: età");
       if (d.licenseExpiresOn < ritiro) return fail(res, 422, "driver_patente_scaduta", "Conducente non ammesso: patente già scaduta");
       if (d.idDocumentExpiresOn < ritiro) return fail(res, 422, "driver_documento_scaduto", "Conducente non ammesso: documento già scaduto");
+      if (!state.prima269 && state.etaCategoria && eta < state.etaCategoria) return fail(res, 422, "driver_age_category", `Per questa categoria il conducente deve avere almeno ${state.etaCategoria} anni`);
       const { t: _t, ...dati } = d;
+      // Stessa persona come nel vero: stessa patente e data di nascita, oppure stesso nome e una delle due.
+      const uguale = (x, k) => String(x[k] ?? "").trim().toLowerCase() === String(dati[k] ?? "").trim().toLowerCase();
+      const gemello = c.conducenti.find((x) => x.n !== n && [uguale(x, "licenseNumber"), uguale(x, "birthDate"), uguale(x, "firstName") && uguale(x, "lastName")].filter(Boolean).length >= 2);
+      if (!state.prima269 && gemello) return send(res, 422, { error: "driver_duplicate", message: `Questa persona è già nel check-in come conducente ${gemello.n}`, details: { n: gemello.n } });
       // La stessa persona (patente e data di nascita) tiene i facoltativi già salvati se arrivano vuoti.
       const prima = c.conducenti.find((x) => x.n === n);
       if (prima && prima.licenseNumber === dati.licenseNumber && prima.birthDate === dati.birthDate) for (const k of FACOLTATIVI) if (!dati[k] && prima[k]) dati[k] = prima[k];
@@ -578,7 +588,7 @@ createServer(async (req, res) => {
       if (!prima || Object.keys(dati).some((k) => (dati[k] ?? null) !== (prima[k] ?? null) && (dati[k] || !FACOLTATIVI.includes(k)))) c.firma = null;
       for (const [parte, campi] of [["patente", ["licenseNumber", "licenseExpiresOn"]], ["documento", ["idDocumentNumber", "idDocumentExpiresOn"]]])
         if (prima && campi.some((k) => prima[k] !== dati[k])) c.documenti = c.documenti.filter((x) => x.n !== n || !x.kind.startsWith(parte));
-      // La stessa persona non sta in due posti: quello di prima si libera (online-checkin.ts, saveCheckinDriver).
+      // Prima della 1.0.269 la stessa persona in due posti non era un errore: quello di prima si liberava senza dirlo.
       const altrove = c.conducenti.filter((x) => x.n !== n && x.licenseNumber === dati.licenseNumber && x.birthDate === dati.birthDate).map((x) => x.n);
       c.documenti = c.documenti.filter((x) => !altrove.includes(x.n));
       c.conducenti = [...c.conducenti.filter((x) => x.n !== n && !altrove.includes(x.n)), { ...dati, n }].sort((x, y) => x.n - y.n);
@@ -612,7 +622,7 @@ createServer(async (req, res) => {
   }
 
   if (path === "/config")
-    return send(res, 200, { branches, categories, extras, protections, oneWay: [], rules: { ...rules, onlineBooking: { enabled: state.online, live: false, mode: "test" } }, turnstileSiteKey: state.turnstile, siteTest: state.siteTest, ...(state.funzioni ? { features: { reports: state.funzioni.reports === true, monthlyPrices: state.funzioni.monthlyPrices === true } } : {}), lang: url.searchParams.get("lang") ?? "it" });
+    return send(res, 200, { branches, categories, extras: state.prima269 ? extras.map(({ minChargeDays: _min, maxChargeDays: _max, ...x }) => x) : extras, protections, oneWay: [], rules: { ...rules, onlineBooking: { enabled: state.online, live: false, mode: "test" } }, turnstileSiteKey: state.turnstile, siteTest: state.siteTest, ...(state.funzioni ? { features: { reports: state.funzioni.reports === true, monthlyPrices: state.funzioni.monthlyPrices === true } } : {}), lang: url.searchParams.get("lang") ?? "it" });
   // (1.0.264, §3sexies) Canoni del mensile: importi inventati; la seconda categoria senza i dati facoltativi, OLB senza listino.
   if (path === "/mensile" && state.funzioni) {
     const sede = branches.find((x) => x.id === url.searchParams.get("branchId"));
@@ -679,7 +689,12 @@ createServer(async (req, res) => {
     };
     const c = categories.find((x) => x.id === b.categoryId) ?? categories[0];
     const q = quoteFor(b);
-    if (manage[2] === "/cancel" && req.method === "POST") h.annullata = true;
+    // (1.0.269) Annullo rifiutato con il motivo. L'ora del ritiro passata vale anche senza configurarlo.
+    const noAnnullo = h.annullata ? "stato" : state.prima269 ? null : (state.annulloBlocco ?? (new Date(b.pickupAt) <= new Date() ? "iniziata" : null));
+    if (manage[2] === "/cancel" && req.method === "POST") {
+      if (noAnnullo && !state.prima269) return send(res, 409, { error: "not_cancellable", message: "Frase di prova del gestionale", details: { reason: noAnnullo } });
+      h.annullata = true;
+    }
     // (1.0.264, §3sexies) Cambio date: solo una richiesta, la prenotazione resta com'è.
     const richiesta = state.cambi.get(h.code);
     const blocco = h.siteTest ? "site_test" : h.annullata ? "stato" : richiesta ? "richiesta_aperta" : (state.cambioBlocco ?? null);
@@ -716,7 +731,7 @@ createServer(async (req, res) => {
       protection: null, lines: state.righeConCodice ? q.lines : q.lines.map(({ code: _code, ...l }) => l),
       totalCents: h.totalCents, paidCents: h.annullata ? 0 : h.payNowCents, payAtPickupCents: h.annullata ? 0 : h.totalCents - h.payNowCents, depositCents: deposito(b),
       payment: null, paymentDueBy: null,
-      cancellation: { possible: !h.annullata, free: true, penaltyCents: 0, refundCents: h.payNowCents, noticeHours: rules.cancellationNoticeHours }, cancelReason: h.annullata ? "Annullata dal cliente" : null,
+      cancellation: h.annullata || noAnnullo ? { possible: false, free: false, penaltyCents: 0, refundCents: 0, noticeHours: null, ...(state.prima269 ? {} : { reason: noAnnullo ?? "stato", message: "Frase di prova del gestionale" }) } : { possible: true, free: true, penaltyCents: 0, refundCents: h.payNowCents, noticeHours: rules.cancellationNoticeHours, ...(state.prima269 ? {} : { reason: null, message: null }) }, cancelReason: h.annullata ? "Annullata dal cliente" : null,
       siteTest: h.siteTest,
       ...(state.funzioni ? { change: { possible: !blocco, reason: blocco, message: blocco ? "Frase di prova del gestionale" : null, request: richiesta ? { code: richiesta.code, status: richiesta.status, pickupAt: richiesta.pickupAt, returnAt: richiesta.returnAt, createdAt: richiesta.createdAt } : null } } : {}),
     };
