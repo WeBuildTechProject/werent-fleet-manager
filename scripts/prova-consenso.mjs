@@ -301,14 +301,21 @@ for (const scelta of [null, "necessari"]) {
 
   await premi();
   atteso((await leggi()).bookings.length === 1 && v.pagamenti.length === 2 && v.pagamenti[0] === v.pagamenti[1], "ultima auto: ripreme e ritrova la stessa pagina di pagamento");
+  await finto("/__prova/config", { errori: { "/bookings": ["unreachable", 503] } });
+  await torna();
+  await premi();
+  const caduta = v.pagamenti.length === 2 && (await v.page.locator('form [id$="-errore"]').count()) === 1;
+  await finto("/__prova/config", { errori: {} });
+  await premi();
+  atteso(caduta && (await leggi()).bookings.length === 1 && v.pagamenti.length === 3 && v.pagamenti[2] === v.pagamenti[0], "errore mentre riprende: resta lo stesso blocco, stessa pagina di pagamento");
   await torna();
   await v.page.locator('[id$="-phone"]').fill("+39 000 0009999");
   await premi();
-  atteso((await leggi()).bookings.length === 2 && v.pagamenti.length === 3 && v.pagamenti[2] !== v.pagamenti[1], "ultima auto, dati cambiati: il blocco di prima si libera e ne nasce uno nuovo");
+  atteso((await leggi()).bookings.length === 2 && v.pagamenti.length === 4 && v.pagamenti[3] !== v.pagamenti[2], "ultima auto, dati cambiati: il blocco di prima si libera e ne nasce uno nuovo");
   await finto(`/__prova/scade-blocco?h=${v.pagamenti.at(-1)}`);
   await torna();
   await premi();
-  atteso((await leggi()).bookings.length === 3 && v.pagamenti.length === 4 && v.pagamenti[3] !== v.pagamenti[2], "blocco scaduto ma non ancora chiuso: si chiude e ne nasce uno nuovo");
+  atteso((await leggi()).bookings.length === 3 && v.pagamenti.length === 5 && v.pagamenti[4] !== v.pagamenti[3], "blocco scaduto ma non ancora chiuso: si chiude e ne nasce uno nuovo");
   await finto(`/__prova/scade-blocco?h=${v.pagamenti.at(-1)}`);
   await finto("/__prova/config", { chiusuraIncerta: true });
   await torna();

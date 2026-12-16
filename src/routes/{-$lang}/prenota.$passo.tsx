@@ -1139,7 +1139,8 @@ function PassoDati({
       setOccupato(false);
       setErrore(testoErrore(esito.code, esito.message, valoriErrore));
       // Il gestionale ricorda anche le risposte di errore: il tentativo dopo ha una chiave nuova e un gettone nuovo.
-      setTentativo(null);
+      // Stava riprendendo lo stesso blocco (es. rete caduta): resta quello, la sua pagina di Stripe si può ancora pagare.
+      if (chiave !== tentativo?.chiave) setTentativo(null);
       setGettone(null);
       setGiroTurnstile((n) => n + 1);
       if (esito.code === "invalid_coupon" || esito.code === "coupon_customer_limit") {
