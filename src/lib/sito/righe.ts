@@ -1,7 +1,7 @@
 /**
  * Nome di una riga del prezzo nella lingua della pagina. Il gestionale scrive `label` solo in italiano e in inglese
- * (API-SITO.md, «Righe del prezzo nella lingua del sito»): per le altre 7 lingue si parte dal `code`. Gli extra
- * hanno già il nome del catalogo e i codici sconto il loro: per questi, e per i codici che non si conoscono, resta `label`.
+ * (API-SITO.md, «Righe del prezzo nella lingua del sito»): per le altre 7 lingue si parte dal `code`. Gli extra hanno il
+ * nome del catalogo (`nomeExtra`) e i codici sconto il loro: per questi, e per i codici che non si conoscono, resta `label`.
  * (revisione del 15/12/2026) `GET /bookings/:code` manda il `code` solo dalla 1.0.267: prima si ricava da `kind` e dal testo.
  */
 import type { Lingua } from "@/i18n/lingue";
@@ -50,12 +50,50 @@ export function rigaProtezione(
   return { mancante: senza && !presente, franchigia: Boolean(protezione) && senza !== presente };
 }
 
+/**
+ * (prova da cliente del 16/12/2026, n. 3) Nome italiano degli extra del tariffario, per codice (`packages/db/src/import/tariffe.ts`
+ * del gestionale). L'importazione copia il nome italiano in quello inglese: chi legge in un'altra lingua trovava «Catene da neve».
+ */
+export const EXTRA_DEL_CATALOGO: Record<string, string> = {
+  CONDUCENTE_AGGIUNTIVO: "Conducente aggiuntivo",
+  SEGGIOLINO_NEONATI: "Seggiolino neonati (0-13 kg)",
+  SEGGIOLINO_BAMBINI: "Seggiolino bambini (9-18 kg)",
+  RIALZO_CON_SCHIENALE: "Rialzo con schienale",
+  CATENE_DA_NEVE: "Catene da neve",
+  CROSS_BORDER: "Cross Border",
+  PROTEZIONE_CRISTALLI_E_INTERNI: "Protezione cristalli e interni",
+  ASSISTENZA_STRADALE_ESTESA: "Assistenza stradale estesa",
+  INFORTUNI_CONDUCENTE_E_PASSEGGERI: "Infortuni conducente e passeggeri",
+  OMBRELLONE_DA_SPIAGGIA: "Ombrellone da spiaggia",
+};
+
+const confrontabile = (x: string) => x.trim().replace(/\s+/g, " ").toLowerCase();
+
+/**
+ * Nome di un extra nella lingua della pagina: la traduzione del sito solo se il gestionale dà ancora il nome italiano del
+ * tariffario. Se l'ufficio ha scritto un nome inglese, o ha cambiato quello italiano, vale quello del gestionale.
+ */
+export function nomeExtra(
+  x: { code?: string | null | undefined; name: string },
+  lingua: Lingua,
+  t: (chiave: string) => string,
+): string {
+  // «(WeRent First)» lo aggiunge il gestionale al conducente gratuito: si conserva.
+  const first = / \(WeRent First\)$/.exec(x.name)?.[0] ?? "";
+  const nome = first ? x.name.slice(0, -first.length) : x.name;
+  const italiano = x.code ? EXTRA_DEL_CATALOGO[x.code] : undefined;
+  if (lingua === "it" || !italiano || confrontabile(nome) !== confrontabile(italiano)) return x.name;
+  const tradotto = t(`sito.riga.extra.${x.code}`);
+  return tradotto ? `${tradotto}${first}` : x.name;
+}
+
 export function nomeRiga(
   l: Pick<WLine, "kind" | "code" | "label" | "quantity">,
   lingua: Lingua,
   t: (chiave: string, valori?: Record<string, string | number>) => string,
   tp: (chiave: string, n: number) => string,
 ): string {
+  if (l.kind === "extra") return nomeExtra({ code: l.code, name: l.label }, lingua, t);
   if (lingua === "it" || lingua === "en") return l.label;
   const code = codiceRiga(l);
   if (!code || !(RIGHE_TRADOTTE as readonly string[]).includes(code)) return l.label;

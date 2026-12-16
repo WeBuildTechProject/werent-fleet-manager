@@ -447,6 +447,16 @@ export function prezzoExtra(x: Pick<WExtra, "priceCents" | "priceTier2Cents">, c
   return categoria?.protectionTier === 2 ? (x.priceTier2Cents ?? x.priceCents) : x.priceCents;
 }
 
+/**
+ * Icona di un extra dal suo codice. (prova da cliente del 16/12/2026, n. 7) «INFORTUNI_CONDUCENTE_E_PASSEGGERI» contiene sia «SEGG»
+ * sia «COND»: aveva il seggiolino. Seggiolino e conducente si riconoscono dall'inizio del codice.
+ */
+export function iconaExtra(codice: string): "seggiolino" | "patente" | "neve" | "piu" {
+  if (/^SEGGIOLIN/i.test(codice)) return "seggiolino";
+  if (/^(CONDUCENTE|GUIDATORE)|DRIV/i.test(codice)) return "patente";
+  return /NEVE|CATEN|SNOW/i.test(codice) ? "neve" : "piu";
+}
+
 /** Modelli di esempio senza «o similare»: lo staff lo scrive in italiano nel gestionale, la pagina lo dice nella sua lingua. */
 export function nomeModelli(modelli: string | null | undefined, simile: string): string | null {
   const m = modelli?.trim().replace(/\s+(?:o|or)\s+simil(?:e|i|are|ari|ar)\.?$/i, "");

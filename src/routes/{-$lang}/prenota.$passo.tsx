@@ -64,9 +64,10 @@ import {
   type Ricerca as StatoRicerca,
   hrefTelefono,
   franchigiaPerCliente,
+  iconaExtra,
 } from "@/lib/sito/prenotazione";
 import { chiavePreventivo, chiaveRicerca, partenza, protezioneObbligatoria, protezioneScelta, soloConLaSede, type PrezziPagina } from "@/lib/sito/prezzi";
-import { senzaProtezione } from "@/lib/sito/righe";
+import { nomeExtra, senzaProtezione } from "@/lib/sito/righe";
 import { attribuzionePrenotazione, trackAddToCart, trackBeginCheckout } from "@/lib/tracking";
 import { safeCheckoutUrl } from "@/lib/werent-ui";
 import {
@@ -918,7 +919,7 @@ function PassoExtra({
   onCambia: (e: { extraId: string; quantity: number }[]) => void;
   onContinua: () => void;
 }) {
-  const { t, tp, info } = useLingua();
+  const { t, tp, info, lingua } = useLingua();
   const q = (id: string) => extra.find((e) => e.extraId === id)?.quantity ?? 0;
   const imposta = (id: string, n: number, max: number) =>
     onCambia([
@@ -938,23 +939,14 @@ function PassoExtra({
           {config.extras.map((x) => {
             const n = q(x.id);
             const max = massimoExtra(x);
+            const nomeX = nomeExtra(x, lingua, t);
             return (
               <li key={x.id} className={`extra-riga${n > 0 ? " extra-riga--attiva" : ""}`}>
                 <span className="extra-riga__ic" aria-hidden="true">
-                  <Icona
-                    nome={
-                      /SEGG/i.test(x.code)
-                        ? "seggiolino"
-                        : /GUID|COND|DRIV/i.test(x.code)
-                          ? "patente"
-                          : /NEVE|CATEN|SNOW/i.test(x.code)
-                            ? "neve"
-                            : "piu"
-                    }
-                  />
+                  <Icona nome={iconaExtra(x.code)} />
                 </span>
                 <span className="extra-riga__testo">
-                  <strong>{x.name}</strong>
+                  <strong>{nomeX}</strong>
                   <span>
                     {euro(prezzoExtra(x, categoria), info.locale)} /{" "}
                     {x.pricing === "giorno" ? t("extraRiga.giorno") : t("extraRiga.noleggio")}
@@ -973,18 +965,18 @@ function PassoExtra({
                     type="button"
                     onClick={() => imposta(x.id, n - 1, max)}
                     disabled={n === 0}
-                    aria-label={`${t("extraRiga.togli")} ${x.name}`}
+                    aria-label={`${t("extraRiga.togli")} ${nomeX}`}
                   >
                     <Icona nome="meno" />
                   </button>
-                  <output aria-live="polite" aria-label={x.name}>
+                  <output aria-live="polite" aria-label={nomeX}>
                     {n}
                   </output>
                   <button
                     type="button"
                     onClick={() => imposta(x.id, n + 1, max)}
                     disabled={n >= max}
-                    aria-label={`${t("extraRiga.aggiungi")} ${x.name}`}
+                    aria-label={`${t("extraRiga.aggiungi")} ${nomeX}`}
                   >
                     <Icona nome="piu" />
                   </button>

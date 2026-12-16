@@ -13,7 +13,8 @@ import { chiaveChiesta } from "@/i18n/risolvi";
 
 import { annulloScaduto, frasiPrimaDiPagare } from "./aiuto";
 import { romeToIso } from "./fuso";
-import { rigaProtezione, senzaProtezione } from "./righe";
+import { iconaExtra } from "./prenotazione";
+import { EXTRA_DEL_CATALOGO, nomeExtra, nomeRiga, rigaProtezione, senzaProtezione } from "./righe";
 
 const radice = path.resolve(import.meta.dirname, "../..");
 const leggi = (f: string) => fs.readFileSync(path.join(radice, f), "utf8").replaceAll("\r\n", "\n");
@@ -89,5 +90,46 @@ describe("n. 2: termine per cancellare senza penale già passato", () => {
       for (const k of ["annullo_scaduto", "annullo_scaduto_penale", "annullo_scaduto_penale_senza"]) expect(diz[l][`sito.prenota.${k}`], `${l} ${k}`).toMatch(/^\D+$/);
     }
     expect(PRENOTA).toContain("annulloScaduto(valoriRegole, romeToIso(viaggio.trip.dateFrom, viaggio.trip.timeFrom), Date.now())");
+  });
+});
+
+describe("n. 3: nomi degli extra nella lingua della pagina", () => {
+  const t = (l: keyof typeof diz) => (k: string) => diz[l][k] ?? "";
+  const tp = (k: string, n: number) => `${n} ${k}`;
+  const catene = { code: "CATENE_DA_NEVE", name: "Catene da neve" };
+  it("ogni extra del tariffario ha il nome nelle 9 lingue, e quello italiano è quello del gestionale", () => {
+    for (const [code, nome] of Object.entries(EXTRA_DEL_CATALOGO)) {
+      expect(diz.it[`sito.riga.extra.${code}`]).toBe(nome);
+      for (const l of CODICI_LINGUA) {
+        expect(diz[l][`sito.riga.extra.${code}`], `${l} ${code}`).toBeTruthy();
+        if (l !== "it") expect(nomeExtra({ code, name: nome }, l, t(l)), `${l} ${code}`).not.toBe(nome);
+      }
+    }
+    for (const g of [CHIAVI_PRENOTA, CHIAVI_ESITO]) expect(chiaveChiesta("sito.riga.extra.CATENE_DA_NEVE", g)).toBe(true);
+  });
+  it("si traduce solo il nome italiano del tariffario; un nome diverso del gestionale resta", () => {
+    expect(nomeExtra(catene, "en", t("en"))).toBe("Snow chains");
+    expect(nomeExtra({ ...catene, name: " catene da  NEVE" }, "de", t("de"))).toBe("Schneeketten");
+    expect(nomeExtra({ ...catene, name: "Winter chains" }, "en", t("en"))).toBe("Winter chains");
+    expect(nomeExtra({ code: "EXTRA_NUOVO", name: "Portabici" }, "en", t("en"))).toBe("Portabici");
+  });
+  it("in italiano non cambia niente", () => {
+    expect(nomeExtra(catene, "it", t("it"))).toBe("Catene da neve");
+    expect(nomeExtra({ ...catene, name: "Catene" }, "it", t("it"))).toBe("Catene");
+  });
+  it("lo stesso nome nelle righe del prezzo, con «(WeRent First)» conservato", () => {
+    const riga = (code: string, label: string) => ({ kind: "extra", code, label, quantity: 1 });
+    expect(nomeRiga(riga("CATENE_DA_NEVE", "Catene da neve"), "en", t("en"), tp)).toBe("Snow chains");
+    expect(nomeRiga(riga("CATENE_DA_NEVE", "Catene da neve"), "it", t("it"), tp)).toBe("Catene da neve");
+    expect(nomeRiga(riga("CONDUCENTE_AGGIUNTIVO", "Conducente aggiuntivo (WeRent First)"), "fr", t("fr"), tp)).toBe("Conducteur supplémentaire (WeRent First)");
+  });
+});
+
+describe("n. 7: icona degli extra", () => {
+  it("il seggiolino solo ai seggiolini, la patente solo al conducente aggiuntivo", () => {
+    const con = (i: string) => Object.keys(EXTRA_DEL_CATALOGO).filter((c) => iconaExtra(c) === i);
+    expect(con("seggiolino")).toEqual(["SEGGIOLINO_NEONATI", "SEGGIOLINO_BAMBINI"]);
+    expect(con("patente")).toEqual(["CONDUCENTE_AGGIUNTIVO"]);
+    expect(con("neve")).toEqual(["CATENE_DA_NEVE"]);
   });
 });
