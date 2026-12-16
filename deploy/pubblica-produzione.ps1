@@ -37,7 +37,7 @@ $Scadenza = [DateTimeOffset]::Parse("2027-01-31T23:59:00+01:00")
 $Nome = "werent-fleet-manager"
 $Sito = "https://www.werentsrl.com"
 $Gestionale = "https://gestionale.werentsrl.com"
-$VersioneMinima = [version]"1.0.271"  # versione del gestionale che apre il sito nuovo (revisione del 16/12/2026)
+$VersioneMinima = [version]"1.0.272"  # versione del gestionale che apre il sito nuovo (revisione del 16/12/2026)
 $FormaId = '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$'
 Set-Location (Split-Path -Parent $PSScriptRoot)
 $Registro = Join-Path (Get-Location) "deploy\rilasci-sito.log"

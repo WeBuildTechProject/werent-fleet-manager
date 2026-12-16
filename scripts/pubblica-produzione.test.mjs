@@ -46,7 +46,7 @@ const imposta = (x) => writeFileSync(path.join(dir, "stato.json"), JSON.stringif
 beforeAll(async () => {
   server = http.createServer((req, res) => {
     if (req.url === "/api/health")
-      return res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify({ ok: true, version: stato().gestionale ?? "1.0.271" }));
+      return res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify({ ok: true, version: stato().gestionale ?? "1.0.272" }));
     const strane = stato().prenota ?? [];
     if (req.url === "/prenota" && strane.length) {
       imposta({ ...stato(), prenota: strane.slice(1) });
@@ -190,10 +190,10 @@ describe.skipIf(process.platform !== "win32")("pubblica-produzione.ps1", { timeo
   });
 
   it.each([
-    ["1.0.270", 1],
+    ["1.0.271", 1],
     ["1.0.99", 1],
     ["boh", 1],
-    ["1.0.271", 0],
+    ["1.0.272", 0],
     ["1.1.0", 0],
   ])("gestionale %s: esito %i", async (gestionale, rc) => {
     imposta({ gestionale });
