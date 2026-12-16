@@ -3,14 +3,14 @@
  * accessibilità. Stessi indirizzi di prima (/privacy-policy, /cookie-policy, /termini-e-condizioni,
  * /condizioni-generali) più /accessibilita, in 9 lingue.
  * - Italiano: testo integrale dal gestionale (`GET /testi-legali/:tipo`, Markdown semplice). Se il gestionale non
- *   risponde, il testo di prima del sito: privacy da src/lib/privacy.ts, termini e condizioni generali dall'archivio
- *   dei documenti del sito di prima (`legalDocumentsQuery`), cookie e accessibilità dai testi nuovi del sito.
+ *   risponde: privacy da src/lib/privacy.ts; termini e condizioni con la sintesi del sito, detta come tale (16/12/2026:
+ *   prima c'era l'archivio del sito vecchio, con regole superate); cookie e accessibilità dai testi del sito.
  * - Altre lingue: la sintesi del sito (`sito.legale.*`, allineata alle regole del gestionale, numeri da `/config`) e
  *   in evidenza «In caso di dubbio vale il testo italiano» con il collegamento.
- * - Riquadro «Bozza da approvare» finché un testo della pagina non è approvato, in anteprima e sul sito pubblico: lo
- *   stato è in src/lib/sito/approvazioni.ts (testi del sito) e nel gestionale (testi integrali italiani).
+ * - Riquadro «Bozza da approvare» finché un testo DEL SITO non è approvato, anche in pubblico (src/lib/sito/approvazioni.ts).
+ *   I testi del gestionale li pubblica il responsabile anche «in_revisione» (decisione del 16/12/2026): per loro il
+ *   riquadro c'è solo nell'anteprima.
  */
-import { useQuery } from "@tanstack/react-query";
 import { Fragment, type ReactNode } from "react";
 
 import { useLingua } from "@/i18n/contesto";
@@ -104,7 +104,7 @@ export function TestoMarkdown({ md }: { md: string }) {
 
 export function RiquadroBozza({ testi, gestionale }: { testi: readonly TestoDelSito[]; gestionale?: string | undefined }) {
   const { t } = useLingua();
-  const mancano = daApprovare(testi, gestionale);
+  const mancano = daApprovare(testi, ambienteSito().anteprima ? gestionale : undefined);
   if (!mancano.length) return null;
   // (14/12/2026) Informative su Consent Mode e provenienza dagli annunci: decisione del responsabile del 14/12/2026
   // (conferma di quella del 06/11), testo ancora da validare col consulente privacy.
@@ -335,35 +335,6 @@ function PrivacyDiPrima() {
   );
 }
 
-/** Termini e condizioni generali di prima (archivio dei documenti del sito di prima): riserva se il gestionale non risponde. */
-function DocumentoDiPrima({ slug }: { slug: "termini-e-condizioni" | "condizioni-generali" }) {
-  const { t } = useLingua();
-  // L'archivio di prima può non rispondere affatto (prova del 14/12/2026: indirizzo non raggiungibile, la libreria
-  // riprova da sola): dopo 8 secondi si mostra «testo non disponibile» con il contatto, invece di «Caricamento» infinito.
-  const q = useQuery({
-    queryKey: ["legal-documents", "published"],
-    // Libreria dell'archivio di prima caricata solo se serve (audit del 15/12/2026).
-    queryFn: () =>
-      Promise.race([
-        import("@/lib/legal.tsx").then((m) => m.legalDocumentsQuery.queryFn()),
-        new Promise<never>((_, no) => setTimeout(() => no(new Error("tempo_scaduto")), 8_000)),
-      ]),
-    retry: 0,
-    staleTime: 5 * 60_000,
-  });
-  const doc = q.data?.find((d) => d.slug === slug);
-  if (q.isPending) return <p className="nota-piccola">{t("sito.legale.caricamento")}</p>;
-  if (!doc) return <NonDisponibile />;
-  return (
-    <>
-      <p className="legale-versione">
-        {t("sito.legale.versione", { versione: String(doc.version), data: dataLegale(doc.effective_date, "it-IT") })}
-      </p>
-      <TestoMarkdown md={doc.content_md} />
-    </>
-  );
-}
-
 function NonDisponibile() {
   const { t } = useLingua();
   return (
@@ -412,8 +383,13 @@ export function PaginaLegale({
     testi = ["privacy_riserva"];
     corpo = <PrivacyDiPrima />;
   } else if (italiano) {
-    testi = ["termini_riserva"];
-    corpo = <DocumentoDiPrima slug={tipo === "termini" ? "termini-e-condizioni" : "condizioni-generali"} />;
+    testi = ["termini_sintesi"];
+    corpo = (
+      <>
+        <NonDisponibile />
+        <SintesiTermini config={config} />
+      </>
+    );
   } else if (tipo === "privacy") {
     testi = ["privacy_sintesi"];
     corpo = <SintesiPrivacy config={config} />;

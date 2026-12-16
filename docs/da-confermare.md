@@ -8,22 +8,17 @@ giorno; `src/lib/sito/frasi-prudenti.test.ts` impedisce che le frasi tolte torni
 | 1. Sedi | «Vicino all'aeroporto» ovunque, anche in `llms.txt` e nella descrizione per Google; nei numeri di Chi siamo solo «sedi». |
 | 2. Fattura | «Intestata all'azienda: ci dai il codice SDI o la PEC quando prenoti o al banco». Tolto «a ogni noleggio». |
 | 3. Flotta | «Auto, minibus e furgoni» e «Scegli il mezzo adatto al tuo viaggio». «Auto controllate prima di ogni ritiro» non è confermata e non c'è; tolta anche la frase simile in Lavora con noi. |
-| 4. Carte | Carte di credito o di debito dei principali circuiti, per pagamento e cauzione, in tutte le sedi (**confermato dal responsabile**). Carte aziendali senza il nome del conducente e altri tipi di carta: chiedi alla sede. Tolta la validità dopo la riconsegna. |
+| 4. Carte | Carte di credito o di debito dei principali circuiti, per pagamento e cauzione, in tutte le sedi (**confermato dal responsabile**). Prepagate non accettate. Carte aziendali senza il nome del conducente: chiedi alla sede. Tolta la validità dopo la riconsegna. |
 | Mancato ritiro | «Se non ritiri l'auto senza avvisarci, la sede valuta il caso: chiamaci appena puoi». |
 | Offerte | Casella del consenso nascosta finché il gestionale non conferma via email: interruttore in `src/lib/sito/consenso-marketing.ts`. |
 | 4. Protezioni | Cosa copre e cosa esclude si vede nel passo Protezione; la franchigia si dice in sede. |
 | 4. Furgoni | «Chiedi alla sede»: la scheda del furgone oggi non dice la patente richiesta. |
 
-**Testi legali che dicono altro (non cambiati, servono il responsabile e il legale)**:
-- Sintesi dei termini nelle 8 lingue straniere, sezione sulla cauzione (`sito.legale.termini.s5`): «Le carte prepagate non sono
-  accettate»; il centro aiuto ora dice di chiedere alla sede.
-- Stessa sintesi, sezione sull'annullamento (`sito.legale.termini.s3`): «o se non ti presenti, si applica una penale… il resto ti viene
-  rimborsato». Deciso il 16/12/2026: sul mancato ritiro decide la sede, caso per caso; il centro aiuto lo dice già così.
-- Condizioni generali dal gestionale: per la cauzione chiedono «una carta di credito o altro mezzo di garanzia accettato dal
-  Locatore», senza nominare le carte di debito, e prevedono addebiti «sulla carta di credito indicata». Non vietano le carte
-  di debito, ma conviene scriverlo.
-- Condizioni generali: patente «idonea alla categoria del veicolo noleggiato, rilasciata da almeno 12 mesi». Il centro aiuto non
-  lo contraddice.
+**Testi legali (decisione del responsabile del 16/12/2026)**: sintesi dei termini e centro aiuto allineati in 9 lingue. Età 19
+anni (numeri da `/config`), supplemento sotto i 21 e dagli 80; annullo gratis fino a 48 ore, poi un giorno di tariffa con
+minimo 80 € e mai più del versato; mancato ritiro valutato dalla sede; debito sì, prepagate no; cauzione svincolata alla
+chiusura, poi i tempi della banca; Milano Linate tra le sedi. La validazione del legale e del consulente privacy è ancora da
+fare. Lo stato di ogni testo è in `src/lib/sito/approvazioni.ts`.
 
 Elenco del 15/12/2026 (revisione indipendente dell'audit). Le proposte erano di Claude.
 
