@@ -336,7 +336,7 @@ function Prenotazione() {
           <RighePrezzo
             lines={b.lines}
             protezione={b.protection}
-            franchigia={inCatalogo ? franchigiaPerCliente(inCatalogo) : null}
+            franchigia={inCatalogo ? franchigiaPerCliente(inCatalogo, lingua, t) : null}
           />
           <div className="totale">
             <span>{t(annullata ? "sito.gestisci.totale_annullata" : "riepilogoHTML.totale")}</span>

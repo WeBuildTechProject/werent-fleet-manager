@@ -843,6 +843,7 @@
   "sito.riga.sconto_manuale": "Rabatt",
   "sito.riga.protezione": "Schutz {nome}",
   "sito.riga.protezione_nessuna": "Schutzpaket: keines",
+  "sito.riga.franchigia_valore": "bis zum Wert des Fahrzeugs",
   "sito.riga.extra.CONDUCENTE_AGGIUNTIVO": "Zusatzfahrer",
   "sito.riga.extra.SEGGIOLINO_NEONATI": "Babyschale (0‑13 kg)",
   "sito.riga.extra.SEGGIOLINO_BAMBINI": "Kindersitz (9‑18 kg)",

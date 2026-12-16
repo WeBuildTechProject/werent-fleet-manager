@@ -843,6 +843,7 @@
   "sito.riga.sconto_manuale": "Remise",
   "sito.riga.protezione": "Protection {nome}",
   "sito.riga.protezione_nessuna": "Protection : aucune",
+  "sito.riga.franchigia_valore": "jusqu'à la valeur du véhicule",
   "sito.riga.extra.CONDUCENTE_AGGIUNTIVO": "Conducteur supplémentaire",
   "sito.riga.extra.SEGGIOLINO_NEONATI": "Siège bébé (0‑13 kg)",
   "sito.riga.extra.SEGGIOLINO_BAMBINI": "Siège enfant (9‑18 kg)",

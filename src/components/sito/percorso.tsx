@@ -351,7 +351,7 @@ export function Riepilogo({
   /** (controllo di qualità del 16/12/2026, n. 8) Prezzo non arrivato: si richiede senza ricaricare la pagina. */
   onRiprova?: (() => void) | undefined;
 }) {
-  const { t, info } = useLingua();
+  const { t, info, lingua } = useLingua();
   const iso = (d: string, o: string) => `${giornoBreve(d, info.locale)}, ${o}`;
   return (
     <section
@@ -403,7 +403,7 @@ export function Riepilogo({
             <RighePrezzo
               lines={preventivo.quote.lines}
               protezione={protezione}
-              franchigia={protezione ? (franchigiaPerCliente(protezione) ?? t("sito.prenota.franchigia_in_sede")) : null}
+              franchigia={protezione ? (franchigiaPerCliente(protezione, lingua, t) ?? t("sito.prenota.franchigia_in_sede")) : null}
             />
             <div className="totale">
               <span>{t("riepilogoHTML.totale")}</span>

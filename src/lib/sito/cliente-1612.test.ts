@@ -14,7 +14,7 @@ import { chiaveChiesta } from "@/i18n/risolvi";
 
 import { annulloScaduto, frasiPrimaDiPagare } from "./aiuto";
 import { romeToIso } from "./fuso";
-import { iconaExtra } from "./prenotazione";
+import { franchigiaPerCliente, iconaExtra } from "./prenotazione";
 import { EXTRA_DEL_CATALOGO, nomeExtra, nomeProtezione, nomeRiga, rigaProtezione, senzaProtezione } from "./righe";
 
 const radice = path.resolve(import.meta.dirname, "../..");
@@ -59,6 +59,27 @@ describe("n. 1: chi resta senza protezione lo legge, con la franchigia", () => {
     for (const l of CODICI_LINGUA) if (l !== "it") expect(nomeProtezione(p, l, t(l)), l).not.toBe(p.name);
     expect(nomeProtezione({ ...p, name: "No protection" }, "de", t("de"))).toBe("No protection");
     expect(nomeProtezione({ code: "BASIC", name: "Basic" }, "de", t("de"))).toBe("Basic");
+  });
+  it("franchigia «up to the value of the vehicle» data a una lingua non scritta dall'ufficio: si legge tradotta (17/12/2026)", () => {
+    const f = (deductibleNote: string, l: keyof typeof diz) =>
+      franchigiaPerCliente({ deductibleNote, byCategory: [{ categoryId: "c", dailyPriceCents: 0, depositCents: null, damageVehicleValue: true }] }, l, t(l));
+    const inglese = "up to the value of the vehicle";
+    const visti = new Set<string | null>();
+    for (const l of CODICI_LINGUA) {
+      if (l === "it" || l === "en") {
+        expect(f(inglese, l), l).toBe(inglese);
+        continue;
+      }
+      expect(f(inglese, l), l).toBe(diz[l]["sito.riga.franchigia_valore"]);
+      expect(f(inglese, l), l).not.toBe(inglese);
+      for (const x of [" Up to the  value of the vehicle. ", "UP TO THE VALUE OF THE VEHICLE"]) expect(f(x, l), l).toBe(f(inglese, l));
+      visti.add(f(inglese, l));
+    }
+    expect(visti.size).toBe(7);
+    // Qualunque altro testo resta com'è: importi, frasi più lunghe, traduzioni scritte dall'ufficio.
+    for (const x of ["€2,000 (€3,500 for SUVs, minibuses and vans)", "up to the value of the vehicle, theft included", "€2,000 up to the value of the vehicle", "bis zum Fahrzeugwert"])
+      for (const l of CODICI_LINGUA) expect(f(x, l), l).toBe(x);
+    for (const g of [CHIAVI_PRENOTA, CHIAVI_ESITO]) expect(chiaveChiesta("sito.riga.franchigia_valore", g)).toBe(true);
   });
   it("a costo zero niente «Inclusa»; riga e franchigia nel riepilogo, sopra il bottone e nella prenotazione", () => {
     expect(PRENOTA).not.toContain("paginaProtezione.inclusa");

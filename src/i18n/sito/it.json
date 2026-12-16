@@ -843,6 +843,7 @@
   "sito.riga.sconto_manuale": "Sconto",
   "sito.riga.protezione": "Protezione {nome}",
   "sito.riga.protezione_nessuna": "Protezione: nessuna",
+  "sito.riga.franchigia_valore": "fino al valore del veicolo",
   "sito.riga.extra.CONDUCENTE_AGGIUNTIVO": "Conducente aggiuntivo",
   "sito.riga.extra.SEGGIOLINO_NEONATI": "Seggiolino neonati (0-13 kg)",
   "sito.riga.extra.SEGGIOLINO_BAMBINI": "Seggiolino bambini (9-18 kg)",

@@ -843,6 +843,7 @@
   "sito.riga.sconto_manuale": "Скидка",
   "sito.riga.protezione": "Защита {nome}",
   "sito.riga.protezione_nessuna": "Защита: нет",
+  "sito.riga.franchigia_valore": "до стоимости автомобиля",
   "sito.riga.extra.CONDUCENTE_AGGIUNTIVO": "Дополнительный водитель",
   "sito.riga.extra.SEGGIOLINO_NEONATI": "Автокресло для младенцев (0‑13 кг)",
   "sito.riga.extra.SEGGIOLINO_BAMBINI": "Детское автокресло (9‑18 кг)",

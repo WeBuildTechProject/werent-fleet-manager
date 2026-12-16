@@ -5,6 +5,7 @@
  * (`/config`, `/search`, `/quote` — decisione del responsabile del 14/12/2026, «vale il gestionale»).
  */
 import { z } from "zod";
+import type { Lingua } from "@/i18n/lingue";
 
 import type { WBranch, WCategory, WConfig, WExtra, WOrario, WSearchRow, WProtection } from "@/lib/werent-booking.functions";
 
@@ -360,10 +361,19 @@ export function percheNonAnnulla(motivo: string | null | undefined, stato: strin
  * Testo della franchigia scritto per il cliente, o null (si dice in sede). Il campo è lo stesso di prima, ma fino alla
  * 1.0.270 conteneva la nota interna del tariffario («fascia 2»), che il cliente non deve vedere (decisione del
  * responsabile del 16/12/2026): la 1.0.271 si riconosce da `damageVehicleValue`, che prima non c'era.
+ * (17/12/2026) Nelle lingue che l'ufficio non ha scritto il gestionale manda il testo inglese: se è esattamente «up to the
+ * value of the vehicle» si mostra tradotto. Ogni altro testo resta com'è: gli importi li scrive solo l'ufficio.
  */
-export function franchigiaPerCliente(p: Pick<WProtection, "deductibleNote" | "byCategory">): string | null {
+export function franchigiaPerCliente(
+  p: Pick<WProtection, "deductibleNote" | "byCategory">,
+  lingua: Lingua,
+  t: (chiave: string) => string,
+): string | null {
   if (!p.byCategory?.some((c) => typeof c.damageVehicleValue === "boolean")) return null;
-  return p.deductibleNote?.trim() || null;
+  const testo = p.deductibleNote?.trim() || null;
+  if (!testo || lingua === "it" || lingua === "en") return testo;
+  const confronto = testo.toLowerCase().replace(/\s+/g, " ").replace(/ ?\.$/, "");
+  return confronto === "up to the value of the vehicle" ? t("sito.riga.franchigia_valore") || testo : testo;
 }
 
 /* ------------------------------------------------------------------ extra */

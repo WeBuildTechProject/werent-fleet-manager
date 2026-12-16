@@ -882,7 +882,7 @@ function PassoProtezione({
                 {/* (decisione del responsabile del 16/12/2026) Né gli importi per categoria né la nota del tariffario, che è interna
                     («fascia 2»): solo il testo scritto per il cliente (gestionale 1.0.271); se non c'è, si dice in sede. */}
                 <p className="prot__franchigia">
-                  <strong>{t("sito.prenota.franchigia")}:</strong> <bdi>{franchigiaPerCliente(p) ?? t("sito.prenota.franchigia_in_sede")}</bdi>
+                  <strong>{t("sito.prenota.franchigia")}:</strong> <bdi>{franchigiaPerCliente(p, lingua, t) ?? t("sito.prenota.franchigia_in_sede")}</bdi>
                 </p>
               </span>
             </label>
@@ -1393,7 +1393,7 @@ function PassoDati({
                 <strong>
                   {senzaProtezione(protezione) ? t("sito.riga.protezione_nessuna") : t("sito.riga.protezione", { nome: protezione.name })}
                 </strong>{" "}
-                · {t("sito.prenota.franchigia")}: <bdi>{franchigiaPerCliente(protezione) ?? t("sito.prenota.franchigia_in_sede")}</bdi>
+                · {t("sito.prenota.franchigia")}: <bdi>{franchigiaPerCliente(protezione, lingua, t) ?? t("sito.prenota.franchigia_in_sede")}</bdi>
               </p>
             ) : null}
             {frasiPagamento.map((k) => (

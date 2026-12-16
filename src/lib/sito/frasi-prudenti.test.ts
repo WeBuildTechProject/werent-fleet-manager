@@ -64,10 +64,11 @@ describe("frasi non confermate", () => {
   it("franchigia: mai la nota interna; dalla 1.0.271 il testo per il cliente, se c'è", () => {
     const cat = { categoryId: "c", dailyPriceCents: 0, depositCents: null };
     const interna = "2.000 € (fascia 2: 3.500 €)";
-    expect(franchigiaPerCliente({ deductibleNote: interna, byCategory: [cat] })).toBeNull();
-    expect(franchigiaPerCliente({ deductibleNote: interna })).toBeNull();
-    expect(franchigiaPerCliente({ deductibleNote: " Fino a 500 euro ", byCategory: [{ ...cat, damageVehicleValue: false }] })).toBe("Fino a 500 euro");
-    for (const vuoto of [null, " "]) expect(franchigiaPerCliente({ deductibleNote: vuoto, byCategory: [{ ...cat, damageVehicleValue: true }] })).toBeNull();
+    const t = (k: string) => k;
+    expect(franchigiaPerCliente({ deductibleNote: interna, byCategory: [cat] }, "it", t)).toBeNull();
+    expect(franchigiaPerCliente({ deductibleNote: interna }, "it", t)).toBeNull();
+    expect(franchigiaPerCliente({ deductibleNote: " Fino a 500 euro ", byCategory: [{ ...cat, damageVehicleValue: false }] }, "it", t)).toBe("Fino a 500 euro");
+    for (const vuoto of [null, " "]) expect(franchigiaPerCliente({ deductibleNote: vuoto, byCategory: [{ ...cat, damageVehicleValue: true }] }, "it", t)).toBeNull();
     // Rifiuti della 1.0.271: hanno il loro testo, non «qualcosa non ha funzionato».
     for (const c of ["invalid_insurance", "protection_required"]) expect(chiaveErrore(c)).toBe(`sito.errori.${c}`);
     for (const f of ["routes/{-$lang}/prenota.$passo.tsx"]) expect(leggi(f), f).not.toContain("deductibleNote");

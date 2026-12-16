@@ -843,6 +843,7 @@
   "sito.riga.sconto_manuale": "خصم",
   "sito.riga.protezione": "حماية {nome}",
   "sito.riga.protezione_nessuna": "الحماية: لا توجد",
+  "sito.riga.franchigia_valore": "حتى قيمة المركبة",
   "sito.riga.extra.CONDUCENTE_AGGIUNTIVO": "سائق إضافي",
   "sito.riga.extra.SEGGIOLINO_NEONATI": "مقعد للرضّع (من 0 إلى 13 كغ)",
   "sito.riga.extra.SEGGIOLINO_BAMBINI": "مقعد أطفال (من 9 إلى 18 كغ)",
