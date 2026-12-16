@@ -6,15 +6,15 @@
  * sola; se ne approva solo alcuni, la data va nella riga del testo. Finché la data manca, la pagina mostra «Bozza da
  * approvare», anche sul sito pubblico. Chi cambia un testo già approvato rimette `null`.
  *
- * 16/12/2026: il responsabile ha approvato condizioni, privacy e cookie; la dichiarazione di accessibilità no, resta senza
- * data e ferma la pubblicazione (scripts/controlla-approvazioni.mjs). Nei termini c'è anche l'età massima alla riconsegna,
+ * 16/12/2026: il responsabile ha approvato condizioni, privacy e cookie e, più tardi lo stesso giorno, la dichiarazione di
+ * accessibilità («controlliamo le pagine principali»). Nei termini c'è anche l'età massima alla riconsegna,
  * decisa da lui lo stesso giorno. Validazione del consulente e del legale ancora da fare: la data dice solo che il
  * responsabile ha deciso di pubblicarli: non sono stati validati da un legale o da un consulente.
  */
 export const TUTTI_APPROVATI_IL: string | null = null;
 
 export const APPROVATI_IL = {
-  /** Accessibilità, 9 lingue: `sito.legale.accessibilita.*`. PROPOSTA, non ancora approvata dal responsabile: «le pagine principali» al posto di «ogni pagina». */
+  /** Accessibilità, 9 lingue: `sito.legale.accessibilita.*`. Approvata dal responsabile il 16/12/2026, con «le pagine principali» al posto di «ogni pagina». */
   accessibilita: "2026-12-16",
   /** Cookie policy, 9 lingue: `sito.cookie.*` ed elenco `RIGHE_COOKIE` (components/sito/legale.tsx). */
   cookie: "2026-12-16",
