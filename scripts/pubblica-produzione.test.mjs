@@ -626,11 +626,73 @@ describe.skipIf(process.platform !== "win32")("pubblica-produzione.ps1", { timeo
     imposta();
     const windows = process.env.SystemRoot ?? "C:\\Windows";
     const git = path.dirname(execFileSync("where", ["git"]).toString().split(/\r?\n/)[0].trim());
-    const r = await lanciaCon(conPath([path.join(windows, "System32"), path.join(windows, "System32", "WindowsPowerShell", "v1.0"), git]));
+    // node finto che dice una cartella che non c'e' e non risponde a --version: chi lancia parte, il lavoro si ferma.
+    const rotto = path.join(dir, "node rotto");
+    mkdirSync(rotto);
+    writeFileSync(path.join(rotto, "node.cmd"), `@if "%~1"=="-p" (echo C:\\non-esiste\\node.exe& exit /b 0)\r\n@exit /b 1\r\n`);
+    const r = await lanciaCon(conPath([rotto, path.join(windows, "System32"), path.join(windows, "System32", "WindowsPowerShell", "v1.0"), git]));
     expect(r.rc).toBe(1);
     expect(r.out).toContain("nel lavoro non rispondono: node, npm, npx");
     expect(r.out).not.toContain("TESTI NON APPROVATI");
     expect(comandi()).toBe("");
+  });
+
+  /** Ambiente senza node nel PATH, con FNM_DIR e APPDATA scelti dalla prova (mai quelli veri). */
+  const senzaNode = ({ fnmDir, appData }) => {
+    const windows = process.env.SystemRoot ?? "C:\\Windows";
+    const git = path.dirname(execFileSync("where", ["git"]).toString().split(/\r?\n/)[0].trim());
+    const env = conPath([path.join(windows, "System32"), path.join(windows, "System32", "WindowsPowerShell", "v1.0"), git]);
+    delete env.FNM_DIR;
+    for (const k of Object.keys(env)) if (k.toUpperCase() === "FNM_DIR" || k.toUpperCase() === "APPDATA") delete env[k];
+    if (fnmDir) env.FNM_DIR = fnmDir;
+    env.APPDATA = appData ?? path.join(dir, "appdata-vuota");
+    mkdirSync(env.APPDATA, { recursive: true });
+    return env;
+  };
+  /** Una cartella fnm finta: aliases\\default e' un collegamento alla cartella vera di node, come fa fnm. */
+  const fnmFinto = (radice) => {
+    mkdirSync(path.join(radice, "aliases"), { recursive: true });
+    symlinkSync(path.dirname(realpathSync(process.execPath)), path.join(radice, "aliases", "default"), "junction");
+    return radice;
+  };
+
+  it("PATH senza node: si usa la copia stabile di fnm (FNM_DIR o APPDATA), per pubblicare e per tornare indietro", async () => {
+    imposta();
+    const vera = path.dirname(realpathSync(process.execPath));
+    const r = await lanciaCon(senzaNode({ fnmDir: fnmFinto(path.join(dir, "fnm-finto")) }));
+    expect(r.out).toContain("uso la copia di fnm in " + vera);
+    expect(r.rc).toBe(0);
+    expect(stato().online).toBe(NUOVA);
+    expect(registroLavoro().toLowerCase()).toContain(`node da: ${vera}`.toLowerCase());
+    const appData = path.join(dir, "appdata-finta");
+    fnmFinto(path.join(appData, "fnm"));
+    const t = await lanciaCon(senzaNode({ appData }), "-TornaIndietro");
+    expect(t.out).toContain("uso la copia di fnm in " + vera);
+    expect(t.rc).toBe(0);
+    expect(stato().online).toBe(VECCHIA);
+  });
+
+  it("PATH senza node e nessuna copia di fnm: esito 1 con cosa fare, niente avviato, anche per tornare indietro", async () => {
+    imposta();
+    for (const opzioni of [[], ["-TornaIndietro"]]) {
+      const r = await lanciaCon(senzaNode({ fnmDir: path.join(dir, "fnm-che-non-c-e") }), ...opzioni);
+      expect(r.rc).toBe(1);
+      expect(r.out).toContain("node non risponde e non c'e' nemmeno la copia di fnm");
+      expect(r.out).toContain("fnm-che-non-c-e");
+      expect(r.out).toContain("Cosa fare: aprire una finestra di PowerShell nuova");
+      expect(existsSync(blocco())).toBe(false);
+    }
+    expect(comandi()).toBe("");
+    expect(readdirSync(path.join(dir, "deploy")).filter((n) => /^lavoro-produzione-\d/.test(n))).toHaveLength(0);
+  });
+
+  it("cartelle di rete nel Path: non si interrogano e restano dove sono", () => {
+    const vera = path.dirname(realpathSync(process.execPath));
+    const inizio = Date.now();
+    // 192.0.2.1 e' un indirizzo di documentazione: interrogarlo farebbe aspettare il tempo della rete.
+    const righe = ambiente(`$t = New-Object System.Collections.Hashtable; $t.Add("Path", "\\\\192.0.2.1\\condivisa;C:\\uno"); AmbienteDiChiLancia "${vera}" $t`);
+    expect(Date.now() - inizio).toBeLessThan(8_000);
+    expect(righe[0].replace(/^Path=/, "").split(";").slice(0, 3)).toEqual([vera, "\\\\192.0.2.1\\condivisa", "C:\\uno"]);
   });
 
   it("controllo dei testi con node che non parte: non dice TESTI NON APPROVATI", async () => {

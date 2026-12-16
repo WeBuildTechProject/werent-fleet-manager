@@ -198,6 +198,13 @@ function ScriviBlocco($dati) { [IO.File]::WriteAllText($Blocco, ($dati | Convert
 # Ordine del Path (revisione del 16/12/2026, N2): prima la variabile che si chiama esattamente Path, poi le altre.
 # Cartella di node (N1): con fnm node sta in un collegamento della sessione (fnm_multishells) che puo' sparire a meta'
 # lavoro; si mette in testa la cartella VERA e si tolgono i collegamenti che contengono node.
+function CartellaVeraDiNode([string]$programma) {
+  # Il percorso vero dell'eseguibile, chiesto a node stesso; vuoto se non risponde.
+  $ErrorActionPreference = "Continue"
+  $vero = ""
+  try { $vero = "$(& $programma -p "require('fs').realpathSync(process.execPath)" 2>$null)".Trim() } catch { $vero = "" }
+  return $vero
+}
 function AmbienteDiChiLancia([string]$cartellaNode = "", $tutte = $null) {
   # $tutte si passa solo nelle prove (una tabella con Path e PATH insieme, come da Git Bash).
   if ($null -eq $tutte) { $tutte = [Environment]::GetEnvironmentVariables([EnvironmentVariableTarget]::Process) }
@@ -214,6 +221,8 @@ function AmbienteDiChiLancia([string]$cartellaNode = "", $tutte = $null) {
   if ($cartellaNode) {
     foreach ($c in @($cartellePath)) {
       $collegamento = $false
+      # Le cartelle di rete (\\...) non si interrogano: possono bloccarsi a lungo e non sono collegamenti di fnm.
+      if ($c.StartsWith("\\")) { continue }
       try { $collegamento = (Test-Path (Join-Path $c "node.exe")) -and ((Get-Item $c -Force).Attributes -band [IO.FileAttributes]::ReparsePoint) } catch { }
       if ($collegamento -or $c.TrimEnd("\") -ieq $cartellaNode.TrimEnd("\")) { [void]$cartellePath.Remove($c) }
     }
@@ -353,12 +362,28 @@ if (-not $Lavoro) {
       $riga = "cmd.exe /d /s /c `"powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File `"$PSCommandPath`" $firma -Lavoro -RegistroLavoro `"$registroNuovo`" > `"$registroNuovo`" 2>&1`""
       # Cartella VERA di node (N1), chiesta a node stesso; npm.cmd e npx.cmd devono stare li' accanto.
       $cartellaNode = ""
-      # Senza node chi lancia va avanti: lo dice il controllo dei programmi nel lavoro (esito 1 con i nomi).
-      $vero = ""
-      $ErrorActionPreference = "Continue"
-      try { $vero = "$(& node -p "require('fs').realpathSync(process.execPath)" 2>$null)".Trim() } catch { $vero = "" }
-      $ErrorActionPreference = "Stop"
+      $vero = CartellaVeraDiNode "node"
+      # (16/12/2026, revisione di 122e2dc) Dopo un riavvio una sessione puo' non avere node nel PATH (fnm lo aggiunge solo
+      # dal profilo): si ripiega sulla copia stabile di fnm, aliases\default sotto FNM_DIR o %APPDATA%\fnm.
+      $cercate = @()
+      if (-not $vero) {
+        foreach ($radice in @($env:FNM_DIR, $(if ($env:APPDATA) { Join-Path $env:APPDATA "fnm" }))) {
+          if (-not $radice) { continue }
+          $copia = Join-Path $radice "aliases\default\node.exe"
+          $cercate += $copia
+          if (Test-Path $copia) { $vero = CartellaVeraDiNode $copia; if ($vero) { break } }
+        }
+        if (-not $vero) {
+          Remove-Item -Force -ErrorAction SilentlyContinue $Blocco
+          Write-Host "ESITO 1 : node non risponde e non c'e' nemmeno la copia di fnm ($($cercate -join ', ')). Cosa fare: aprire una finestra di PowerShell nuova, controllare che 'node --version' risponda (altrimenti 'fnm default' con la versione installata) e rilanciare lo stesso comando. Niente toccato: online c'e' ancora il sito vecchio." -ForegroundColor Red
+          exit 1
+        }
+        Write-Host "Il programma node non era nel PATH di questa finestra: uso la copia di fnm in $(Split-Path -Parent $vero)" -ForegroundColor Yellow
+      }
+      # Un node che risponde ma non dice una cartella esistente: si va avanti, decide il controllo dei programmi nel lavoro.
       if ($vero -and (Test-Path $vero)) {
+        # Anche i passi di chi lancia usano da qui la cartella vera.
+        $env:Path = "$(Split-Path -Parent $vero);$env:Path"
         $cartellaNode = Split-Path -Parent $vero
         $accanto = if ($TornaIndietro) { @("npx.cmd") } else { @("npm.cmd", "npx.cmd") }
         $senza = $accanto | Where-Object { -not (Test-Path (Join-Path $cartellaNode $_)) }
