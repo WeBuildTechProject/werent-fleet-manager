@@ -1938,6 +1938,7 @@
   .totale {
     display: flex;
     justify-content: space-between;
+    gap: 12px;
     align-items: baseline;
     padding-top: 14px;
     border-top: 2px solid var(--inchiostro);

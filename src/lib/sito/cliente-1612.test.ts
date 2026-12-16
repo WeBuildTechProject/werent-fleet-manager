@@ -114,6 +114,11 @@ describe("n. 3: nomi degli extra nella lingua della pagina", () => {
     expect(nomeExtra({ ...catene, name: "Winter chains" }, "en", t("en"))).toBe("Winter chains");
     expect(nomeExtra({ code: "EXTRA_NUOVO", name: "Portabici" }, "en", t("en"))).toBe("Portabici");
   });
+  it("i pesi dei seggiolini non vanno a capo in mezzo, e in arabo sono scritti a parole (il trattino si leggeva al contrario)", () => {
+    for (const l of CODICI_LINGUA)
+      if (l !== "it") for (const c of ["SEGGIOLINO_NEONATI", "SEGGIOLINO_BAMBINI"]) expect(diz[l][`sito.riga.extra.${c}`], `${l} ${c}`).not.toMatch(/\d-\d/);
+    expect(diz.ar["sito.riga.extra.SEGGIOLINO_BAMBINI"]).toContain("من 9 إلى 18");
+  });
   it("in italiano non cambia niente", () => {
     expect(nomeExtra(catene, "it", t("it"))).toBe("Catene da neve");
     expect(nomeExtra({ ...catene, name: "Catene" }, "it", t("it"))).toBe("Catene");
