@@ -10,6 +10,7 @@ import { CONSENSO_MARKETING_ATTIVO, consensoDaMandare, dichiarazioneMostrata, mo
 import { chiaveErrore, franchigiaPerCliente } from "./prenotazione";
 import { protezioneScelta, soloConLaSede } from "./prezzi";
 import type { WConfig } from "../werent-booking.functions";
+import { articolo } from "./aiuto";
 import { APPROVATI_IL, daApprovare, type Approvazioni, type TestoDelSito } from "./approvazioni";
 
 const SRC = path.resolve(import.meta.dirname, "../..");
@@ -130,9 +131,28 @@ describe("consenso alle offerte e mancato ritiro (16/12/2026)", () => {
     const assente = /non ti presenti|turn up|nicht zur abholung erscheinen|no te presentas|ne vous présentez pas|não comparecer|не приходите|لم تحضر|未按时取车/i;
     for (const l of LINGUE) {
       const d = JSON.parse(leggi(`i18n/sito/${l}.json`)) as Record<string, string>;
-      expect(d["sito.aiuto_art.cancellazione.3"], l).toBeTruthy();
-      for (const k of ["1", "1_senza", "3"]) expect(d[`sito.aiuto_art.cancellazione.${k}`], `${l} ${k}`).not.toMatch(assente);
+      expect(d["sito.aiuto_art.cancellazione.4"], l).toBeTruthy();
+      for (const k of ["1", "1_senza", "4"]) expect(d[`sito.aiuto_art.cancellazione.${k}`], `${l} ${k}`).not.toMatch(assente);
     }
+  });
+});
+
+describe("file delle lingue", () => {
+  it("nessuna chiave scritta due volte (JSON tiene solo l'ultima e una frase sparisce senza errori)", () => {
+    for (const l of LINGUE)
+      for (const f of [`i18n/${l}.json`, `i18n/sito/${l}.json`]) {
+        const chiavi = [...leggi(f).matchAll(/^\s*("(?:[^"\\]|\\.)*")\s*:/gm)].map((m) => m[1]!);
+        expect(chiavi.length, f).toBe(Object.keys(JSON.parse(leggi(f))).length + chiavi.length - new Set(chiavi).size);
+        expect(chiavi.filter((c, i) => chiavi.indexOf(c) !== i), f).toEqual([]);
+      }
+  });
+
+  it("cancellazione: come si cancella (.3) e mancato ritiro (.4), tutt'e due nell'articolo", () => {
+    const it_ = JSON.parse(leggi("i18n/sito/it.json")) as Record<string, string>;
+    expect(it_["sito.aiuto_art.cancellazione.3"]).toMatch(/^Per cancellare apri la prenotazione/);
+    expect(it_["sito.aiuto_art.cancellazione.4"]).toMatch(/la sede valuta il caso/);
+    const voci = articolo("cancellazione")!.testo.map((v) => [v].flat().map((x) => x.k).join("/"));
+    expect(voci).toEqual(["0/0_senza", "1/1_senza", "2", "3", "4"]);
   });
 });
 
