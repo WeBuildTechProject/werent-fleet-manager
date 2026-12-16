@@ -211,6 +211,27 @@ for (const scelta of [null, "necessari"]) {
   atteso(v.errori.length === 0, `metà percorso: nessun errore nella pagina (${v.errori.join(" | ")})`);
   await v.ctx.close();
 }
+// 4b. Arriva da un annuncio, cerca senza aver scelto (navigazione interna, senza ricarica) e accetta dopo: la provenienza c'è.
+{
+  const v = await nuovaVisita();
+  await v.apri(`/?${annuncio}`);
+  await v.page.evaluate(() => (window.__stessaPagina = true));
+  await v.page.selectOption(".ricerca select[name=da]", "CAG");
+  await v.page.fill(".ricerca input[name=dal]", giorno(20));
+  await v.page.fill(".ricerca input[name=al]", giorno(23));
+  await v.page.click(".ricerca__invia");
+  await v.page.waitForSelector(".auto__prezzo button");
+  atteso((await v.page.evaluate(() => window.__stessaPagina === true)) && !v.page.url().includes("gclid"), "navigazione interna: pagina non ricaricata, indirizzo senza gclid");
+  atteso((await v.memorie()) === "" && v.google().length === 0, "navigazione interna: prima della scelta nessuna memoria e niente a Google");
+  await v.page.locator(".auto__prezzo button").first().click();
+  await v.page.waitForURL(/\/prenota\/protezione/);
+  await v.scegli("pubblicita");
+  const salvata = await v.page.evaluate(() => sessionStorage.getItem("werent.attribution") ?? "");
+  atteso(/G1/.test(salvata) && /B1/.test(salvata) && /W1/.test(salvata) && /prova/.test(salvata), "navigazione interna: accettando due passi dopo la provenienza si salva");
+  atteso((await v.cookie()) === "_gcl_au" && !v.google().some((q) => q.includes("G-THX7GBFP8E")), `sola pubblicità: solo Ads (${await v.cookie()})`);
+  await v.ctx.close();
+}
+
 // 5. Ritorno dalla pagina di pagamento: stessa chiave finché il blocco vale, nuova dopo l'annullo, esito se ha già pagato.
 {
   const v = await nuovaVisita({ fermaPagamento: true });
