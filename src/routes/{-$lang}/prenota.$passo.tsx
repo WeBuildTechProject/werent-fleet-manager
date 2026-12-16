@@ -45,6 +45,7 @@ import {
   CHIAVE_LINGUA_ESITO,
   PASSI,
   controllaRicerca,
+  dopoIlRitorno,
   extraDaTesto,
   extraInTesto,
   leggiRicerca,
@@ -64,6 +65,7 @@ import { attribuzionePrenotazione, trackAddToCart, trackBeginCheckout } from "@/
 import { safeCheckoutUrl } from "@/lib/werent-ui";
 import {
   werentBook,
+  werentHold,
   werentQuote,
   werentSearch,
   type WCategory,
@@ -989,6 +991,7 @@ function PassoDati({
   const { t, lingua, info, percorso } = useLingua();
   const testoErrore = useTestoErrore();
   const bookFn = useServerFn(werentBook);
+  const bloccoFn = useServerFn(werentHold);
   const id = useId();
   const [cliente, setCliente] = useState({ firstName: "", lastName: "", email: "", phone: "" });
   const [volo, setVolo] = useState("");
@@ -1007,6 +1010,8 @@ function PassoDati({
   // terza revisione del 28/11): chi torna dal pagamento e ripreme ritrova la stessa pagina di pagamento.
   const chiave = useRef(`web-${crypto.randomUUID()}`);
   const ultimiDati = useRef<string | null>(null);
+  /** Blocco aperto con la chiave di adesso, se si è già arrivati alla pagina di pagamento. */
+  const blocco = useRef<{ h: string; t: string; scadenza: string } | null>(null);
   const misurato = useRef(false);
   const online = prenotabileOnline(config);
   const siteKey = config.turnstileSiteKey ?? null;
@@ -1080,8 +1085,19 @@ function PassoDati({
       ...attribuzionePrenotazione(),
     };
     const firma = JSON.stringify(dati);
-    if (ultimiDati.current !== null && ultimiDati.current !== firma)
-      chiave.current = `web-${crypto.randomUUID()}`;
+    const cambiati = ultimiDati.current !== null && ultimiDati.current !== firma;
+    const gia = blocco.current;
+    if (gia) {
+      const vista = await bloccoFn({ data: { h: gia.h, t: gia.t } }).catch(() => null);
+      const che = dopoIlRitorno(vista?.ok ? vista.data : null, gia.scadenza);
+      // Già pagato: l'esito, anche se nel frattempo ha cambiato i dati.
+      if (che === "esito") {
+        window.location.href = `${percorso("/prenotazione/esito")}?h=${encodeURIComponent(gia.h)}&t=${encodeURIComponent(gia.t)}`;
+        return;
+      }
+      if (che === "nuova") chiave.current = `web-${crypto.randomUUID()}`;
+    }
+    if (cambiati) chiave.current = `web-${crypto.randomUUID()}`;
     ultimiDati.current = firma;
     const esito = await bookFn({
       data: {
@@ -1101,6 +1117,7 @@ function PassoDati({
       // Il gestionale ricorda anche le risposte di errore: il tentativo dopo ha una chiave nuova e un gettone nuovo.
       chiave.current = `web-${crypto.randomUUID()}`;
       ultimiDati.current = null;
+      blocco.current = null;
       setGettone(null);
       setGiroTurnstile((n) => n + 1);
       if (esito.code === "invalid_coupon" || esito.code === "coupon_customer_limit") {
@@ -1109,6 +1126,7 @@ function PassoDati({
       }
       return;
     }
+    blocco.current = { h: esito.data.holdId, t: esito.data.holdToken, scadenza: esito.data.expiresAt };
     if (!safeCheckoutUrl(esito.data.checkout.url)) {
       setOccupato(false);
       setErrore(t("sito.errori.payments_unavailable"));

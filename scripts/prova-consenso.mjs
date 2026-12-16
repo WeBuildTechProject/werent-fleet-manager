@@ -2,6 +2,7 @@
 // del 16/12/2026). Il browser apre https://www.werentsrl.com ma risponde il Worker compilato, in questo processo: stessi
 // indirizzo, CSP e contesto sicuro del sito vero, nessuna rete. Ogni altra uscita è fermata e contata; al posto del tag di
 // Google c'è un finto, che scrive i suoi cookie e manda una richiesta per ogni account configurato.
+// In fondo, sullo stesso banco: chi torna dalla pagina di pagamento e ripreme «Prenota» (chiave d'idempotenza).
 //   PLAYWRIGHT=<cartella di playwright> node scripts/prova-consenso.mjs .output
 import { spawn } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
@@ -67,13 +68,16 @@ const rispondi = async (route, r) => {
 };
 let visitatore = 0;
 
-async function nuovaVisita() {
+async function nuovaVisita(opzioni = {}) {
+  const pagamenti = [];
   const ctx = await browser.newContext({ locale: "it", timezoneId: "Europe/Rome", viewport: { width: 1440, height: 900 } });
   const fuori = [];
   const ip = `10.9.0.${++visitatore}`;
   await ctx.route("**/*", async (route) => {
     const q = route.request();
     const u = new URL(q.url());
+    // 204: la pagina di pagamento «non si apre» e il modulo resta com'era, come quando si torna indietro.
+    if (u.origin === FINTO && opzioni.fermaPagamento) return (pagamenti.push(u.searchParams.get("h")), route.fulfill({ status: 204 }));
     if (u.origin === FINTO) return rispondi(route, await fetch(q.url(), { method: q.method(), redirect: "manual" }));
     if (u.origin !== SITO) {
       fuori.push(q.url());
@@ -110,14 +114,13 @@ async function nuovaVisita() {
     }
     await page.waitForTimeout(900);
   };
-  return { ctx, page, fuori, google, memorie, cookie, eventi, apri, scegli, errori };
+  return { ctx, page, pagamenti, fuori, google, memorie, cookie, eventi, apri, scegli, errori };
 }
 
 const giorno = (n) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10);
 const ricerca = `da=CAG&dal=${giorno(20)}&oraDal=10:00&al=${giorno(23)}&oraAl=10:00&cat=aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa`;
 const annuncio = "gclid=G1&gbraid=B1&wbraid=W1&utm_source=google&utm_medium=cpc&utm_campaign=prova";
-async function prenota(v) {
-  const { page } = v;
+async function compila(page) {
   await page.fill("input[autocomplete=given-name]", "Ada");
   await page.fill("input[autocomplete=family-name]", "Prova");
   await page.fill("input[autocomplete=email]", "ada.prova@example.test");
@@ -126,6 +129,10 @@ async function prenota(v) {
   await page.locator(".consenso input").nth(0).check();
   await page.locator(".consenso input").nth(1).check();
   await page.waitForTimeout(600);
+}
+async function prenota(v) {
+  const { page } = v;
+  await compila(page);
   await page.locator("form button[type=submit]").click();
   await page.waitForURL(/stripe-finto/, { timeout: 30_000 });
   await page.click("#paga");
@@ -202,6 +209,38 @@ for (const scelta of [null, "necessari"]) {
   await v.apri("/furgoni");
   atteso(v.google().length === prima, "revoca: niente nemmeno nelle pagine dopo");
   atteso(v.errori.length === 0, `metà percorso: nessun errore nella pagina (${v.errori.join(" | ")})`);
+  await v.ctx.close();
+}
+// 5. Ritorno dalla pagina di pagamento: stessa chiave finché il blocco vale, nuova dopo l'annullo, esito se ha già pagato.
+{
+  const v = await nuovaVisita({ fermaPagamento: true });
+  const prenotazioni = async () => (await (await fetch(`${FINTO}/__prova/stato`)).json()).bookings;
+  const inizio = (await prenotazioni()).length;
+  await v.apri(`/prenota/dati?${ricerca}`);
+  await v.scegli("necessari");
+  await compila(v.page);
+  const premi = async () => {
+    const n = v.pagamenti.length;
+    await v.page.locator("form button[type=submit]").click();
+    for (let i = 0; i < 40 && v.pagamenti.length === n && !v.page.url().includes("/prenotazione/esito"); i++) await v.page.waitForTimeout(200);
+    await v.page.waitForTimeout(300);
+  };
+  const torna = () => v.page.evaluate(() => window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true })));
+  await premi();
+  await torna();
+  await premi();
+  atteso((await prenotazioni()).length === inizio + 1 && v.pagamenti.length === 2 && v.pagamenti[0] === v.pagamenti[1], "ritorno con il blocco valido: stessa pagina di pagamento, nessun secondo blocco");
+  await fetch(`${FINTO}/__prova/annulla-blocco?h=${v.pagamenti[0]}`, { method: "POST" });
+  await torna();
+  await premi();
+  const b = await prenotazioni();
+  atteso(b.length === inizio + 2 && b.at(-1).idempotencyKey !== b.at(-2).idempotencyKey && v.pagamenti.at(-1) !== v.pagamenti[0], "ritorno dopo l'annullo: chiave nuova e pagina di pagamento nuova");
+  await fetch(`${FINTO}/stripe-finto?h=${v.pagamenti.at(-1)}&fai=paga`, { redirect: "manual" });
+  await torna();
+  await premi();
+  await v.page.waitForSelector("[data-testid=booking-code]", { timeout: 15_000 }).catch(() => {});
+  atteso(v.page.url().includes("/prenotazione/esito") && (await prenotazioni()).length === inizio + 2, "ritorno dopo il pagamento: esito, nessuna seconda prenotazione");
+  atteso(v.errori.length === 0, `ritorno: nessun errore nella pagina (${v.errori.join(" | ")})`);
   await v.ctx.close();
 }
 await browser.close();

@@ -237,6 +237,11 @@ createServer(async (req, res) => {
     const v = state.area.codici.get(url.searchParams.get("email"));
     return v ? send(res, 200, { code: v.code, purpose: v.purpose }) : fail(res, 404, "not_found", "Nessun codice");
   }
+  if (p === "/__prova/annulla-blocco") {
+    const h = state.holds.get(url.searchParams.get("h"));
+    if (h) h.status = "annullato";
+    return send(res, 200, { ok: !!h });
+  }
   if (p === "/__prova/stato") return send(res, 200, { caricati: state.caricati, codiciMandati: state.codiciMandati, checkin: [...state.area.checkin.entries()].map(([k, v]) => [k, { ...v, documenti: v.documenti.length }]), profili: [...state.area.profili.entries()], online: state.online, siteTest: state.siteTest, bookings: state.bookings, calls: state.calls, ricerche: state.ricerche, richieste: state.richieste, accessi: state.accessi, holds: [...state.holds.values()], segnalazioni: state.segnalazioni.map(({ impronte, ...r }) => ({ ...r, foto: impronte.length })), cambi: [...state.cambi.entries()] });
   if (p === "/__prova/link-accesso") {
     const v = [...state.linkArea.entries()].reverse().find(([, e]) => e === url.searchParams.get("email"));

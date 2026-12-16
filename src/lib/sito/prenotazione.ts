@@ -415,6 +415,20 @@ export function motivoComune(righe: readonly Pick<WSearchRow, "reason" | "reason
   return motivi.every((m) => m.chiave === primo.chiave && m.valori?.["n"] === primo.valori?.["n"]) ? primo : null;
 }
 
+/**
+ * Chi torna indietro dalla pagina di pagamento e ripreme «Prenota» (revisione della 1.0.272): con la stessa chiave il
+ * gestionale ridà la stessa risposta, cioè una pagina di pagamento che dopo la scadenza o l'annullo non vale più.
+ * - blocco ancora valido → stessa chiave, stessa pagina di pagamento;
+ * - già pagato o in verifica → pagina dell'esito, mai una seconda prenotazione;
+ * - scaduto, annullato, rimborsato → chiave nuova. `vista` null = il gestionale non risponde: decide l'orario.
+ */
+export function dopoIlRitorno(vista: { state: string; expiresAt: string } | null, scadenza: string, ora = Date.now()): "stessa" | "nuova" | "esito" {
+  if (vista?.state === "confermata" || vista?.state === "in_verifica") return "esito";
+  if (vista && vista.state !== "in_attesa_pagamento") return "nuova";
+  // Un minuto di margine: il tempo di aprire la pagina.
+  return new Date(vista?.expiresAt ?? scadenza).getTime() - ora > 60_000 ? "stessa" : "nuova";
+}
+
 export function motivoNonDisponibile(
   riga: Pick<WSearchRow, "reason" | "reasonCode" | "reasonValue" | "reasonLeg"> | undefined,
   minDriverAge?: number | null,
