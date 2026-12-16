@@ -4,6 +4,7 @@ import { romeToIso } from "@/lib/sito/fuso";
 import type { WBranch, WConfig } from "@/lib/werent-booking.functions";
 
 import {
+  acquistoDaContare,
   aggiungiGiorni,
   chiaveErrore,
   controllaRicerca,
@@ -215,4 +216,21 @@ describe("età del conducente (decisione del responsabile del 16/12/2026)", () =
     ["1940-03-11", "riconsegna", "87 anni durante il noleggio"],
     ["1940-03-10", "fuori", "87 anni il giorno del ritiro"],
   ])("nato il %s: %s (%s)", (nascita, atteso, _caso) => expect(p(nascita)).toBe(atteso));
+});
+
+describe("acquisto da contare all'esito (GA4 e Google Ads)", () => {
+  const h = (state: string, x: object = {}) => ({ state, totalCents: 24550, booking: { code: "WR-2026-000123" }, ...x });
+  it("solo pagata e confermata, con codice, importo e valuta", () => {
+    expect(acquistoDaContare(h("confermata"))).toEqual({ reservationCode: "WR-2026-000123", value: 245.5, currency: "EUR" });
+  });
+  it.each(["in_attesa_pagamento", "in_verifica", "non_riuscita", "rimborsata"])("%s: niente", (stato) => {
+    expect(acquistoDaContare(h(stato))).toBeNull();
+  });
+  it("senza codice, di prova, a zero o senza dati: niente", () => {
+    expect(acquistoDaContare(h("confermata", { booking: null }))).toBeNull();
+    expect(acquistoDaContare(h("confermata", { siteTest: true }))).toBeNull();
+    expect(acquistoDaContare(h("confermata", { booking: { code: "PROVA-123456" } }))).toBeNull();
+    expect(acquistoDaContare(h("confermata", { totalCents: 0 }))).toBeNull();
+    expect(acquistoDaContare(null)).toBeNull();
+  });
 });

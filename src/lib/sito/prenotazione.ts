@@ -481,3 +481,15 @@ export function problemaEta(nascita: string, dal: string, al: string, regole: { 
   if (eta < regole.driverAgeMin || eta > regole.driverAgeMax) return "fuori";
   return etaAl(nascita, al) > regole.driverAgeMax ? "riconsegna" : null;
 }
+
+/**
+ * Prenotazione da contare come acquisto (GA4 e Google Ads): solo pagata e confermata, mai di prova. In attesa, in verifica,
+ * non riuscita o rimborsata: niente. Solo codice, importo e valuta: nessun dato della persona.
+ */
+export function acquistoDaContare(
+  h: { state: string; totalCents: number; booking: { code: string } | null; siteTest?: boolean } | null | undefined,
+): { reservationCode: string; value: number; currency: "EUR" } | null {
+  if (!h || h.state !== "confermata" || !h.booking || h.siteTest || eCodiceProva(h.booking.code)) return null;
+  if (!Number.isFinite(h.totalCents) || h.totalCents <= 0) return null;
+  return { reservationCode: h.booking.code, value: h.totalCents / 100, currency: "EUR" };
+}

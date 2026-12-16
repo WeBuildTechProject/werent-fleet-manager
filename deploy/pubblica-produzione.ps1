@@ -195,6 +195,10 @@ if ($c.name -ne $Nome -or $c.main -ne "index.mjs" -or $rotte -ne "werentsrl.com/
   Esci 1 "la configurazione non e' quella attesa per il sito vero: niente pubblicato."
 }
 Write-Host "  configurazione: $($c.name), $rotte, variabili $(@($c.vars.PSObject.Properties.Name) -join ', '), log spenti"
+# Solo un'informazione per il riepilogo: spenta non ferma la pubblicazione (src/lib/sito/conversione-ads.ts).
+$r = Passo "conversione Google Ads" "node scripts/conversione-ads.mjs" 1
+$ads = if ($r.rc -eq 0 -and $r.out -match "conversione Ads: (.+)") { $Matches[1].Trim() } else { "non letta" }
+Annota "conversione Ads: $ads"
 foreach ($p in @("prova-produzione", "prova-redirect", "prova-nonce")) {
   $r = Passo "prova sulla compilazione: $p" "node scripts/$p.mjs .output" 4
   if ($r.rc -ne 0) { Esci 1 "$p non riuscita: niente pubblicato.`n$($r.out)" }

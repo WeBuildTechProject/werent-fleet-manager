@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
 
 import { HOST_ANTEPRIMA, ambienteSito } from "@/lib/ambiente";
+import { CONVERSIONE } from "@/lib/sito/conversione-ads";
 
 /**
  * GA4 + Google Ads, SOLO con il consenso (decisione del responsabile del 16/12/2026: «nel dubbio, niente senza consenso»).
@@ -9,23 +10,18 @@ import { HOST_ANTEPRIMA, ambienteSito } from "@/lib/ambiente";
  * configura, con la sola pubblicità non si configura Analytics. Lo stesso vale per la provenienza dagli annunci.
  * Configurazione nella build (.env):
  *   VITE_GA4_ID=G-XXXXXXX                      proprietà GA4 (eventi e «purchase»)
- *   VITE_GOOGLE_ADS_ID=AW-XXXXXXX              account Google Ads
- *   VITE_GOOGLE_ADS_PURCHASE_LABEL=xxxxxxxx    etichetta della conversione «prenotazione» (facoltativa:
- *                                              in alternativa si importa in Ads il «purchase» di GA4)
+ *   VITE_GOOGLE_ADS_ID=AW-XXXXXXX              account Google Ads (visite e provenienza dagli annunci)
+ * La conversione «prenotazione» di Google Ads NON si configura qui: ID ed etichetta stanno solo in
+ * src/lib/sito/conversione-ads.ts (16/12/2026). VITE_GOOGLE_ADS_PURCHASE_LABEL non si legge più.
  * Se le variabili non arrivano alla build, valgono gli ID di We Rent scritti qui sotto (comunicati il 06/11/2026):
  * sono ID pubblici, compaiono comunque nel codice della pagina.
  */
 const DEFAULT_GA4_ID = "G-THX7GBFP8E";
 const DEFAULT_GOOGLE_ADS_ID = "AW-11360633325";
-const DEFAULT_GOOGLE_ADS_PURCHASE_LABEL = "7kGKCPCOpbMdEO2Dlqkq";
 const envOr = (v: unknown, fallback: string) =>
   typeof v === "string" && v.trim() ? v.trim() : fallback;
 export const GA4_ID = envOr(import.meta.env["VITE_GA4_ID"], DEFAULT_GA4_ID);
 export const GOOGLE_ADS_ID = envOr(import.meta.env["VITE_GOOGLE_ADS_ID"], DEFAULT_GOOGLE_ADS_ID);
-export const GOOGLE_ADS_PURCHASE_LABEL = envOr(
-  import.meta.env["VITE_GOOGLE_ADS_PURCHASE_LABEL"],
-  DEFAULT_GOOGLE_ADS_PURCHASE_LABEL,
-);
 
 const CONSENT_KEY = "werent.consent";
 /**
@@ -99,7 +95,14 @@ function statoConsenso(c: Consent) {
 }
 
 /** Account Google ammessi dalla scelta. */
-const accountAmmessi = (c: Consent): string[] => [...(c.analytics && GA4_ID ? [GA4_ID] : []), ...(c.marketing && GOOGLE_ADS_ID ? [GOOGLE_ADS_ID] : [])];
+const accountAmmessi = (c: Consent): string[] => [
+  ...new Set([
+    ...(c.analytics && GA4_ID ? [GA4_ID] : []),
+    ...(c.marketing && GOOGLE_ADS_ID ? [GOOGLE_ADS_ID] : []),
+    // Conversione accesa su un altro account Ads: anche quello va configurato, sempre e solo con il consenso alla pubblicità.
+    ...(c.marketing && CONVERSIONE ? [CONVERSIONE.account] : []),
+  ]),
+];
 
 /** Account già configurati in questa pagina; vuoto = tag non caricato. */
 const configurati = new Set<string>();
@@ -533,8 +536,9 @@ function alreadyFired(code: string): boolean {
 }
 
 /**
- * Prenotazione conclusa: «purchase» a GA4 con il consenso alle statistiche, «conversion» a Google Ads con quello alla
- * pubblicità. Una volta sola per codice e per ciascuno: se il cliente accetta sulla pagina di conferma parte allora, e se
+ * Prenotazione pagata e confermata: «purchase» a GA4 con il consenso alle statistiche (solo a GA4, `send_to`), e UN SOLO
+ * evento di acquisto a Google Ads («conversion», con l'etichetta di src/lib/sito/conversione-ads.ts) con quello alla
+ * pubblicità; spento finché ID ed etichetta non ci sono. Codice prenotazione come transaction_id, mai dati della persona. Una volta sola per codice e per ciascuno: se il cliente accetta sulla pagina di conferma parte allora, e se
  * prima accetta una voce e poi l'altra la prima non si ripete. Mai sulla semplice bozza, mai senza consenso.
  */
 export function trackBookingConversion(input: { reservationCode: string; value: number; currency?: string }) {
@@ -547,6 +551,5 @@ export function trackBookingConversion(input: { reservationCode: string; value: 
   };
   const dati = { transaction_id: input.reservationCode, value: input.value, currency };
   if (c.analytics && GA4_ID) manda(GA4_ID, "purchase", { ...dati, send_to: GA4_ID });
-  if (c.marketing && GOOGLE_ADS_ID && GOOGLE_ADS_PURCHASE_LABEL)
-    manda(GOOGLE_ADS_ID, "conversion", { ...dati, send_to: `${GOOGLE_ADS_ID}/${GOOGLE_ADS_PURCHASE_LABEL}` });
+  if (c.marketing && CONVERSIONE) manda(CONVERSIONE.account, "conversion", { ...dati, send_to: CONVERSIONE.sendTo });
 }

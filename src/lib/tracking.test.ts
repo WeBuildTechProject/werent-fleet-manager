@@ -50,8 +50,14 @@ async function scegli(p: Pagina, c: object) {
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.doUnmock("@/lib/sito/conversione-ads");
   vi.resetModules();
 });
+
+/** Conversione Ads accesa con valori inventati (nella configurazione vera oggi è spenta). */
+const ETICHETTA = "EtichettaInventata1";
+const conConversione = (id = ADS) =>
+  vi.doMock("@/lib/sito/conversione-ads", () => ({ CONVERSIONE: { account: id, sendTo: `${id}/${ETICHETTA}` } }));
 
 describe("tag Google e anteprima", () => {
   it.each([["valore scritto dal server", true], ["solo l'indirizzo", false]])("anteprima (%s): niente tag nemmeno accettando", async (_, anteprima) => {
@@ -99,7 +105,8 @@ describe("niente a Google senza consenso", () => {
     t.trackBookingConversion({ reservationCode: "WR-1", value: 10 });
     expect(p.aggiunti).toEqual([`https://www.googletagmanager.com/gtag/js?id=${ADS}`]);
     expect(account(p)).toEqual([ADS]);
-    expect(eventi(p).map((e) => e[0])).toEqual(["conversion"]);
+    // Conversione spenta (oggi): nessun evento di acquisto verso Ads.
+    expect(eventi(p)).toEqual([]);
     expect(JSON.stringify(comandi(p))).not.toContain(GA);
     expect(p.scheda.get("werent.attribution")).toBe('{"gclid":"A"}');
   });
@@ -165,6 +172,7 @@ describe("niente a Google senza consenso", () => {
   });
 
   it("conversione: accettando sulla conferma parte una volta sola, una voce alla volta", async () => {
+    conConversione();
     const p = paginaFinta();
     const t = await import("./tracking");
     const conferma = () => t.trackBookingConversion({ reservationCode: "WR-1", value: 10 });
@@ -204,5 +212,59 @@ describe("pulsante del banner premuto prima che il codice sia pronto", () => {
     expect(await prova("altro")).toEqual({ anticipata: "altro", nascosto: false, seconda: null, tag: false });
     expect(await prova("tutti", false)).toEqual({ anticipata: null, nascosto: false, seconda: null, tag: false });
     expect((await prova(null)).anticipata).toBeNull();
+  });
+});
+
+describe("conversione Google Ads (incarico della notte 16-17/12/2026)", () => {
+  it("oggi è spenta: nel codice nessuna etichetta, con tutto accettato parte solo il purchase di GA4", async () => {
+    const { CONVERSIONE, CONVERSIONE_ADS } = await import("./sito/conversione-ads");
+    expect(CONVERSIONE_ADS).toEqual({ id: null, etichetta: null });
+    expect(CONVERSIONE).toBeNull();
+    const p = paginaFinta();
+    const t = await scegli(p, si);
+    t.trackBookingConversion({ reservationCode: "WR-1", value: 10 });
+    expect(eventi(p)).toEqual([["purchase", GA]]);
+    expect(JSON.stringify(comandi(p))).not.toMatch(/"conversion"|7kGKCPCOpbMdEO2Dlqkq/);
+  });
+
+  it.each([
+    [{ id: null, etichetta: null }, null],
+    [{ id: "AW-11360633325", etichetta: null }, null],
+    [{ id: null, etichetta: "EtichettaInventata1" }, null],
+    [{ id: "11360633325", etichetta: "EtichettaInventata1" }, null],
+    [{ id: "AW-11360633325", etichetta: "con spazi dentro" }, null],
+    [{ id: "AW-11360633325", etichetta: "corta" }, null],
+    [{ id: "AW-11360633325/x", etichetta: "EtichettaInventata1" }, null],
+    [{ id: " AW-11360633325 ", etichetta: "Etichetta_Inventata-1" }, "AW-11360633325/Etichetta_Inventata-1"],
+  ])("%j → %s", async (c, atteso) => {
+    const { destinazioneConversione } = await import("./sito/conversione-ads");
+    expect(destinazioneConversione(c)?.sendTo ?? null).toBe(atteso);
+  });
+
+  it("accesa: un solo evento ad Ads con importo, valuta e codice; il purchase va solo a GA4; nessun dato della persona", async () => {
+    conConversione();
+    const p = paginaFinta();
+    const t = await scegli(p, si);
+    t.trackBookingConversion({ reservationCode: "WR-2026-000123", value: 245.5 });
+    t.trackBookingConversion({ reservationCode: "WR-2026-000123", value: 245.5 });
+    const ev = comandi(p).filter((a) => a[0] === "event");
+    expect(ev).toEqual([
+      ["event", "purchase", { transaction_id: "WR-2026-000123", value: 245.5, currency: "EUR", send_to: GA }],
+      ["event", "conversion", { transaction_id: "WR-2026-000123", value: 245.5, currency: "EUR", send_to: `${ADS}/${ETICHETTA}` }],
+    ]);
+    expect(Object.keys(ev[1]![2] as object).sort()).toEqual(["currency", "send_to", "transaction_id", "value"]);
+  });
+
+  it("accesa ma senza consenso alla pubblicità: niente ad Ads; account diverso: si configura solo con il consenso", async () => {
+    conConversione("AW-999999999");
+    const p = paginaFinta();
+    const t = await scegli(p, { ...no, analytics: true });
+    t.trackBookingConversion({ reservationCode: "WR-3", value: 10 });
+    expect(eventi(p)).toEqual([["purchase", GA]]);
+    expect(account(p)).toEqual([GA]);
+    await scegli(p, si);
+    t.trackBookingConversion({ reservationCode: "WR-3", value: 10 });
+    expect(account(p)).toEqual([GA, ADS, "AW-999999999"]);
+    expect(eventi(p)).toEqual([["purchase", GA], ["conversion", "AW-999999999/" + ETICHETTA]]);
   });
 });

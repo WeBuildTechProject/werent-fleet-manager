@@ -34,6 +34,7 @@ else if (a.startsWith("cf deploy ")) {
     routes: [{ pattern: "www.werentsrl.com/*" }, { pattern: "werentsrl.com/*" }], assets: { binding: "ASSETS" }, vars: { ALTRA: "x" } }));
 } else if (/prova-produzione\\.mjs http/.test(a)) process.exit(s.prove ?? 0);
 else if (a.includes("controlla-approvazioni")) process.exit(s.bozze ? 1 : 0);
+else if (a.includes("conversione-ads")) console.log("conversione Ads: " + (s.ads ?? "spenta"));
 `;
 
 let server;
@@ -100,11 +101,19 @@ describe.skipIf(process.platform !== "win32")("pubblica-produzione.ps1", { timeo
     imposta();
     const r = await lancia("-Prova");
     expect(r.out).toContain("PROVA riuscita");
+    expect(r.out).toContain("conversione Ads: spenta");
     expect(r.rc).toBe(0);
     expect(comandi()).not.toMatch(/cf (deploy |rollback|secret put)/);
     const c = JSON.parse(readFileSync(path.join(dir, ".output/server/wrangler.json"), "utf8"));
     expect(c.observability).toEqual({ enabled: false });
     expect(c.vars).toEqual({ ALTRA: "x", SITE_URL: base, WERENT_API_URL: base, ANTEPRIMA: "0" });
+  });
+
+  it("conversione Ads nel riepilogo e nel registro, accesa o spenta, senza fermarsi", async () => {
+    imposta({ ads: "accesa (AW-123456789/EtichettaProva)" });
+    const r = await lancia();
+    expect(r.rc).toBe(0);
+    expect(readFileSync(path.join(dir, "deploy/rilasci-sito.log"), "utf8")).toContain("conversione Ads: accesa (AW-123456789/EtichettaProva)");
   });
 
   it("senza WERENT_API_KEY, o con un altro Worker, si ferma prima di pubblicare", async () => {

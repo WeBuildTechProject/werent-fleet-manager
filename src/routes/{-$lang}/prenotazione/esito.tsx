@@ -22,7 +22,7 @@ import { company } from "@/lib/company";
 import { euro, soloOra } from "@/lib/sito/formati";
 import { useLinguaDelPercorso } from "@/lib/sito/lingua-esito";
 import { datiPagina } from "@/lib/sito/pagina";
-import { eCodiceProva } from "@/lib/sito/prenotazione";
+import { acquistoDaContare, eCodiceProva } from "@/lib/sito/prenotazione";
 import { trackBookingConversion, useConsent } from "@/lib/tracking";
 import { safeCheckoutUrl } from "@/lib/werent-ui";
 import { werentHold, werentHoldCancel, werentHoldPay, type WHoldView } from "@/lib/werent-booking.functions";
@@ -103,10 +103,9 @@ function Esito() {
   const prova = Boolean(hold?.siteTest) || eCodiceProva(hold?.booking?.code);
 
   useEffect(() => {
-    if (hold?.state === "confermata" && hold.booking && !prova) {
-      trackBookingConversion({ reservationCode: hold.booking.code, value: hold.totalCents / 100 });
-    }
-  }, [hold, consent, prova]);
+    const acquisto = acquistoDaContare(hold);
+    if (acquisto) trackBookingConversion(acquisto);
+  }, [hold, consent]);
 
   const esegui = async (fn: () => Promise<void>) => {
     setOccupato(true);

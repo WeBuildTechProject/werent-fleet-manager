@@ -10,6 +10,9 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 
 const SITO = "https://www.werentsrl.com";
+// Conversione Ads della compilazione: 0 eventi se spenta, 1 se accesa.
+const { CONVERSIONE } = await import(pathToFileURL(path.resolve(import.meta.dirname, "../src/lib/sito/conversione-ads.ts")).href);
+const CONVERSIONI = CONVERSIONE ? 1 : 0;
 const PORTA = 8098;
 const FINTO = `http://localhost:${PORTA}`;
 const cartella = path.resolve(process.argv[2] ?? ".output");
@@ -156,11 +159,12 @@ for (const scelta of [null, "necessari"]) {
   atteso((await v.memorie()) === "" && (await v.cookie()) === "", `${nome}: nessuna memoria e nessun cookie`);
   atteso(!/G1|B1|W1|google|utm/i.test(JSON.stringify(corpo)), `${nome}: al gestionale nessuna provenienza`);
 
-  // 2. Accetta sulla conferma: purchase e conversion una volta sola, anche ricaricando.
+  // 2. Accetta sulla conferma: purchase una volta sola, anche ricaricando. La conversione Ads è spenta finché ID ed etichetta
+  // non sono in src/lib/sito/conversione-ads.ts: con quella accesa parte una volta anche lei (prove in tracking.test.ts).
   if (!scelta) {
     await v.scegli("tutti");
     const e = await v.eventi();
-    atteso(e.filter((x) => x === "purchase").length === 1 && e.filter((x) => x === "conversion").length === 1, `accettando sulla conferma: purchase e conversion una volta (${e.join()})`);
+    atteso(e.filter((x) => x === "purchase").length === 1 && e.filter((x) => x === "conversion").length === CONVERSIONI, `accettando sulla conferma: purchase una volta, conversione Ads ${CONVERSIONI} (${e.join()})`);
     await v.apri(new URL(v.page.url()).pathname + new URL(v.page.url()).search);
     await v.page.waitForSelector("[data-testid=booking-code]");
     await v.page.waitForTimeout(500);
@@ -197,7 +201,7 @@ for (const scelta of [null, "necessari"]) {
   atteso(["G1", "B1", "W1"].join() === [corpo.gclid, corpo.gbraid, corpo.wbraid].join() && corpo.utmSource === "google" && corpo.utmCampaign === "prova", "metà percorso: gclid, gbraid, wbraid e UTM al gestionale");
   await v.page.waitForTimeout(500);
   const e = await v.eventi();
-  atteso(e.filter((x) => x === "purchase").length === 1 && e.filter((x) => x === "conversion").length === 1, "metà percorso: conversione una volta");
+  atteso(e.filter((x) => x === "purchase").length === 1 && e.filter((x) => x === "conversion").length === CONVERSIONI, "metà percorso: purchase una volta, conversione Ads come configurata");
 
   await v.page.locator(".piede__preferenze").click();
   const prima = v.google().length;
