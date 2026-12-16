@@ -150,6 +150,8 @@
   "sito.errori.not_configured": "Die Online-Buchung ist gerade nicht verfügbar. Rufen Sie uns an oder schreiben Sie uns.",
   "sito.errori.unreachable": "Wir erreichen das Buchungssystem nicht. Versuchen Sie es gleich noch einmal oder rufen Sie uns an.",
   "sito.errori.invalid_category": "Dieses Auto ist nicht mehr verfügbar. Wählen Sie ein anderes.",
+  "sito.errori.invalid_insurance": "Dieses Schutzpaket ist nicht mehr verfügbar: Gehen Sie zurück zum Schritt Schutzpaket und wählen Sie ein anderes.",
+  "sito.errori.protection_required": "Online-Buchungen sind nur mit einem Schutzpaket möglich. Wenn Sie keines sehen, rufen Sie uns an oder schreiben Sie uns: Wir schließen die Buchung für Sie ab.",
   "sito.errori.hold_expired": "Die Zeit für die Zahlung ist abgelaufen: Bitte buchen Sie erneut.",
   "sito.esito.titolo": "Ergebnis der Buchung",
   "sito.esito.link_non_valido": "Ungültiger Link",

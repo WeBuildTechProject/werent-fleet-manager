@@ -6,7 +6,7 @@
  */
 import { z } from "zod";
 
-import type { WBranch, WCategory, WConfig, WExtra, WOrario, WSearchRow } from "@/lib/werent-booking.functions";
+import type { WBranch, WCategory, WConfig, WExtra, WOrario, WSearchRow, WProtection } from "@/lib/werent-booking.functions";
 
 /* ------------------------------------------------------------------ stato della ricerca nell'indirizzo */
 
@@ -272,6 +272,9 @@ export const ERRORI_CON_TESTO = [
   "not_configured",
   "unreachable",
   "invalid_category",
+  // (gestionale 1.0.271) Online si prenota solo con una protezione compilata e confermata.
+  "invalid_insurance",
+  "protection_required",
   "hold_expired",
   "driver_age_category",
   "branch_closed_day",
@@ -295,6 +298,18 @@ export const ERRORI_CON_TESTO = [
 export function percheNonAnnulla(motivo: string | null | undefined, stato: string): string | null {
   if (!motivo || ["in_attesa_pagamento", "annullata", "chiusa", "no_show"].includes(stato)) return null;
   return `sito.gestisci.no_annullo.${["iniziata", "consegnata", "broker"].includes(motivo) ? motivo : "stato"}`;
+}
+
+/* ------------------------------------------------------------------ franchigia */
+
+/**
+ * Testo della franchigia scritto per il cliente, o null (si dice in sede). Il campo è lo stesso di prima, ma fino alla
+ * 1.0.270 conteneva la nota interna del tariffario («fascia 2»), che il cliente non deve vedere (decisione del
+ * responsabile del 16/12/2026): la 1.0.271 si riconosce da `damageVehicleValue`, che prima non c'era.
+ */
+export function franchigiaPerCliente(p: Pick<WProtection, "deductibleNote" | "byCategory">): string | null {
+  if (!p.byCategory?.some((c) => typeof c.damageVehicleValue === "boolean")) return null;
+  return p.deductibleNote?.trim() || null;
 }
 
 /* ------------------------------------------------------------------ extra */

@@ -150,6 +150,8 @@
   "sito.errori.not_configured": "在线预订暂时无法使用。请致电或给我们留言。",
   "sito.errori.unreachable": "无法连接预订系统。请稍后重试或致电我们。",
   "sito.errori.invalid_category": "该车辆已不可用。请选择其他车辆。",
+  "sito.errori.invalid_insurance": "该保障已不可用：请返回“保障”步骤选择其他保障。",
+  "sito.errori.protection_required": "在线预订必须选择一项保障。如果看不到任何保障，请致电或写信给我们：我们为您完成预订。",
   "sito.errori.hold_expired": "支付时间已过：请重新预订。",
   "sito.esito.titolo": "预订结果",
   "sito.esito.link_non_valido": "链接无效",

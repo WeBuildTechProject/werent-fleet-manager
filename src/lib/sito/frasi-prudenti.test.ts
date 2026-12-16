@@ -7,6 +7,7 @@ import { describe, expect, it } from "vitest";
 
 import * as gruppi from "@/i18n/gruppi";
 import { CONSENSO_MARKETING_ATTIVO, consensoDaMandare, dichiarazioneMostrata, mostraConsensoProfilo } from "./consenso-marketing";
+import { chiaveErrore, franchigiaPerCliente } from "./prenotazione";
 import { APPROVATI_IL, daApprovare, type Approvazioni, type TestoDelSito } from "./approvazioni";
 
 const SRC = path.resolve(import.meta.dirname, "../..");
@@ -57,7 +58,15 @@ describe("frasi non confermate", () => {
     }
   });
 
-  it("franchigia: la nota interna del tariffario non si usa in nessuna pagina", () => {
+  it("franchigia: mai la nota interna; dalla 1.0.271 il testo per il cliente, se c'è", () => {
+    const cat = { categoryId: "c", dailyPriceCents: 0, depositCents: null };
+    const interna = "2.000 € (fascia 2: 3.500 €)";
+    expect(franchigiaPerCliente({ deductibleNote: interna, byCategory: [cat] })).toBeNull();
+    expect(franchigiaPerCliente({ deductibleNote: interna })).toBeNull();
+    expect(franchigiaPerCliente({ deductibleNote: " Fino a 500 euro ", byCategory: [{ ...cat, damageVehicleValue: false }] })).toBe("Fino a 500 euro");
+    for (const vuoto of [null, " "]) expect(franchigiaPerCliente({ deductibleNote: vuoto, byCategory: [{ ...cat, damageVehicleValue: true }] })).toBeNull();
+    // Rifiuti della 1.0.271: hanno il loro testo, non «qualcosa non ha funzionato».
+    for (const c of ["invalid_insurance", "protection_required"]) expect(chiaveErrore(c)).toBe(`sito.errori.${c}`);
     for (const f of ["routes/{-$lang}/prenota.$passo.tsx", "components/booking/prenota-werent-page.tsx"]) expect(leggi(f), f).not.toContain("deductibleNote");
   });
 });

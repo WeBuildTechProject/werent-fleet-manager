@@ -120,15 +120,17 @@ export type WProtection = {
   excludedDamages?: string[];
   /**
    * Per categoria: prezzo al giorno e cauzione che il cliente vede prima di scegliere (gestionale 17.2). Arrivano anche
-   * `damageDeductibleCents` e `theftDeductibleCents`, ma qui non ci sono apposta: per Smart e All Inclusive valgono come
-   * per Basic (16/12/2026). Non c'è nemmeno `deductibleNote`: è una nota interna del tariffario («fascia 2»), non per il
-   * cliente. La franchigia si dice in sede finché il gestionale non manda un testo per il cliente.
+   * `damageDeductibleCents` e `theftDeductibleCents`, ma qui non ci sono apposta: prima della 1.0.271 per Smart e All
+   * Inclusive valgono come per Basic (16/12/2026). `damageVehicleValue` c'è solo dalla 1.0.271: vedi `franchigiaPerCliente`.
    */
   byCategory?: {
     categoryId: string;
     dailyPriceCents: number;
     depositCents: number | null;
+    damageVehicleValue?: boolean;
   }[];
+  /** Dalla 1.0.271 testo per il cliente nella lingua chiesta; prima nota interna: si legge solo con `franchigiaPerCliente`. */
+  deductibleNote?: string | null;
 };
 export type WRules = {
   driverAgeMin: number;

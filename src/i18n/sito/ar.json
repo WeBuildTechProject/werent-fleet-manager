@@ -150,6 +150,8 @@
   "sito.errori.not_configured": "الحجز عبر الإنترنت غير متاح حاليًا. اتصل بنا أو راسلنا.",
   "sito.errori.unreachable": "لا يمكننا الوصول إلى نظام الحجز. حاول مرة أخرى بعد قليل أو اتصل بنا.",
   "sito.errori.invalid_category": "هذه السيارة لم تعد متاحة. اختر سيارة أخرى.",
+  "sito.errori.invalid_insurance": "لم تعد هذه الحماية متاحة: ارجع إلى خطوة «الحماية» واختر حماية أخرى.",
+  "sito.errori.protection_required": "الحجز عبر الإنترنت يتطلب حماية. إذا لم ترَ أي حماية، اتصل بنا أو راسلنا: نكمل الحجز نيابة عنك.",
   "sito.errori.hold_expired": "انتهت مهلة الدفع: أعد الحجز.",
   "sito.esito.titolo": "نتيجة الحجز",
   "sito.esito.link_non_valido": "رابط غير صالح",

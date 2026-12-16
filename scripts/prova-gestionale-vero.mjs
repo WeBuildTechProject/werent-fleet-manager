@@ -188,14 +188,16 @@ async function prova() {
       const limiti = await page.locator(".extra-riga").nth(limitato).locator(".extra-riga__limite").allInnerTexts();
       atteso(limiti.length === (nuova ? 2 : 1) && cent(limiti.at(-1) ?? "") === 9000 && (!nuova || limiti[0].includes("3")), n(`limiti dell'extra: ${limiti.join(" / ")}`));
 
-      /* protezioni: la franchigia si dice in sede, né importi né la nota interna del tariffario */
+      /* protezioni: franchigia in sede, mai la nota interna del tariffario; dalla 1.0.271 il testo per il cliente, se c'è */
       await vai(passo("protezione", g(0), g(2), `&cat=${economy.id}`));
       const schede = await page.locator(".prot").all();
       atteso(schede.length === cfg.protections.length, n(`${schede.length} protezioni invece di ${cfg.protections.length}`));
       for (const [i, p] of cfg.protections.entries()) {
         const voci = await schede[i].locator(".prot__cifre dt").count();
         const testo = riga(await schede[i].locator(".prot__franchigia").innerText());
-        atteso(voci <= 1 && !/\d/.test(testo) && !(p.deductibleNote && riga(await schede[i].innerText()).includes(riga(p.deductibleNote))), n(`franchigia di ${p.name}: ${voci} importi, «${testo}»`));
+        const cliente = p.byCategory?.some((c) => "damageVehicleValue" in c);
+        const mostrata = Boolean(p.deductibleNote) && riga(await schede[i].innerText()).includes(riga(p.deductibleNote));
+        atteso(voci <= 1 && mostrata === Boolean(cliente && p.deductibleNote) && (mostrata || !/\d/.test(testo)), n(`franchigia di ${p.name}: ${voci} importi, «${testo}»`));
       }
       await foto("protezioni");
       await vai(passo("auto", st.chiusura, new Date(Date.parse(st.chiusura) + 3 * 864e5).toISOString().slice(0, 10)));
@@ -361,9 +363,23 @@ async function prova() {
         const broker = riga(await motivo.innerText());
         atteso(broker !== iniziata && (await gestisci.locator("button").count()) === 0, n(`broker: «${broker}»`));
         await sql(`update reservations set source = '${prima[0].origine}' where code = '${prenotazione.code}'`);
+        // (1.0.270) Un altro invio sta già annullando: avviso al posto del bottone, poi la pagina trova da sola l'esito.
+        const segno = `annullo-sito:' || (select id from reservations where code = '${prenotazione.code}')`;
+        await sql(`insert into jobs (kind, idempotency_key, payload, status, locked_at, max_attempts) values ('annullo_sito', '${segno}, '{}', 'in_corso', now(), 5)`);
+        await vai(dove);
+        await gestisci.locator("button.btn--contorno").last().click();
+        await gestisci.locator(".btn--scuro").click();
+        await gestisci.locator(".annullo-in-corso").waitFor({ timeout: 20_000 });
+        atteso((await gestisci.locator("button").count()) === 0, n("annullo già in corso: il bottone c'è ancora"));
+        await foto("annullo-in-corso");
+        await sql(`delete from jobs where idempotency_key = '${segno}`);
       }
       const annullata = await api("POST", `/bookings/${prenotazione.code}/cancel`, { t: prenotazione.t });
       atteso(annullata.booking?.state === "annullata", n(`annullo non riuscito: ${JSON.stringify(annullata).slice(0, 200)}`));
+      if (nuova) {
+        await page.locator(".annullo-in-corso").waitFor({ state: "detached", timeout: 20_000 });
+        await foto("annullo-finito");
+      }
       await vai(`/checkin/${prenotazione.code}?t=${prenotazione.t}`);
       atteso((await page.locator("form.checkin-modulo, .checkin-conducente button, .doc-slot input").count()) === 0, n("check-in ancora aperto dopo l'annullo"));
 

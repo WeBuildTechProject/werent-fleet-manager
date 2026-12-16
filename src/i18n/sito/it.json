@@ -150,6 +150,8 @@
   "sito.errori.not_configured": "La prenotazione online non è disponibile in questo momento. Chiamaci o scrivici.",
   "sito.errori.unreachable": "Non riusciamo a raggiungere il sistema di prenotazione. Riprova tra poco oppure chiamaci.",
   "sito.errori.invalid_category": "Questa auto non è più disponibile. Scegline un'altra.",
+  "sito.errori.invalid_insurance": "Questa protezione non è più disponibile: torna al passo Protezione e scegline un'altra.",
+  "sito.errori.protection_required": "Online si prenota solo con una protezione. Se non ne vedi nessuna, chiamaci o scrivici: completiamo noi la prenotazione.",
   "sito.errori.hold_expired": "Il tempo per il pagamento è scaduto: rifai la prenotazione.",
   "sito.esito.titolo": "Esito della prenotazione",
   "sito.esito.link_non_valido": "Link non valido",

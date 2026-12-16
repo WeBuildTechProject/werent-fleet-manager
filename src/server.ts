@@ -11,6 +11,7 @@ import {
   rispostaRobots,
 } from "./lib/anteprima";
 import { consumeLastCapturedError } from "./lib/error-capture";
+import { conLimite } from "./lib/limite-corpo";
 import { percorsoPrivato } from "./lib/percorsi-privati";
 import { INTESTAZIONE_NONCE, nuovoNonce } from "./lib/nonce";
 import { creaSitemap } from "./lib/sitemap";
@@ -209,10 +210,16 @@ function isH3SwallowedErrorBody(body: string): boolean {
 }
 
 export default {
-  async fetch(request: Request, env: unknown, ctx: unknown) {
+  async fetch(richiesta: Request, env: unknown, ctx: unknown) {
+    let request = richiesta;
     try {
       const redirect = canonicalRedirect(request);
       if (redirect) return redirect;
+
+      // Corpi troppo grandi: 413 prima di leggerli e validarli (src/lib/limite-corpo.ts).
+      const misurata = await conLimite(request);
+      if (!misurata.ok) return withSecurityHeaders(misurata.risposta, request, env);
+      request = misurata.request;
 
       // robots.txt prima del cancello: anche chi non entra nell'anteprima deve leggere «Disallow: /».
       if (new URL(request.url).pathname === "/robots.txt") {
