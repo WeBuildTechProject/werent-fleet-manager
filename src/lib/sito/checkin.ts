@@ -136,10 +136,19 @@ export function cosaRifare(prima: Pick<CheckinStato, "steps">, dopo: Pick<Checki
 /**
  * Posto rimasto vuoto dopo un salvataggio: il gestionale non tiene la stessa persona in due posti, quindi chi scrive il
  * conducente principale anche come aggiuntivo lo sposta e il principale sparisce senza avviso (prova col gestionale vero,
- * 16/12/2026). Torna il posto da riempire, o null.
+ * 16/12/2026). Torna il posto rimasto vuoto, o null.
  */
 export function postoLiberato(prima: Pick<CheckinStato, "drivers">, dopo: Pick<CheckinStato, "drivers">): number | null {
   return prima.drivers.find((d) => !dopo.drivers.some((x) => x.n === d.n))?.n ?? null;
+}
+
+/**
+ * Avviso dopo che un posto si è liberato: manca il conducente principale, e va reinserito, oppure il doppione era un
+ * aggiuntivo e non c'è niente da rifare. Null quando il posto è di nuovo pieno.
+ */
+export function avvisoPosto(liberato: number | null, st: Pick<CheckinStato, "drivers">): "manca_principale" | "doppione" | null {
+  if (liberato === null || st.drivers.some((d) => d.n === liberato)) return null;
+  return liberato === 1 ? "manca_principale" : "doppione";
 }
 
 /** Passo da mostrare: il primo non fatto. Senza condizioni pubblicate (`terms` null) l'accettazione si fa al banco. */

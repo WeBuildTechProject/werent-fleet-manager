@@ -734,6 +734,7 @@
   "sito.checkin.rifai_foto": "Has cambiado un documento: necesitamos de nuevo sus dos fotos, anverso y reverso.",
   "sito.checkin.rifai_firma": "Los datos de los conductores han cambiado: lee y acepta de nuevo las condiciones.",
   "sito.checkin.stessa_persona": "La misma persona solo puede figurar una vez: ahora falta «{posto}». Introduce de nuevo sus datos.",
+  "sito.checkin.doppione": "El mismo conductor figuraba dos veces: lo hemos dejado una sola vez.",
   "sito.vetrina.orari_t": "Horario de la sede",
   "sito.vetrina.orari_p": "En la búsqueda ves el horario de cada sede. Fuera de horario, donde es posible, el suplemento ya está en el total.",
   "sito.mensile.mezzi_sotto": "Las categorías de nuestra flota. Elige la que necesitas: la cuota la encuentras en el presupuesto.",

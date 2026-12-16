@@ -32,6 +32,7 @@ import {
   gettoneCheckin,
   giaSalvato,
   cosaRifare,
+  avvisoPosto,
   postoLiberato,
   passoAttivo,
   type CheckinConducente,
@@ -169,6 +170,7 @@ function Checkin({ numero, gettone }: { numero: string; gettone: string }) {
   // Senza condizioni pubblicate l'accettazione non si fa dal sito.
   const firmaAlBanco = !st.terms && !st.signature;
 
+  const avviso = avvisoPosto(spostato, st);
   return (
     <>
       {/* Una rilettura andata male non toglie i moduli: resta l'ultimo stato valido, con l'errore qui sopra. */}
@@ -231,10 +233,15 @@ function Checkin({ numero, gettone }: { numero: string; gettone: string }) {
           </p>
         </div>
       ) : null}
-      {spostato !== null && !st.drivers.some((d) => d.n === spostato) ? (
+      {avviso === "manca_principale" ? (
         <div className="avviso-riga avviso-riga--errore" role="alert">
           <Icona nome="info" />
-          <p>{t("sito.checkin.stessa_persona", { posto: spostato === 1 ? t("sito.checkin.principale") : t("sito.checkin.aggiuntivo", { n: spostato - 1 }) })}</p>
+          <p>{t("sito.checkin.stessa_persona", { posto: t("sito.checkin.principale") })}</p>
+        </div>
+      ) : avviso === "doppione" ? (
+        <div className="avviso-riga" role="status">
+          <Icona nome="info" />
+          <p>{t("sito.checkin.doppione")}</p>
         </div>
       ) : null}
       <Conducenti st={st} numero={numero} gettone={gettone} aggiorna={aggiorna} />

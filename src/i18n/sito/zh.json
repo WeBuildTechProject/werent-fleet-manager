@@ -734,6 +734,7 @@
   "sito.checkin.rifai_foto": "您更改了一份证件：请重新上传该证件的正反两面照片。",
   "sito.checkin.rifai_firma": "驾驶人信息已更改：请重新阅读并接受条款。",
   "sito.checkin.stessa_persona": "同一个人只能填写一次：现在缺少“{posto}”。请重新填写其信息。",
+  "sito.checkin.doppione": "同一位驾驶员填写了两次：我们只保留了一次。",
   "sito.vetrina.orari_t": "门店营业时间",
   "sito.vetrina.orari_p": "搜索时可查看各门店营业时间。如可在营业时间外办理，附加费已计入总价。",
   "sito.mensile.mezzi_sotto": "我们车队的各类车型。选择您需要的类别，月租金将在报价中列明。",

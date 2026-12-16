@@ -2,7 +2,7 @@
 // con il gestionale finto non si vedevano. Dati inventati.
 import { describe, expect, it } from "vitest";
 
-import { postoLiberato, type CheckinStato } from "./checkin";
+import { avvisoPosto, postoLiberato, type CheckinStato } from "./checkin";
 import { dataLunga, euro, numero } from "./formati";
 import { motivoComune, nomeModelli, prezzoExtra } from "./prenotazione";
 import { nomeRiga } from "./righe";
@@ -64,5 +64,11 @@ describe("prova con il gestionale vero", () => {
     expect(postoLiberato(st(1), st(2))).toBe(1);
     expect(postoLiberato(st(1), st(1, 2))).toBeNull();
     expect(postoLiberato(st(), st(1))).toBeNull();
+    // Rosso solo se manca il principale; un aggiuntivo doppione è una nota e non c'è niente da reinserire.
+    expect(avvisoPosto(postoLiberato(st(1), st(2)), st(2))).toBe("manca_principale");
+    expect(avvisoPosto(postoLiberato(st(1, 2), st(1)), st(1))).toBe("doppione");
+    expect(avvisoPosto(postoLiberato(st(1, 2, 3), st(1, 3)), st(1, 3))).toBe("doppione");
+    expect(avvisoPosto(1, st(1, 2))).toBeNull();
+    expect(avvisoPosto(null, st(1))).toBeNull();
   });
 });

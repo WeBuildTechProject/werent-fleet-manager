@@ -734,6 +734,7 @@
   "sito.checkin.rifai_foto": "You changed a document: we need its two photos again, front and back.",
   "sito.checkin.rifai_firma": "The drivers' details have changed: please read and accept the conditions again.",
   "sito.checkin.stessa_persona": "The same person can only be entered once: “{posto}” is now missing. Please enter those details again.",
+  "sito.checkin.doppione": "The same driver was entered twice: we have kept them only once.",
   "sito.vetrina.orari_t": "Branch hours",
   "sito.vetrina.orari_p": "The search shows each branch's hours. Out of hours, where available, any surcharge is already in the total.",
   "sito.mensile.mezzi_sotto": "The categories in our fleet. Choose the one you need: the monthly price is in your quote.",

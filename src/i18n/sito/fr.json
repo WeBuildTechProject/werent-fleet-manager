@@ -734,6 +734,7 @@
   "sito.checkin.rifai_foto": "Vous avez modifié un document : il nous faut à nouveau ses deux photos, recto et verso.",
   "sito.checkin.rifai_firma": "Les données des conducteurs ont changé : lisez et acceptez à nouveau les conditions.",
   "sito.checkin.stessa_persona": "La même personne ne peut figurer qu'une fois : il manque maintenant « {posto} ». Saisissez à nouveau ses données.",
+  "sito.checkin.doppione": "Le même conducteur figurait deux fois : nous ne l'avons gardé qu'une seule fois.",
   "sito.vetrina.orari_t": "Horaires de l'agence",
   "sito.vetrina.orari_p": "La recherche affiche les horaires de chaque agence. Hors horaires, lorsque c'est possible, le supplément est déjà compris dans le total.",
   "sito.mensile.mezzi_sotto": "Les catégories de notre flotte. Choisissez celle qu'il vous faut : le loyer figure dans le devis.",

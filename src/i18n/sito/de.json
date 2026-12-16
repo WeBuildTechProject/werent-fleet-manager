@@ -734,6 +734,7 @@
   "sito.checkin.rifai_foto": "Sie haben ein Dokument geändert: Wir brauchen seine beiden Fotos noch einmal, Vorder- und Rückseite.",
   "sito.checkin.rifai_firma": "Die Fahrerdaten haben sich geändert: Bitte lesen und akzeptieren Sie die Bedingungen noch einmal.",
   "sito.checkin.stessa_persona": "Dieselbe Person kann nur einmal eingetragen werden: „{posto}“ fehlt jetzt. Bitte geben Sie diese Daten noch einmal ein.",
+  "sito.checkin.doppione": "Derselbe Fahrer war zweimal eingetragen: Wir haben ihn nur einmal übernommen.",
   "sito.vetrina.orari_t": "Öffnungszeiten der Station",
   "sito.vetrina.orari_p": "In der Suche sehen Sie die Zeiten jeder Station. Außerhalb der Zeiten ist ein Zuschlag, wo möglich, bereits im Gesamtpreis enthalten.",
   "sito.mensile.mezzi_sotto": "Die Kategorien unserer Flotte. Wählen Sie die passende: Den Monatspreis finden Sie im Angebot.",

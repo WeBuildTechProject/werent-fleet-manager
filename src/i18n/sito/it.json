@@ -734,6 +734,7 @@
   "sito.checkin.rifai_foto": "Hai cambiato un documento: servono di nuovo le sue due foto, fronte e retro.",
   "sito.checkin.rifai_firma": "I dati dei conducenti sono cambiati: leggi e accetta di nuovo le condizioni.",
   "sito.checkin.stessa_persona": "La stessa persona può stare in un posto solo: ora manca «{posto}». Inserisci di nuovo i suoi dati.",
+  "sito.checkin.doppione": "Lo stesso conducente era scritto due volte: l'abbiamo tenuto una volta sola.",
   "sito.vetrina.orari_t": "Orari della sede",
   "sito.vetrina.orari_p": "Nella ricerca vedi gli orari di ogni sede. Fuori orario, dove è possibile, il supplemento è già nel totale.",
   "sito.mensile.mezzi_sotto": "Le categorie della nostra flotta. Scegli quella che ti serve: il canone lo trovi nel preventivo.",
