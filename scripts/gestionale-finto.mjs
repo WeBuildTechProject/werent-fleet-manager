@@ -11,6 +11,7 @@
 //   POST /__prova/config  {...}                  cambia il comportamento, per esempio:
 //        {"online": false}                       prenotazioni online spente
 //        {"sedi": {"OLB": {"closedDays": ["2027-01-20"]}}}  (16/12/2026) campi delle sedi cambiati solo in /config
+//        {"categoriaNuova": true}                (16/12/2026) la pagina della prenotazione riceve una categoria senza foto
 //        {"esito": "rimborsata"}                 esito del pagamento finto (confermata | rimborsata | non_riuscita)
 //        {"siteTest": true}                      chiave di prova dell'anteprima: codici PROVA-…
 //        {"turnstile": "1x00000000000000000000AA"}  chiave pubblica di prova di Cloudflare: il gettone finto
@@ -140,7 +141,7 @@ const areaIniziale = () => ({
   checkin: new Map(),
 });
 
-const iniziale = () => ({ sedi: null, ultimaAuto: false, chiusuraIncerta: false, funzioni: null, soccorso: null, segnalazioni: [], cambi: new Map(), cambioProblema: null, cambioPieno: false, ritardo: {}, motivo: "Esaurita per queste date", motivoCodice: null, motivoTutte: false, prima269: false, annulloBlocco: null, franchigie271: false, senzaProtezioni: false, annulloInCorso: 0, inAnnullo: new Set(), annullate: new Set(), etaCategoria: null, righeConCodice: false, passkey: false, condizioni: true, versioneCondizioni: "0.9-prova", caricamentiMax: 20, caricati: [], codiciMandati: [], online: true, esito: "confermata", siteTest: false, turnstile: null, errori: {}, anteprimaAttivo: true, legali: true, recensioni: { summaries: [], reviews: [] }, richiesteGiu: false, linkScaduto: false, bookings: [], calls: [], ricerche: [], richieste: [], accessi: [], counter: 0, contaRichieste: 0 });
+const iniziale = () => ({ sedi: null, categoriaNuova: false, ultimaAuto: false, chiusuraIncerta: false, funzioni: null, soccorso: null, segnalazioni: [], cambi: new Map(), cambioProblema: null, cambioPieno: false, ritardo: {}, motivo: "Esaurita per queste date", motivoCodice: null, motivoTutte: false, prima269: false, annulloBlocco: null, franchigie271: false, senzaProtezioni: false, annulloInCorso: 0, inAnnullo: new Set(), annullate: new Set(), etaCategoria: null, righeConCodice: false, passkey: false, condizioni: true, versioneCondizioni: "0.9-prova", caricamentiMax: 20, caricati: [], codiciMandati: [], online: true, esito: "confermata", siteTest: false, turnstile: null, errori: {}, anteprimaAttivo: true, legali: true, recensioni: { summaries: [], reviews: [] }, richiesteGiu: false, linkScaduto: false, bookings: [], calls: [], ricerche: [], richieste: [], accessi: [], counter: 0, contaRichieste: 0 });
 
 // (P8) Area riservata di prova: un solo cliente inventato, con due noleggi e una fattura inventati.
 const CLIENTE_AREA = { email: "cliente.prova@example.test", name: "Cliente Di Prova" };
@@ -753,7 +754,7 @@ createServer(async (req, res) => {
     const view = {
       code: h.code, state: h.annullata ? "annullata" : "confermata", status: h.annullata ? "annullata" : "confermata",
       customer: { firstName: b.customer?.firstName ?? null, lastName: b.customer?.lastName ?? null, email: b.customer?.email ?? null },
-      category: { code: c.code, name: c.name, exampleModels: c.exampleModels },
+      category: { code: state.categoriaNuova ? "NUOVA_PROVA" : c.code, name: c.name, exampleModels: c.exampleModels },
       pickup: { at: b.pickupAt, branch: sede(b.pickupBranchId), afterHours: false },
       return: { at: b.returnAt, branch: sede(b.returnBranchId), afterHours: false },
       protection: null, lines: state.righeConCodice ? q.lines : q.lines.map(({ code: _code, ...l }) => l),
