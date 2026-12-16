@@ -8,7 +8,7 @@ import { expect, it } from "vitest";
 const parole = (elenco: string) => new RegExp(`(^|[^\\p{L}-])(${elenco})(?!\\p{L})`, "iu");
 const DEL_TU = {
   de: parole(
-    "du|dir|dich|dein|deine[mnrs]?|prüfe|versuche es|fordere|kontaktiere|erledige|bringe?|gib|lies|sieh|wähle|melde|speichere",
+    "du|dir|dich|dein|deine[mnrs]?|prüfe|versuche es|fordere|kontaktiere|erledige|bringe?|gib|lies|sieh|wähle|melde|speichere|bereite",
   ),
   pt: parole(
     "tu|ti|contigo|teus?|tuas?|tens|podes|queres|quiseres|pedires|precisas|usas|encontras|assinas|insere|escreve|escreve-nos|diz-nos|contacta-nos|tenta|recarrega|\\p{L}+-te",

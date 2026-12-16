@@ -6,7 +6,7 @@
  */
 import { z } from "zod";
 
-import type { WBranch, WCategory, WConfig, WOrario, WSearchRow } from "@/lib/werent-booking.functions";
+import type { WBranch, WCategory, WConfig, WExtra, WOrario, WSearchRow } from "@/lib/werent-booking.functions";
 
 /* ------------------------------------------------------------------ stato della ricerca nell'indirizzo */
 
@@ -286,7 +286,33 @@ export const ERRORI_CON_TESTO = [
   "too_many_attempts",
 ] as const;
 
+/* ------------------------------------------------------------------ annullo */
+
+/**
+ * (gestionale 1.0.269) Perché la prenotazione non si annulla online: chiave del testo, o null se non c'è niente da dire
+ * (annullo possibile, gestionale più vecchio senza `reason`, prenotazione da pagare o già finita).
+ */
+export function percheNonAnnulla(motivo: string | null | undefined, stato: string): string | null {
+  if (!motivo || ["in_attesa_pagamento", "annullata", "chiusa", "no_show"].includes(stato)) return null;
+  return `sito.gestisci.no_annullo.${["iniziata", "consegnata", "broker"].includes(motivo) ? motivo : "stato"}`;
+}
+
 /* ------------------------------------------------------------------ extra */
+
+/**
+ * Limiti del prezzo di un extra a giorno, da dire accanto al prezzo: senza, «7 € al giorno» e un totale diverso da 7 € per i
+ * giorni sembrano un errore. I conti li fa sempre il gestionale.
+ */
+export function limitiExtra(x: Pick<WExtra, "pricing" | "maxPerRentalCents" | "minChargeDays" | "maxChargeDays">): { chiave: string; giorni?: number; centesimi?: number }[] {
+  if (x.pricing !== "giorno") return [];
+  const min = x.minChargeDays ?? 0;
+  const max = x.maxChargeDays ?? 0;
+  return [
+    ...(min > 1 ? [{ chiave: "sito.prenota.extra_min", giorni: min }] : []),
+    ...(max > 0 ? [{ chiave: "sito.prenota.extra_max", giorni: max }] : []),
+    ...((x.maxPerRentalCents ?? 0) > 0 ? [{ chiave: "sito.prenota.extra_tetto", centesimi: x.maxPerRentalCents! }] : []),
+  ];
+}
 
 /**
  * Quantità massima per extra: dal gestionale (`maxQuantity`, 1.0.257), mai oltre 5 (il massimo che l'API accetta).
@@ -344,6 +370,36 @@ const MOTIVI_SENZA_VALORI = ["not_available", "price_unavailable", "branch_close
  * riconoscono quelle del gestionale, le altre diventano un «Non disponibile» senza dire perché (mai «esaurita» se il
  * motivo è un altro). Un codice che non si conosce vuol dire «contattaci», come chiede il contratto.
  */
+/**
+ * Prezzo di un extra per la categoria scelta: le categorie della seconda fascia pagano `priceTier2Cents`, se c'è. È lo
+ * stesso prezzo che il gestionale mette nel preventivo (pricing.ts).
+ */
+export function prezzoExtra(x: Pick<WExtra, "priceCents" | "priceTier2Cents">, categoria: Pick<WCategory, "protectionTier"> | null): number {
+  return categoria?.protectionTier === 2 ? (x.priceTier2Cents ?? x.priceCents) : x.priceCents;
+}
+
+/** Modelli di esempio senza «o similare»: lo staff lo scrive in italiano nel gestionale, la pagina lo dice nella sua lingua. */
+export function nomeModelli(modelli: string | null | undefined, simile: string): string | null {
+  const m = modelli?.trim().replace(/\s+(?:o|or)\s+simil(?:e|i|are|ari|ar)\.?$/i, "");
+  return m ? `${m} ${simile}`.trim() : null;
+}
+
+/** Motivi che riguardano le date e la sede, non la singola auto: valgono per tutto l'elenco. */
+const MOTIVI_DEL_VIAGGIO = ["branch_closed_day", "branch_closed_season", "after_hours_not_available", "after_hours_slot"];
+
+/**
+ * Nessuna auto disponibile: il motivo da dire al posto di «prova con date vicine», se è uno solo (sede chiusa, fuori orario,
+ * durata minima). Tutte esaurite, o motivi diversi da un'auto all'altra: null, resta il testo generale.
+ */
+export function motivoComune(righe: readonly Pick<WSearchRow, "reason" | "reasonCode" | "reasonValue" | "reasonLeg">[]): { chiave: string; valori?: Record<string, number> } | null {
+  const viaggio = righe.find((x) => MOTIVI_DEL_VIAGGIO.includes(x.reasonCode ?? ""));
+  if (viaggio) return motivoNonDisponibile(viaggio);
+  const motivi = righe.map((x) => motivoNonDisponibile(x));
+  const primo = motivi[0];
+  if (!primo || primo.chiave === "sito.errori.not_available" || primo.chiave === "sito.motivo.non_disponibile") return null;
+  return motivi.every((m) => m.chiave === primo.chiave && m.valori?.["n"] === primo.valori?.["n"]) ? primo : null;
+}
+
 export function motivoNonDisponibile(
   riga: Pick<WSearchRow, "reason" | "reasonCode" | "reasonValue" | "reasonLeg"> | undefined,
   minDriverAge?: number | null,

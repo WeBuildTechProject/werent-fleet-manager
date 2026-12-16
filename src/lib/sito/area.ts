@@ -12,6 +12,7 @@
  * Il vecchio accesso con il link per email (`/member/access`, `/member/activate`) resta per i link già mandati
  * (`/area-riservata?accesso=` e il benvenuto `?attiva=`).
  */
+import { consensoDaMandare } from "@/lib/sito/consenso-marketing";
 import { createServerFn, createServerOnlyFn } from "@tanstack/react-start";
 import { deleteCookie, getCookie, setCookie } from "@tanstack/react-start/server";
 import { z } from "zod";
@@ -115,6 +116,9 @@ export const ERRORI_AREA = [
   "driver_troppo_anziano",
   "driver_patente_scaduta",
   "driver_documento_scaduto",
+  // (gestionale 1.0.269) Persona già in un altro posto; età minima della categoria.
+  "driver_duplicate",
+  "driver_age_category",
   "invalid_driver",
   // (gestionale 1.0.264) Segnalazioni con foto.
   "reports_unavailable",
@@ -158,7 +162,7 @@ export function codiceErroreCaricamento(codice: string | null | undefined, statu
   return codiceErrore(codice, status);
 }
 
-export type EsitoArea<T> = { ok: true; data: T } | { ok: false; code: CodiceErrore };
+export type EsitoArea<T> = { ok: true; data: T } | { ok: false; code: CodiceErrore; n?: number };
 
 const daErrore = (e: unknown): { ok: false; code: CodiceErrore } => {
   if (e instanceof WerentApiError) return { ok: false, code: codiceErrore(e.code, e.status) };
@@ -447,7 +451,7 @@ export const areaRegistrati = createServerFn({ method: "POST" })
         lastName: z.string().trim().min(1).max(80),
         lang: z.enum(CODICI_LINGUA).default("it"),
         acceptPrivacy: z.literal(true),
-        marketingConsent: z.boolean().default(false),
+        marketingConsent: z.boolean().default(false).transform((v) => consensoDaMandare(v)),
         turnstileToken: gettoneTurnstile,
         website: trappola,
       })
@@ -520,10 +524,17 @@ export const schemaProfilo = z
   .strict();
 export type ModificaProfilo = z.input<typeof schemaProfilo>;
 
+/** Con l'interruttore spento il consenso si può solo togliere. */
+function senzaNuovoConsenso(data: z.output<typeof schemaProfilo>) {
+  if (!data.marketingConsent || consensoDaMandare(true)) return data;
+  const { marketingConsent: _tolto, ...resto } = data;
+  return resto;
+}
+
 export const areaProfiloSalva = createServerFn({ method: "POST" })
   .inputValidator((input: unknown) => schemaProfilo.parse(input))
   .handler(async ({ data }) =>
-    conSessione(async (token) => pulisciProfilo(await werentApi<Record<string, unknown>>("PATCH", "/member/profilo", data, { "x-member-token": token }))),
+    conSessione(async (token) => pulisciProfilo(await werentApi<Record<string, unknown>>("PATCH", "/member/profilo", senzaNuovoConsenso(data), { "x-member-token": token }))),
   );
 
 /* ------------------------------------------------------------------ 6. documenti */

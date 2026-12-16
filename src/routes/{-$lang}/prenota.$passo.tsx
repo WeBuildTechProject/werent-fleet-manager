@@ -35,6 +35,7 @@ import { CHIAVI_PRENOTA } from "@/i18n/gruppi";
 import { linguaDaParametro } from "@/i18n/lingue";
 import { creaTraduttore } from "@/i18n/risolvi";
 import { headPagina } from "@/i18n/seo-lingue";
+import { CONSENSO_MARKETING_ATTIVO } from "@/lib/sito/consenso-marketing";
 import { caricaConfig, prenotabileOnline, ricordaConfig } from "@/lib/sito/config";
 import { datiPrenota } from "@/lib/sito/dati-prenota";
 import { euro } from "@/lib/sito/formati";
@@ -48,7 +49,10 @@ import {
   leggiRicerca,
   perTipo,
   viaggioDa,
+  limitiExtra,
   massimoExtra,
+  motivoComune,
+  prezzoExtra,
   type Passo,
   type Ricerca as StatoRicerca,
   hrefTelefono,
@@ -334,7 +338,10 @@ function Contenuto({
   const erroreQuote = preventivo.error as { code?: string; message?: string } | null;
   const testoErroreQuote = erroreQuote
     ? testoErrore(erroreQuote.code ?? "error", erroreQuote.message, valoriErrore)
-    : null;
+    : // Il gestionale dà il prezzo anche di un'auto esaurita (available: false): senza dirlo il bottone resta spento e basta.
+      preventivo.data && !preventivo.data.available
+      ? t("sito.errori.not_available")
+      : null;
   const totale = preventivo.data?.quote.totalCents ?? null;
 
   const tel = viaggio.ritiro.phone;
@@ -410,6 +417,7 @@ function Contenuto({
           <div className="due-colonne">
             <PassoExtra
               config={config}
+              categoria={categoria!}
               extra={extra}
               onCambia={(nuovi) => vai("extra", { extra: extraInTesto(nuovi) }, true)}
               onContinua={() => vai("dati")}
@@ -434,6 +442,7 @@ function Contenuto({
                 vai("dati", { codice: c || undefined }, true);
               }}
               valoriErrore={valoriErrore}
+              hrefAuto={href("auto")}
             />
             <aside>{riepilogo}</aside>
           </div>
@@ -525,6 +534,8 @@ function PassoAuto({
       return ordine === "prezzo" ? pa - pb : pb - pa;
     });
   const disponibili = categorie.filter((c) => righe.get(c.id)?.available);
+  // Sede chiusa, fuori orario, durata minima: si dice il perché, non solo «prova con date vicine».
+  const comune = disponibili.length ? null : motivoComune(categorie.flatMap((c) => righe.get(c.id) ?? []));
   const conAutomatico = categorie.filter((c) => automatico(c) && righe.has(c.id)).length;
   const errore = ricerca.error as { code?: string; message?: string } | null;
 
@@ -587,7 +598,7 @@ function PassoAuto({
               ? t("paginaAuto.nessun_furgone_disponibile")
               : t("paginaAuto.nessuna_auto_disponibile")}
           </h2>
-          <p>{t("paginaAuto.prova_con_date_vicine_oppure")}</p>
+          <p>{comune ? t(comune.chiave, comune.valori) : t("paginaAuto.prova_con_date_vicine_oppure")}</p>
           <a className="btn btn--primario" href={hrefRicerca}>
             {t("paginaAuto.cambia_date")}
           </a>
@@ -679,8 +690,6 @@ function PassoProtezione({
     return {
       p,
       giorno: perCat?.dailyPriceCents ?? p.dailyPriceCents,
-      danni: perCat?.damageDeductibleCents ?? null,
-      furto: perCat?.theftDeductibleCents ?? null,
       cauzione:
         perCat?.depositCents ?? p.depositByCategory[categoria.id] ?? categoria.depositCents ?? null,
     };
@@ -698,7 +707,7 @@ function PassoProtezione({
       <fieldset style={{ border: 0, padding: 0, margin: 0 }}>
         <legend className="sr">{t("paginaProtezione.scegli_la_protezione")}</legend>
         <div className={`protezioni${voci.length > 2 ? " protezioni--molte" : ""}`}>
-          {voci.map(({ p, giorno, danni, furto, cauzione }) => (
+          {voci.map(({ p, giorno, cauzione }) => (
             <label key={p.id} className="prot">
               <input
                 type="radio"
@@ -736,18 +745,6 @@ function PassoProtezione({
               <span className="prot__corpo">
                 {p.description ? <p>{p.description}</p> : null}
                 <dl className="prot__cifre">
-                  {danni != null ? (
-                    <>
-                      <dt>{t("paginaProtezione.franchigia_danni")}</dt>
-                      <dd>{euro(danni, info.locale)}</dd>
-                    </>
-                  ) : null}
-                  {furto != null ? (
-                    <>
-                      <dt>{t("paginaProtezione.furto_e_incendio")}</dt>
-                      <dd>{euro(furto, info.locale)}</dd>
-                    </>
-                  ) : null}
                   {cauzione != null ? (
                     <>
                       <dt>{t("paginaProtezione.cauzione")}</dt>
@@ -770,7 +767,11 @@ function PassoProtezione({
                     {t("sito.prenota.esclusi")}: {p.excludedDamages.join(", ")}
                   </p>
                 ) : null}
-                {p.deductibleNote ? <p className="nota-piccola">{p.deductibleNote}</p> : null}
+                {/* (decisione del responsabile del 16/12/2026) Né gli importi per categoria né la nota del tariffario, che è interna
+                    («fascia 2»): finché il gestionale non manda un testo scritto per il cliente, si dice in sede. */}
+                <p className="prot__franchigia">
+                  <strong>{t("sito.prenota.franchigia")}:</strong> {t("sito.prenota.franchigia_in_sede")}
+                </p>
               </span>
             </label>
           ))}
@@ -793,16 +794,18 @@ function PassoProtezione({
 
 function PassoExtra({
   config,
+  categoria,
   extra,
   onCambia,
   onContinua,
 }: {
   config: WConfig;
+  categoria: WCategory;
   extra: { extraId: string; quantity: number }[];
   onCambia: (e: { extraId: string; quantity: number }[]) => void;
   onContinua: () => void;
 }) {
-  const { t, info } = useLingua();
+  const { t, tp, info } = useLingua();
   const q = (id: string) => extra.find((e) => e.extraId === id)?.quantity ?? 0;
   const imposta = (id: string, n: number, max: number) =>
     onCambia([
@@ -840,8 +843,16 @@ function PassoExtra({
                 <span className="extra-riga__testo">
                   <strong>{x.name}</strong>
                   <span>
-                    {euro(x.priceCents, info.locale)} /{" "}
+                    {euro(prezzoExtra(x, categoria), info.locale)} /{" "}
                     {x.pricing === "giorno" ? t("extraRiga.giorno") : t("extraRiga.noleggio")}
+                    {limitiExtra(x).map((l) => (
+                      <small key={l.chiave} className="extra-riga__limite">
+                        {t(l.chiave, {
+                          giorni: l.giorni ? tp("plurale.giorni", l.giorni) : "",
+                          importo: l.centesimi ? euro(l.centesimi, info.locale) : "",
+                        })}
+                      </small>
+                    ))}
                   </span>
                 </span>
                 <span className="quantita">
@@ -901,6 +912,7 @@ function PassoDati({
   erroreCodice,
   onCodice,
   valoriErrore,
+  hrefAuto,
 }: {
   config: WConfig;
   viaggio: Viaggio & { trip: Trip };
@@ -914,6 +926,7 @@ function PassoDati({
   erroreCodice: string | null;
   onCodice: (c: string) => void;
   valoriErrore: Record<string, number>;
+  hrefAuto: string;
 }) {
   const { t, lingua, info, percorso } = useLingua();
   const testoErrore = useTestoErrore();
@@ -1251,14 +1264,12 @@ function PassoDati({
             </a>
           </span>
         </label>
-        <label className="consenso">
-          <input
-            type="checkbox"
-            checked={marketing}
-            onChange={(e) => setMarketing(e.target.checked)}
-          />
-          <span>{t("sito.prenota.marketing")}</span>
-        </label>
+        {CONSENSO_MARKETING_ATTIVO ? (
+          <label className="consenso">
+            <input type="checkbox" checked={marketing} onChange={(e) => setMarketing(e.target.checked)} />
+            <span>{t("sito.prenota.marketing")}</span>
+          </label>
+        ) : null}
         {siteKey ? (
           <Turnstile
             key={giroTurnstile}
@@ -1280,6 +1291,17 @@ function PassoDati({
           <div id={`${id}-errore`}>
             <Errore>{errore}</Errore>
           </div>
+        ) : null}
+        {preventivo && !preventivo.available ? (
+          <Errore
+            azioni={
+              <a className="btn btn--contorno btn--piccolo" href={hrefAuto}>
+                {t("sito.prenota.cambia_auto")}
+              </a>
+            }
+          >
+            {t("sito.errori.not_available")}
+          </Errore>
         ) : null}
         <button
           type="submit"

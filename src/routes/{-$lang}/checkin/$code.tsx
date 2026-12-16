@@ -32,6 +32,8 @@ import {
   gettoneCheckin,
   giaSalvato,
   cosaRifare,
+  avvisoPosto,
+  postoLiberato,
   passoAttivo,
   type CheckinConducente,
   type CheckinStato,
@@ -132,8 +134,12 @@ function Checkin({ numero, gettone }: { numero: string; gettone: string }) {
   // (gestionale 1.0.260) Un conducente cambiato può annullare l'accettazione e le foto di patente o documento: lo stato
   // che torna dal salvataggio (`steps`, `documents`, `signature`) sostituisce tutto quello che c'era, e si dice cosa rifare.
   const [daRifare, setDaRifare] = useState<{ foto: boolean; firma: boolean } | null>(null);
+  const [spostato, setSpostato] = useState<number | null>(null);
   const aggiorna = (nuovo: CheckinStato) => {
-    if (st) setDaRifare(cosaRifare(st, nuovo));
+    if (st) {
+      setDaRifare(cosaRifare(st, nuovo));
+      setSpostato(postoLiberato(st, nuovo));
+    }
     qc.setQueryData(chiave, { ok: true, data: nuovo });
   };
   const rileggi = () => qc.invalidateQueries({ queryKey: chiave });
@@ -164,6 +170,7 @@ function Checkin({ numero, gettone }: { numero: string; gettone: string }) {
   // Senza condizioni pubblicate l'accettazione non si fa dal sito.
   const firmaAlBanco = !st.terms && !st.signature;
 
+  const avviso = avvisoPosto(spostato, st);
   return (
     <>
       {/* Una rilettura andata male non toglie i moduli: resta l'ultimo stato valido, con l'errore qui sopra. */}
@@ -224,6 +231,17 @@ function Checkin({ numero, gettone }: { numero: string; gettone: string }) {
             {daRifare.foto && !st.steps.documenti ? `${t("sito.checkin.rifai_foto")} ` : ""}
             {daRifare.firma && !st.steps.firma ? t("sito.checkin.rifai_firma") : ""}
           </p>
+        </div>
+      ) : null}
+      {avviso === "manca_principale" ? (
+        <div className="avviso-riga avviso-riga--errore" role="alert">
+          <Icona nome="info" />
+          <p>{t("sito.checkin.stessa_persona", { posto: t("sito.checkin.principale") })}</p>
+        </div>
+      ) : avviso === "doppione" ? (
+        <div className="avviso-riga" role="status">
+          <Icona nome="info" />
+          <p>{t("sito.checkin.doppione")}</p>
         </div>
       ) : null}
       <Conducenti st={st} numero={numero} gettone={gettone} aggiorna={aggiorna} />
@@ -387,13 +405,19 @@ function ModuloConducente({
     try {
       const r = await salva({ data: { code: numero, t: gettone, n, driver: v } });
       if (r.ok) return fatto(r.data);
-      setErrore(testoErrore(r.code));
+      // I dati scritti restano nel modulo: il cliente corregge e salva di nuovo.
+      if (r.code === "driver_duplicate" && r.n) setErrore(t("sito.checkin.gia_inserito", { posto: nomePosto(r.n) }));
+      else if (r.code === "driver_age_category" && r.n) setErrore(t("sito.checkin.eta_categoria", { n: r.n }));
+      // Senza l'età: il testo della ricerca dice «scegli un'altra categoria», che qui non si può più fare.
+      else if (r.code === "driver_age_category") setErrore(testoErrore("driver_troppo_giovane"));
+      else setErrore(testoErrore(r.code));
     } catch (e) {
       setErrore(testoErrore(codiceEccezione(e)));
     } finally {
       setOccupato(false);
     }
   };
+  const nomePosto = (posto: number) => (posto === 1 ? t("sito.checkin.principale") : t("sito.checkin.aggiuntivo", { n: posto - 1 }));
 
   const campo = (c: Campo) => {
     const fid = `${id}-${c}`;

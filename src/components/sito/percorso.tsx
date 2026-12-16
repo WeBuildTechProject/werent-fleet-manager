@@ -9,7 +9,7 @@ import { useLingua } from "@/i18n/contesto";
 import { company } from "@/lib/company";
 import { euro, giornoBreve, istante } from "@/lib/sito/formati";
 import { nomeRiga } from "@/lib/sito/righe";
-import { PASSI, chiaveErrore, fotoCategoria, motivoNonDisponibile, type Passo } from "@/lib/sito/prenotazione";
+import { PASSI, chiaveErrore, fotoCategoria, motivoNonDisponibile, nomeModelli, type Passo } from "@/lib/sito/prenotazione";
 import type { WBranch, WCategory, WFullQuote, WSearchRow } from "@/lib/werent-booking.functions";
 
 import { FotoAuto } from "./foto";
@@ -187,10 +187,8 @@ export function SchedaAuto({
       <div className="auto__testa">
         <span className="auto__cat">{categoria.name}</span>
         <h2 className="auto__nome">
-          {categoria.exampleModels ?? categoria.name}
-          {categoria.exampleModels && !/simil/i.test(categoria.exampleModels) ? (
-            <small> {t("o_simile")}</small>
-          ) : null}
+          {nomeModelli(categoria.exampleModels, "") ?? categoria.name}
+          {categoria.exampleModels ? <small> {t("o_simile")}</small> : null}
         </h2>
       </div>
       <div className="auto__foto">
@@ -296,7 +294,7 @@ export function Riepilogo({
         <div className="riepilogo__auto">
           <div>
             <span>{categoria.name}</span>
-            <strong id="t-riepilogo">{categoria.exampleModels ?? categoria.name}</strong>
+            <strong id="t-riepilogo">{nomeModelli(categoria.exampleModels, t("o_simile")) ?? categoria.name}</strong>
           </div>
           <FotoAuto nome={fotoCategoria(categoria)} alt="" />
         </div>

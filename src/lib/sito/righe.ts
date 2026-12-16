@@ -49,7 +49,8 @@ export function nomeRiga(
     );
   const nome = t(`sito.riga.${code}`);
   if (!nome) return l.label;
-  if (code === "noleggio" && l.quantity > 0)
+  // I giorni solo se li dice anche il gestionale: la riga delle prenotazioni importate ha quantità 1 e non vuol dire «1 giorno».
+  if (code === "noleggio" && l.quantity > 0 && /\d/.test(l.label))
     return `${nome} · ${tp("plurale.giorni", l.quantity)}`;
   // La percentuale dello sconto è scritta solo dentro il testo: si conserva.
   const perCento = code.startsWith("sconto_") ? /\([\d.,]+\s*%\)/.exec(l.label)?.[0] : undefined;

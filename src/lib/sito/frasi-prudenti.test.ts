@@ -1,0 +1,117 @@
+// (decisione del responsabile del 16/12/2026, docs/da-confermare.md) Frasi che nessuno ha confermato: tolte dalle 9 lingue,
+// qui si impedisce che tornino. Più lo stato di approvazione dei testi legali e la nota interna delle franchigie.
+import { readFileSync } from "node:fs";
+import path from "node:path";
+
+import { describe, expect, it } from "vitest";
+
+import * as gruppi from "@/i18n/gruppi";
+import { CONSENSO_MARKETING_ATTIVO, consensoDaMandare, dichiarazioneMostrata, mostraConsensoProfilo } from "./consenso-marketing";
+import { APPROVATI_IL, daApprovare, type Approvazioni, type TestoDelSito } from "./approvazioni";
+
+const SRC = path.resolve(import.meta.dirname, "../..");
+const leggi = (f: string) => readFileSync(path.join(SRC, f), "utf8");
+const LINGUE = ["it", "en", "de", "es", "fr", "pt", "ru", "ar", "zh"];
+const CHIAVI = Object.values(gruppi).flatMap((g) => (Array.isArray(g) ? (g as unknown[]).filter((x): x is string => typeof x === "string") : []));
+
+/** Testi che arrivano nelle pagine: i gruppi di gruppi.ts. I testi legali si cambiano solo con l'approvazione. */
+function testi(l: string): [string, string][] {
+  const d = { ...JSON.parse(leggi(`i18n/${l}.json`)), ...JSON.parse(leggi(`i18n/sito/${l}.json`)) } as Record<string, unknown>;
+  return Object.entries(d)
+    .filter(([k]) => !/^(sito\.legale\.|sito\.cookie\.|termini|privacy\.)/.test(k))
+    .filter(([k]) => k.startsWith("sito.") || CHIAVI.some((c) => c === k || (c.endsWith(".") && k.startsWith(c))))
+    .map(([k, v]) => [k, Array.isArray(v) ? v.join(" ") : String(v)]);
+}
+
+const VIETATE: Record<string, RegExp> = {
+  it: /(riconsegna|ritiro|sedi|furgoni) in aeroporto|^in aeroporto$|(a|per) ogni noleggio( ricevi|\.$)|fattura elettronica (a|per) ogni|sempre moderna|prepagat|si guidano con la patente b|controllat[aeio] (e preparat[aeio] )?prima di ogni/i,
+  en: /(return|pick-up|rental) at the airport|^at the airport$|airport (pick-up|branches)|(issued|name) for every rental|invoice for every|modern fleet|prepaid|checked (and prepared )?before/i,
+  de: /(rückgabe|abholung|stationen) am flughafen|^am flughafen$|flughafenstation|zu jeder anmietung|rechnung (zu jeder|für jede)|moderne flotte|prepaid|vor jeder übergabe geprüft/i,
+  es: /(devolución|recogida|sedes) en (el )?aeropuerto|^en el aeropuerto$|en cada alquiler|oficinas del aeropuerto|siempre moderna|prepago|revisado/i,
+  fr: /(restitution|prise en charge|agences) (à l'|en )aéroport|^à l'aéroport$|(pour|à) chaque location|toujours récente|prépayée|contrôlé et préparé/i,
+  pt: /(devolução|levantamento|sedes) (no|em) aeroporto|^no aeroporto$|emitida em cada aluguer|em cada aluguer, recebe|fatura eletrónica em cada|agências no aeroporto|sempre moderna|pré-pago|verificado e preparado/i,
+  ru: /(возврат\S*|получение|офисы) в аэропорт|^в аэропорту$|за каждую аренду|офисах в аэропорту|проверяется и готовится|современный автопарк|предоплаченн/i,
+  ar: /(الإرجاع|التسليم|الاستلام|فروع) في المطار|^في المطار$|فاتورة إلكترونية (لكل|مع كل)|مع كل استئجار|فروعنا بالمطار|تُفحص وتُجهَّز|حديث دائمًا|مسبقة الدفع/,
+  zh: /在机场取|^机场取|机场门店|每次租(车|赁)(均开具|[^。]*电子发票)|机场取车和还车|经过检查和整备|常换常新|预付卡/,
+};
+
+describe("frasi non confermate", () => {
+  it.each(LINGUE)("%s: nessuna frase tolta è tornata", (l) => {
+    const t = testi(l);
+    expect(t.length).toBeGreaterThan(300);
+    expect(t.filter(([, v]) => VIETATE[l]!.test(v)).map(([k, v]) => `${k}: ${v}`)).toEqual([]);
+  });
+
+  it("llms.txt: vicino all'aeroporto", () => {
+    const x = readFileSync(path.join(SRC, "../public/llms.txt"), "utf8");
+    expect(x).toContain("vicino all'aeroporto");
+    expect(x).not.toMatch(VIETATE["it"]!);
+  });
+
+  it("carte di debito: dette con chiarezza per pagamento e cauzione, nelle 9 lingue", () => {
+    const debito = /debito|debit|débit|дебетов|خصم|借记卡/i;
+    for (const l of LINGUE) {
+      const d = JSON.parse(leggi(`i18n/sito/${l}.json`)) as Record<string, string>;
+      for (const k of ["carte.0", "carte.3", "cauzione.0"]) expect(d[`sito.aiuto_art.${k}`], `${l} ${k}`).toMatch(debito);
+      expect(d["sito.aiuto_art.carte.1"], l).toBeUndefined();
+    }
+  });
+
+  it("franchigia: la nota interna del tariffario non si usa in nessuna pagina", () => {
+    for (const f of ["routes/{-$lang}/prenota.$passo.tsx", "components/booking/prenota-werent-page.tsx"]) expect(leggi(f), f).not.toContain("deductibleNote");
+  });
+});
+
+describe("consenso alle offerte e mancato ritiro (16/12/2026)", () => {
+  it("interruttore spento: nessun «sì» parte, la casella resta solo a chi deve poterlo togliere", () => {
+    expect(CONSENSO_MARKETING_ATTIVO).toBe(false);
+    expect([consensoDaMandare(true), consensoDaMandare(true, true), consensoDaMandare(false, true)]).toEqual([false, true, false]);
+    expect([mostraConsensoProfilo(false), mostraConsensoProfilo(true), mostraConsensoProfilo(false, true)]).toEqual([false, true, true]);
+  });
+
+  it("check-in: via solo le dichiarazioni facoltative sulle offerte, mai le obbligatorie", () => {
+    const d = (key: string, title: string, required: boolean) => ({ key, title, required });
+    expect(dichiarazioneMostrata(d("marketing", "Offerte e novità", false))).toBe(false);
+    expect(dichiarazioneMostrata(d("marketing", "Offerte e novità", false), true)).toBe(true);
+    expect(dichiarazioneMostrata(d("check_out", "Accettazione dell'offerta e del check-out", true))).toBe(true);
+  });
+
+  it("ogni pagina con la casella passa dall'interruttore", () => {
+    const con: Record<string, string> = {
+      "routes/{-$lang}/prenota.$passo.tsx": "{CONSENSO_MARKETING_ATTIVO ? (",
+      "routes/{-$lang}/registrati.tsx": "{CONSENSO_MARKETING_ATTIVO ? (",
+      "components/booking/prenota-werent-page.tsx": "{CONSENSO_MARKETING_ATTIVO ? (",
+      "routes/{-$lang}/area/profilo.tsx": "{mostraConsensoProfilo(",
+      "lib/werent-booking.functions.ts": "consensoDaMandare(v)",
+      "lib/sito/area.ts": "consensoDaMandare(v)",
+    };
+    for (const [file, segno] of Object.entries(con)) expect(leggi(file), file).toContain(segno);
+  });
+
+  it("mancato ritiro: la sede valuta il caso, in tutte le lingue, e la penale si dice solo per chi cancella", () => {
+    const assente = /non ti presenti|turn up|nicht zur abholung erscheinen|no te presentas|ne vous présentez pas|não comparecer|не приходите|لم تحضر|未按时取车/i;
+    for (const l of LINGUE) {
+      const d = JSON.parse(leggi(`i18n/sito/${l}.json`)) as Record<string, string>;
+      expect(d["sito.aiuto_art.cancellazione.3"], l).toBeTruthy();
+      for (const k of ["1", "1_senza", "3"]) expect(d[`sito.aiuto_art.cancellazione.${k}`], `${l} ${k}`).not.toMatch(assente);
+    }
+  });
+});
+
+describe("testi legali: bozza finché non sono approvati", () => {
+  const nessuno = Object.fromEntries(Object.keys(APPROVATI_IL).map((k) => [k, null])) as Record<TestoDelSito, null>;
+  const a = (tutti: string | null, per: Partial<Approvazioni["per"]> = {}): Approvazioni => ({ tutti, per: { ...nessuno, ...per } });
+
+  it("una riga sola li approva tutti; una riga per testo approva solo quello", () => {
+    expect(daApprovare(["cookie", "misurazione"], undefined, a(null))).toEqual(["cookie", "misurazione"]);
+    expect(daApprovare(["cookie", "misurazione"], undefined, a("2026-12-16"))).toEqual([]);
+    expect(daApprovare(["cookie", "misurazione"], undefined, a(null, { cookie: "2026-12-16" }))).toEqual(["misurazione"]);
+    expect(daApprovare(["cookie"], undefined, a("sì"))).toEqual(["cookie"]);
+  });
+
+  it("testo del gestionale: solo «approvato» vale, e l'approvazione dei testi del sito non lo approva", () => {
+    expect(daApprovare([], "approvato", a(null))).toEqual([]);
+    expect(daApprovare([], "in_revisione", a("2026-12-16"))).toEqual(["gestionale"]);
+    expect(daApprovare([], "", a(null))).toEqual(["gestionale"]);
+  });
+});

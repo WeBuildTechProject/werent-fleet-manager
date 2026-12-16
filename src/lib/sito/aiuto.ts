@@ -87,6 +87,8 @@ export const ARTICOLI: readonly Articolo[] = [
       [{ k: "0", richiede: ["ore"] }, { k: "0_senza" }],
       [{ k: "1", richiede: ["penale"] }, { k: "1_senza" }],
       sempre("2"),
+      // (decisione del responsabile del 16/12/2026) Mancato ritiro: decide la sede, caso per caso. Nessuna promessa di rimborso.
+      sempre("3"),
       sempre("3"),
     ],
     parole: "cancellare annullare rimborso disdetta penale no show cancel refund",
@@ -168,7 +170,7 @@ export const ARTICOLI: readonly Articolo[] = [
   {
     id: "carte",
     cat: "pagamenti",
-    testo: [sempre("0"), sempre("1"), sempre("2"), sempre("3"), sempre("4")],
+    testo: [sempre("0"), sempre("2"), sempre("3"), sempre("4")],
     parole: "carta credito debito prepagata visa mastercard aziendale card american express amex",
   },
   {

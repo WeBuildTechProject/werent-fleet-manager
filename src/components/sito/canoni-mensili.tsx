@@ -7,9 +7,9 @@ import { useServerFn } from "@tanstack/react-start";
 import { useId, useState } from "react";
 
 import { useLingua } from "@/i18n/contesto";
-import { euro } from "@/lib/sito/formati";
+import { euro, numero } from "@/lib/sito/formati";
 import { canoniMensili } from "@/lib/sito/mensile";
-import { oggiRoma } from "@/lib/sito/prenotazione";
+import { nomeModelli, oggiRoma } from "@/lib/sito/prenotazione";
 import type { WBranch } from "@/lib/werent-booking.functions";
 
 import { Sezione } from "./blocchi";
@@ -34,7 +34,6 @@ export function CanoniMensili({ sedi }: { sedi: WBranch[] }) {
   });
   // Spenti proprio adesso: la sezione sparisce e resta la richiesta di preventivo.
   if (!sedi.length || q.data?.enabled === false) return null;
-  const numero = new Intl.NumberFormat(info.locale);
   return (
     <Sezione id="t-canoni" titolo={t("sito.canoni.titolo")} sotto={t("sito.canoni.sotto")}>
       <div className="campi campi--2 canoni-scelta">
@@ -61,8 +60,8 @@ export function CanoniMensili({ sedi }: { sedi: WBranch[] }) {
             {q.data.categories.map((c) => (
               <li key={c.categoryId} className="carta">
                 <h3>
-                  {c.exampleModels ?? c.name}
-                  {c.exampleModels && !/simil/i.test(c.exampleModels) ? <small> {t("o_simile")}</small> : null}
+                  {nomeModelli(c.exampleModels, "") ?? c.name}
+                  {c.exampleModels ? <small> {t("o_simile")}</small> : null}
                 </h3>
                 {c.exampleModels ? <p className="nota-piccola">{c.name}</p> : null}
                 <ul className="canoni__fasce">
@@ -76,7 +75,7 @@ export function CanoniMensili({ sedi }: { sedi: WBranch[] }) {
                   ))}
                 </ul>
                 <p className="nota-piccola">
-                  {c.kmIncludedPerMonth == null ? t("sito.canoni.km_sede") : t("sito.canoni.km", { km: numero.format(c.kmIncludedPerMonth) })}
+                  {c.kmIncludedPerMonth == null ? t("sito.canoni.km_sede") : t("sito.canoni.km", { km: numero(c.kmIncludedPerMonth, info.locale) })}
                   <br />
                   {c.extraKmCents == null ? t("sito.canoni.extra_sede") : t("sito.canoni.extra", { prezzo: euro(c.extraKmCents, info.locale) })}
                 </p>

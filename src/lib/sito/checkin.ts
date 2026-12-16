@@ -5,6 +5,7 @@
  * /api/sito/checkin/$code/documenti), presa visione e accettazione delle condizioni in vigore (testo e versione dal
  * gestionale). Il contratto NON si firma online: si firma al banco (`contractSignedAtDesk`).
  */
+import { dichiarazioneMostrata } from "@/lib/sito/consenso-marketing";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
@@ -114,7 +115,8 @@ export function pulisciCheckin(r: Record<string, unknown>): CheckinStato {
             body: terms["body"],
             declarations: (Array.isArray(terms["declarations"]) ? (terms["declarations"] as Record<string, unknown>[]) : [])
               .filter((d) => typeof d["key"] === "string")
-              .map((d) => ({ key: String(d["key"]), title: String(d["title"] ?? ""), text: String(d["text"] ?? ""), required: d["required"] !== false })),
+              .map((d) => ({ key: String(d["key"]), title: String(d["title"] ?? ""), text: String(d["text"] ?? ""), required: d["required"] !== false }))
+              .filter((d) => dichiarazioneMostrata(d)),
           }
         : null,
     signature: firma && typeof firma["signedAt"] === "string" ? { signedAt: firma["signedAt"], name: s(firma["name"]), termsVersion: s(firma["termsVersion"]) } : null,
@@ -131,6 +133,24 @@ export function cosaRifare(prima: Pick<CheckinStato, "steps">, dopo: Pick<Checki
   const foto = prima.steps.documenti && !dopo.steps.documenti;
   const firma = prima.steps.firma && !dopo.steps.firma;
   return foto || firma ? { foto, firma } : null;
+}
+
+/**
+ * Posto rimasto vuoto dopo un salvataggio: il gestionale non tiene la stessa persona in due posti, quindi chi scrive il
+ * conducente principale anche come aggiuntivo lo sposta e il principale sparisce senza avviso (prova col gestionale vero,
+ * 16/12/2026). Torna il posto rimasto vuoto, o null.
+ */
+export function postoLiberato(prima: Pick<CheckinStato, "drivers">, dopo: Pick<CheckinStato, "drivers">): number | null {
+  return prima.drivers.find((d) => !dopo.drivers.some((x) => x.n === d.n))?.n ?? null;
+}
+
+/**
+ * Avviso dopo che un posto si è liberato: manca il conducente principale, e va reinserito, oppure il doppione era un
+ * aggiuntivo e non c'è niente da rifare. Null quando il posto è di nuovo pieno.
+ */
+export function avvisoPosto(liberato: number | null, st: Pick<CheckinStato, "drivers">): "manca_principale" | "doppione" | null {
+  if (liberato === null || st.drivers.some((d) => d.n === liberato)) return null;
+  return liberato === 1 ? "manca_principale" : "doppione";
 }
 
 /** Passo da mostrare: il primo non fatto. Senza condizioni pubblicate (`terms` null) l'accettazione si fa al banco. */
@@ -163,6 +183,15 @@ const codice = z.string().trim().toUpperCase().regex(/^[A-Z0-9-]{4,40}$/);
 const gettone = z.string().regex(/^[A-Za-z0-9._~-]{10,64}$/);
 const giorno = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const facoltativo = (max: number) => z.string().trim().max(max).nullish().transform((v) => (v ? v : null));
+
+/**
+ * Numero da mettere nel testo dell'errore di un conducente: il posto dove la persona c'è già (`details.n`), o l'età minima
+ * della categoria, che il gestionale scrive solo nel messaggio («almeno 23 anni»).
+ */
+export function numeroErroreConducente(codice: string, messaggio: string, dettagli: Record<string, unknown> | null): number | undefined {
+  const n = codice === "driver_duplicate" ? dettagli?.["n"] : codice === "driver_age_category" ? Number(/(\d{2})\s+anni/.exec(messaggio)?.[1]) : undefined;
+  return typeof n === "number" && Number.isInteger(n) && n > 0 ? n : undefined;
+}
 
 const errore = (e: unknown): { ok: false; code: ReturnType<typeof codiceErrore> } => {
   if (e instanceof WerentApiError) return { ok: false, code: codiceErrore(e.code, e.status) };
@@ -224,7 +253,8 @@ export const checkinSalvaConducente = createServerFn({ method: "POST" })
       const r = await werentApi<Record<string, unknown>>("PUT", `/checkin/${encodeURIComponent(data.code)}/conducenti/${data.n}`, { t: data.t, ...data.driver });
       return { ok: true, data: pulisciCheckin(r) };
     } catch (e) {
-      return errore(e);
+      const n = e instanceof WerentApiError ? numeroErroreConducente(e.code, e.message, e.dettagli) : undefined;
+      return n === undefined ? errore(e) : { ...errore(e), n };
     }
   });
 

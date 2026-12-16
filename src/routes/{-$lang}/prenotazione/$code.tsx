@@ -27,7 +27,7 @@ import { company } from "@/lib/company";
 import { euro } from "@/lib/sito/formati";
 import { useLinguaDelPercorso } from "@/lib/sito/lingua-esito";
 import { datiPagina } from "@/lib/sito/pagina";
-import { eCodiceProva, fotoCategoria, hrefTelefono } from "@/lib/sito/prenotazione";
+import { eCodiceProva, fotoCategoria, hrefTelefono, nomeModelli, percheNonAnnulla } from "@/lib/sito/prenotazione";
 import { scaricaCalendario } from "@/lib/sito/calendario";
 import { nomeRiga } from "@/lib/sito/righe";
 import { safeCheckoutUrl } from "@/lib/werent-ui";
@@ -78,6 +78,9 @@ const STATI = [
   "no_show",
 ];
 
+/** Stati del gestionale (packages/domain/src/enums.ts) con un altro nome nei testi di questa pagina. */
+const STATI_DEL_GESTIONALE: Record<string, string> = { rientrata: "restituita", aperta: "richiesta", preventivo: "richiesta" };
+
 function Prenotazione() {
   const { code } = Route.useParams();
   const { t: gettone, esito } = Route.useSearch();
@@ -91,6 +94,10 @@ function Prenotazione() {
   const [occupato, setOccupato] = useState(false);
   const [errore, setErrore] = useState<string | null>(null);
   const [fatto, setFatto] = useState<string | null>(null);
+  // Motivo di un annullo rifiutato: la pagina era aperta da prima che non si potesse più.
+  const [rifiuto, setRifiuto] = useState<string | null>(null);
+  // (gestionale 1.0.270) 409 cancel_in_progress: un altro invio sta già annullando. Si rilegge finché non si sa com'è finita.
+  const [inCorso, setInCorso] = useState(false);
   const chiave = ["sito-booking", code, gettone, lingua];
 
   const q = useQuery({
@@ -102,9 +109,17 @@ function Prenotazione() {
     },
     enabled: gettone.length >= 10,
     refetchInterval: (query) =>
-      query.state.data?.state === "in_attesa_pagamento" && esito === "ok" ? 4000 : false,
+      inCorso || (query.state.data?.state === "in_attesa_pagamento" && esito === "ok") ? 4000 : false,
   });
   const b = q.data;
+  const finito = b ? b.state === "annullata" || !b.cancellation.possible : false;
+  useEffect(() => {
+    if (!inCorso) return;
+    if (finito) return setInCorso(false);
+    // Dopo un minuto e mezzo il primo invio è finito o si è perso: torna il bottone, e un nuovo invio è sicuro.
+    const fine = setTimeout(() => setInCorso(false), 90_000);
+    return () => clearTimeout(fine);
+  }, [inCorso, finito]);
   useEffect(() => {
     const indietro = (ev: PageTransitionEvent) => {
       if (ev.persisted) setOccupato(false);
@@ -163,7 +178,12 @@ function Prenotazione() {
   const inArrivo = b.state === "confermata" && new Date(b.pickup.at).getTime() > Date.now();
   const telSede = b.pickup.branch.phone;
   const mappa = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${b.pickup.branch.name} ${b.pickup.branch.address}`)}`;
-  const stato = STATI.includes(b.state) ? t(`sito.gestisci.stato.${b.state}`) : b.state;
+  const noto = STATI_DEL_GESTIONALE[b.state] ?? b.state;
+  const stato = STATI.includes(noto) ? t(`sito.gestisci.stato.${noto}`) : b.state;
+  // Il motivo il gestionale lo scrive solo in italiano: nelle altre lingue basta «Annullata».
+  const motivo = fatto ?? (lingua === "it" ? b.cancelReason : null);
+
+  const noAnnullo = percheNonAnnulla(rifiuto ?? (b.cancellation.possible ? null : b.cancellation.reason), b.state);
 
   const annulla = async () => {
     setOccupato(true);
@@ -171,6 +191,12 @@ function Prenotazione() {
     const r = await annullaFn({ data: { code, t: gettone, lang: lingua } });
     setOccupato(false);
     setConferma(false);
+    if (!r.ok && r.code === "not_cancellable") {
+      setRifiuto(r.motivo ?? "stato");
+      void qc.invalidateQueries({ queryKey: chiave });
+      return;
+    }
+    if (!r.ok && r.code === "cancel_in_progress") return setInCorso(true);
     if (!r.ok) return setErrore(testoErrore(r.code, r.message));
     setFatto(
       r.data.refundedCents > 0
@@ -219,7 +245,7 @@ function Prenotazione() {
         <div className="avviso-riga" role="status">
           <Icona nome="info" />
           <p>
-            <strong>{t("sito.gestisci.stato.annullata")}</strong> {fatto ?? b.cancelReason ?? ""}
+            <strong>{t("sito.gestisci.stato.annullata")}</strong> {motivo ?? ""}
           </p>
         </div>
       ) : null}
@@ -230,7 +256,7 @@ function Prenotazione() {
             <span>
               {b.code} · {stato}
             </span>
-            <strong>{b.category.exampleModels ?? b.category.name}</strong>
+            <strong>{nomeModelli(b.category.exampleModels, t("o_simile")) ?? b.category.name}</strong>
             <span>{b.category.name}</span>
           </div>
           <FotoAuto
@@ -365,7 +391,7 @@ function Prenotazione() {
         </section>
       ) : null}
 
-      <CambioDate b={b} gettone={gettone} rileggi={() => void qc.invalidateQueries({ queryKey: chiave })} />
+      {annullata ? null : <CambioDate b={b} gettone={gettone} rileggi={() => void qc.invalidateQueries({ queryKey: chiave })} />}
 
       <section className="blocco" aria-labelledby="t-ritiro">
         <h2 id="t-ritiro" style={{ margin: 0, fontSize: 21 }}>
@@ -403,7 +429,17 @@ function Prenotazione() {
             {t("paginaContatti.chiama")}
           </a>
         </div>
-        {b.cancellation.possible ? (
+        {inCorso && !finito ? (
+          <p className="avviso-riga annullo-in-corso" role="status">
+            <Icona nome="orologio" className="gira" />
+            <span>{t("sito.gestisci.annullo_in_corso")}</span>
+          </p>
+        ) : noAnnullo ? (
+          <p className="avviso-riga no-annullo" role="status">
+            <Icona nome="info" />
+            <span>{t(noAnnullo)}</span>
+          </p>
+        ) : b.cancellation.possible ? (
           <div style={{ borderTop: "1px solid var(--linea)", paddingTop: 16 }}>
             {!conferma ? (
               <button type="button" className="btn btn--contorno" onClick={() => setConferma(true)}>

@@ -10,6 +10,7 @@ import { useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Turnstile } from "@/components/booking/turnstile";
 import { useLingua } from "@/i18n/contesto";
 import { company } from "@/lib/company";
+import { nomeModelli } from "@/lib/sito/prenotazione";
 import { RE_DATA, RE_EMAIL, RE_PIVA, RE_SDI, inviaRichiesta, type TipoRichiesta } from "@/lib/sito/richieste";
 import type { WConfig } from "@/lib/werent-booking.functions";
 
@@ -247,7 +248,7 @@ export function ModuloRichiesta({
           {categorie.map((k) => (
             <option key={k.id} value={k.id}>
               {k.name}
-              {k.exampleModels ? ` · ${k.exampleModels}` : ""}
+              {k.exampleModels ? ` · ${nomeModelli(k.exampleModels, t("o_simile"))}` : ""}
             </option>
           ))}
         </select>
