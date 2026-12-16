@@ -62,8 +62,11 @@ export function vuote(r: WRecensioni | null): boolean {
   return !r || (r.summaries.length === 0 && r.reviews.length === 0);
 }
 
-/** In memoria 5 minuti per sede (il gestionale manda Cache-Control di 5 minuti); gli errori non si tengono. */
-const inMemoria = new Map<string, { scade: number; dati: Promise<WRecensioni> }>();
+/**
+ * In memoria 5 minuti per sede (il gestionale manda Cache-Control di 5 minuti); gli errori non si tengono. Solo la risposta
+ * arrivata, mai una richiesta in corso: nessun visitatore aspetta quella di un altro (revisione del 16/12/2026).
+ */
+const inMemoria = new Map<string, { scade: number; dati: WRecensioni }>();
 const DURATA = import.meta.env.DEV ? 1_000 : 5 * 60_000;
 
 export const werentRecensioni = createServerFn({ method: "GET" })
@@ -71,15 +74,12 @@ export const werentRecensioni = createServerFn({ method: "GET" })
   .handler(async ({ data }): Promise<WRecensioni | null> => {
     const chiave = data.branchId ?? "tutte";
     const v = inMemoria.get(chiave);
-    let dati = v && v.scade > Date.now() ? v.dati : null;
-    if (!dati) {
-      const q = data.branchId ? `?branchId=${encodeURIComponent(data.branchId)}` : "";
-      dati = werentApi<unknown>("GET", `/recensioni${q}`).then(pulisciRecensioni);
-      inMemoria.set(chiave, { scade: Date.now() + DURATA, dati });
-      dati.catch(() => inMemoria.delete(chiave));
-    }
+    if (v && v.scade > Date.now()) return v.dati;
     try {
-      return await dati;
+      const q = data.branchId ? `?branchId=${encodeURIComponent(data.branchId)}` : "";
+      const dati = pulisciRecensioni(await werentApi<unknown>("GET", `/recensioni${q}`));
+      inMemoria.set(chiave, { scade: Date.now() + DURATA, dati });
+      return dati;
     } catch {
       return null;
     }

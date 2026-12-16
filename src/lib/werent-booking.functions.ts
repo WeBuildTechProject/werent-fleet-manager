@@ -576,20 +576,22 @@ export type WTestoLegale = {
 
 /**
  * Il testo legale cambia di rado: si tiene in memoria 10 minuti (un minuto in locale). Gli errori non si tengono e la
- * pagina usa il testo di riserva del sito.
+ * pagina usa il testo di riserva del sito. Si tiene solo la risposta arrivata, come per il catalogo: una richiesta ancora
+ * in corso tenuta in memoria farebbe aspettare tutti i visitatori della stessa copia del Worker (revisione del 16/12/2026).
  */
-const legaliInMemoria = new Map<string, { scade: number; dati: Promise<WTestoLegale> }>();
+const legaliInMemoria = new Map<string, { scade: number; dati: WTestoLegale }>();
 const LEGALI_MS = import.meta.env.DEV ? 1_000 : 10 * 60_000;
-export function testoLegaleDalGestionale(tipo: TipoLegaleGestionale, adesso = Date.now()): Promise<WTestoLegale> {
+export async function testoLegaleDalGestionale(tipo: TipoLegaleGestionale, adesso = Date.now()): Promise<WTestoLegale> {
   const v = legaliInMemoria.get(tipo);
   if (v && v.scade > adesso) return v.dati;
-  const dati = werentApi<WTestoLegale>("GET", `/testi-legali/${tipo}?lang=it`).then((r) => {
-    if (!r || typeof r.body !== "string" || !r.body.trim()) throw new WerentApiError(502, "testo_vuoto", "Testo non disponibile");
-    return r;
-  });
-  legaliInMemoria.set(tipo, { scade: adesso + LEGALI_MS, dati });
-  dati.catch(() => legaliInMemoria.delete(tipo));
-  return dati;
+  const r = await werentApi<WTestoLegale>("GET", `/testi-legali/${tipo}?lang=it`);
+  if (!r || typeof r.body !== "string" || !r.body.trim()) throw new WerentApiError(502, "testo_vuoto", "Testo non disponibile");
+  legaliInMemoria.set(tipo, { scade: adesso + LEGALI_MS, dati: r });
+  return r;
+}
+/** Solo per le prove. */
+export function svuotaLegaliInMemoria() {
+  legaliInMemoria.clear();
 }
 
 export const werentTestoLegale = createServerFn({ method: "GET" })
