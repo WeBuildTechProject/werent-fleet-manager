@@ -836,6 +836,7 @@
   "sito.riga.sconto_werent_first": "WeRent First 折扣",
   "sito.riga.sconto_manuale": "折扣",
   "sito.riga.protezione": "{nome} 保障",
+  "sito.riga.protezione_nessuna": "保障：无",
   "sito.prenota.dettagli": "详情",
   "sito.prenota.eta_min": "驾驶人须年满 {n} 岁",
   "sito.ricerca.apri_calendario": "打开日历",

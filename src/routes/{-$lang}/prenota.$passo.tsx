@@ -66,6 +66,7 @@ import {
   franchigiaPerCliente,
 } from "@/lib/sito/prenotazione";
 import { chiavePreventivo, chiaveRicerca, partenza, protezioneObbligatoria, protezioneScelta, soloConLaSede, type PrezziPagina } from "@/lib/sito/prezzi";
+import { senzaProtezione } from "@/lib/sito/righe";
 import { attribuzionePrenotazione, trackAddToCart, trackBeginCheckout } from "@/lib/tracking";
 import { safeCheckoutUrl } from "@/lib/werent-ui";
 import {
@@ -77,6 +78,7 @@ import {
   type WCategory,
   type WConfig,
   type WFullQuote,
+  type WProtection,
 } from "@/lib/werent-booking.functions";
 
 export const Route = createFileRoute("/{-$lang}/prenota/$passo")({
@@ -424,6 +426,7 @@ function Contenuto({
       <Riepilogo
         categoria={categoria}
         viaggio={viaggio}
+        protezione={protezione}
         preventivo={preventivo.data}
         caricamento={preventivo.isFetching}
         errore={testoErroreQuote}
@@ -512,7 +515,7 @@ function Contenuto({
               config={config}
               viaggio={viaggio}
               categoria={categoria!}
-              protezioneId={protezione?.id ?? null}
+              protezione={protezione}
               extra={extra}
               r={r}
               nascita={nascita}
@@ -843,7 +846,8 @@ function PassoProtezione({
                     </>
                   ) : (
                     <>
-                      <strong>{t("paginaProtezione.inclusa")}</strong>
+                      {/* (prova da cliente del 16/12/2026, n. 1) Non «Inclusa»: accanto a «Nessuna protezione» sembrava che una ci fosse. */}
+                      <strong>{euro(0, info.locale)}</strong>
                       <span>{t("paginaProtezione.nessun_costo_in_piu")}</span>
                     </>
                   )}
@@ -877,7 +881,7 @@ function PassoProtezione({
                 {/* (decisione del responsabile del 16/12/2026) Né gli importi per categoria né la nota del tariffario, che è interna
                     («fascia 2»): solo il testo scritto per il cliente (gestionale 1.0.271); se non c'è, si dice in sede. */}
                 <p className="prot__franchigia">
-                  <strong>{t("sito.prenota.franchigia")}:</strong> {franchigiaPerCliente(p) ?? t("sito.prenota.franchigia_in_sede")}
+                  <strong>{t("sito.prenota.franchigia")}:</strong> <bdi>{franchigiaPerCliente(p) ?? t("sito.prenota.franchigia_in_sede")}</bdi>
                 </p>
               </span>
             </label>
@@ -1009,7 +1013,7 @@ function PassoDati({
   config,
   viaggio,
   categoria,
-  protezioneId,
+  protezione,
   extra,
   r,
   nascita,
@@ -1026,7 +1030,7 @@ function PassoDati({
   config: WConfig;
   viaggio: Viaggio & { trip: Trip };
   categoria: WCategory;
-  protezioneId: string | null;
+  protezione: WProtection | null;
   extra: { extraId: string; quantity: number }[];
   r: StatoRicerca;
   nascita: string;
@@ -1125,7 +1129,7 @@ function PassoDati({
       ...viaggio.trip,
       lang: lingua,
       categoryId: categoria.id,
-      insurancePackageId: protezioneId,
+      insurancePackageId: protezione?.id ?? null,
       extras: extra,
       couponCode: r.codice ?? null,
       driverBirthDate: nascita,
@@ -1384,8 +1388,18 @@ function PassoDati({
             ) : null}
           </div>
         ) : null}
-        {frasiPagamento.length ? (
+        {frasiPagamento.length || protezione ? (
           <div className="condizioni-pagamento">
+            {/* (prova da cliente del 16/12/2026, n. 1) Sul telefono il riepilogo è sotto il bottone: protezione e franchigia si
+                ripetono qui, prima di pagare. */}
+            {protezione ? (
+              <p className="nota-piccola">
+                <strong>
+                  {senzaProtezione(protezione) ? t("sito.riga.protezione_nessuna") : t("sito.riga.protezione", { nome: protezione.name })}
+                </strong>{" "}
+                · {t("sito.prenota.franchigia")}: <bdi>{franchigiaPerCliente(protezione) ?? t("sito.prenota.franchigia_in_sede")}</bdi>
+              </p>
+            ) : null}
             {frasiPagamento.map((k) => (
               <p key={k} className="nota-piccola">
                 {t(k, valoriTesto(valoriRegole))}

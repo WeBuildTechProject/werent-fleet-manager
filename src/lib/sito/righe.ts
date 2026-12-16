@@ -5,7 +5,7 @@
  * (revisione del 15/12/2026) `GET /bookings/:code` manda il `code` solo dalla 1.0.267: prima si ricava da `kind` e dal testo.
  */
 import type { Lingua } from "@/i18n/lingue";
-import type { WLine } from "@/lib/werent-booking.functions";
+import type { WLine, WProtection } from "@/lib/werent-booking.functions";
 
 export const RIGHE_TRADOTTE = [
   "noleggio",
@@ -31,6 +31,23 @@ function codiceRiga(l: Pick<WLine, "kind" | "code" | "label">): string | null {
     if (/^(Sconto manuale|Discount$)/i.test(l.label)) return "sconto_manuale";
   }
   return null;
+}
+
+/** «Nessuna protezione» del gestionale: stesso riconoscimento dal codice (protection-deductibles.ts, `isNoProtection`). */
+export const senzaProtezione = (p: Pick<WProtection, "code"> | null | undefined): boolean => /^NESSUNA(_|$)/.test(p?.code ?? "");
+
+/**
+ * (prova da cliente del 16/12/2026, n. 1) Il gestionale non manda la riga di una protezione a costo zero: chi resta senza
+ * protezione non lo leggeva da nessuna parte. `mancante`: la riga «Protezione: nessuna» va aggiunta, a 0 €. `franchigia`: la
+ * franchigia si scrive sotto la riga della protezione, ma non se le righe sono ancora quelle della scelta di prima.
+ */
+export function rigaProtezione(
+  lines: Pick<WLine, "kind">[],
+  protezione: Pick<WProtection, "code"> | null | undefined,
+): { mancante: boolean; franchigia: boolean } {
+  const presente = lines.some((l) => l.kind === "protezione");
+  const senza = senzaProtezione(protezione);
+  return { mancante: senza && !presente, franchigia: Boolean(protezione) && senza !== presente };
 }
 
 export function nomeRiga(

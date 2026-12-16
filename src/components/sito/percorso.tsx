@@ -8,9 +8,9 @@ import type { ReactNode } from "react";
 import { useLingua } from "@/i18n/contesto";
 import { company } from "@/lib/company";
 import { euro, giornoBreve, istante } from "@/lib/sito/formati";
-import { nomeRiga } from "@/lib/sito/righe";
-import { PASSI, chiaveErrore, fotoCategoria, motivoNonDisponibile, nomeModelli, type Passo } from "@/lib/sito/prenotazione";
-import type { WBranch, WCategory, WFullQuote, WSearchRow } from "@/lib/werent-booking.functions";
+import { nomeRiga, rigaProtezione } from "@/lib/sito/righe";
+import { PASSI, chiaveErrore, fotoCategoria, franchigiaPerCliente, motivoNonDisponibile, nomeModelli, type Passo } from "@/lib/sito/prenotazione";
+import type { WBranch, WCategory, WFullQuote, WLine, WProtection, WSearchRow } from "@/lib/werent-booking.functions";
 
 import { FotoAuto } from "./foto";
 import { Icona } from "./icona";
@@ -276,10 +276,58 @@ function Voce({ testo }: { testo: string }) {
   );
 }
 
+/**
+ * Righe del prezzo, con quella della protezione anche quando non c'è («Protezione: nessuna») e la sua franchigia. I conti
+ * restano quelli del gestionale: la riga aggiunta vale 0 €. `<bdi>`: il testo della franchigia è solo in italiano e in
+ * inglese, e nella pagina in arabo importi e parentesi si mescolavano.
+ */
+export function RighePrezzo({
+  lines,
+  protezione,
+  franchigia,
+}: {
+  lines: WLine[];
+  protezione: Pick<WProtection, "code"> | null | undefined;
+  /** Testo della franchigia per il cliente; null = non si scrive. */
+  franchigia: string | null;
+}) {
+  const { t, tp, info, lingua } = useLingua();
+  const voce = rigaProtezione(lines, protezione);
+  const sotto =
+    franchigia && voce.franchigia ? (
+      <small className="righe__nota">
+        {t("sito.prenota.franchigia")}: <bdi>{franchigia}</bdi>
+      </small>
+    ) : null;
+  return (
+    <dl className="righe">
+      {lines.map((l, i) => (
+        <div key={i} className={l.totalCents < 0 ? "righe--sconto" : undefined}>
+          <dt>
+            {nomeRiga(l, lingua, t, tp)}
+            {l.kind === "protezione" ? sotto : null}
+          </dt>
+          <dd>{euro(l.totalCents, info.locale)}</dd>
+        </div>
+      ))}
+      {voce.mancante ? (
+        <div>
+          <dt>
+            {t("sito.riga.protezione_nessuna")}
+            {sotto}
+          </dt>
+          <dd>{euro(0, info.locale)}</dd>
+        </div>
+      ) : null}
+    </dl>
+  );
+}
+
 /** Riepilogo a lato (o sotto, su telefono): auto, viaggio, righe del preventivo del gestionale, totale e pagamenti. */
 export function Riepilogo({
   categoria,
   viaggio,
+  protezione,
   preventivo,
   caricamento,
   errore,
@@ -287,13 +335,15 @@ export function Riepilogo({
 }: {
   categoria: WCategory | null;
   viaggio: Viaggio;
+  /** Protezione scelta: null finché non si è scelta. */
+  protezione: WProtection | null;
   preventivo: WFullQuote | undefined;
   caricamento: boolean;
   errore: string | null;
   /** (controllo di qualità del 16/12/2026, n. 8) Prezzo non arrivato: si richiede senza ricaricare la pagina. */
   onRiprova?: (() => void) | undefined;
 }) {
-  const { t, tp, info, lingua } = useLingua();
+  const { t, info } = useLingua();
   const iso = (d: string, o: string) => `${giornoBreve(d, info.locale)}, ${o}`;
   return (
     <section
@@ -342,14 +392,11 @@ export function Riepilogo({
         ) : null}
         {preventivo ? (
           <>
-            <dl className="righe">
-              {preventivo.quote.lines.map((l, i) => (
-                <div key={i} className={l.totalCents < 0 ? "righe--sconto" : undefined}>
-                  <dt>{nomeRiga(l, lingua, t, tp)}</dt>
-                  <dd>{euro(l.totalCents, info.locale)}</dd>
-                </div>
-              ))}
-            </dl>
+            <RighePrezzo
+              lines={preventivo.quote.lines}
+              protezione={protezione}
+              franchigia={protezione ? (franchigiaPerCliente(protezione) ?? t("sito.prenota.franchigia_in_sede")) : null}
+            />
             <div className="totale">
               <span>{t("riepilogoHTML.totale")}</span>
               <strong>{euro(preventivo.quote.totalCents, info.locale)}</strong>

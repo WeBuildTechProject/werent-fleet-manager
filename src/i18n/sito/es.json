@@ -836,6 +836,7 @@
   "sito.riga.sconto_werent_first": "Descuento WeRent First",
   "sito.riga.sconto_manuale": "Descuento",
   "sito.riga.protezione": "Protección {nome}",
+  "sito.riga.protezione_nessuna": "Protección: ninguna",
   "sito.prenota.dettagli": "Detalles",
   "sito.prenota.eta_min": "Conductor desde {n} años",
   "sito.ricerca.apri_calendario": "Abrir el calendario",

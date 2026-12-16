@@ -1919,6 +1919,11 @@
   .righe dt {
     color: var(--salvia);
   }
+  /* (prova da cliente del 16/12/2026, n. 1) franchigia sotto la riga della protezione */
+  .righe__nota {
+    display: block;
+    font-size: 13.5px;
+  }
   .righe dd {
     margin: 0;
     white-space: nowrap;

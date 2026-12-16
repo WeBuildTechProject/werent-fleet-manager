@@ -15,6 +15,7 @@ import { Icona } from "@/components/sito/icona";
 import {
   Errore,
   NastroProva,
+  RighePrezzo,
   Riquadro,
   useIstante,
   useTestoErrore,
@@ -25,13 +26,13 @@ import { creaTraduttore } from "@/i18n/risolvi";
 import { headPagina } from "@/i18n/seo-lingue";
 import { company } from "@/lib/company";
 import { erroreChiamata } from "@/lib/sito/chiamate";
+import { caricaConfig } from "@/lib/sito/config";
 import { euro } from "@/lib/sito/formati";
 import { useFuocoTra } from "@/lib/sito/fuoco";
 import { useLinguaDelPercorso } from "@/lib/sito/lingua-esito";
 import { datiPagina } from "@/lib/sito/pagina";
-import { eCodiceProva, fotoCategoriaNota, hrefTelefono, nomeModelli, percheNonAnnulla } from "@/lib/sito/prenotazione";
+import { eCodiceProva, fotoCategoriaNota, franchigiaPerCliente, hrefTelefono, nomeModelli, percheNonAnnulla } from "@/lib/sito/prenotazione";
 import { scaricaCalendario } from "@/lib/sito/calendario";
-import { nomeRiga } from "@/lib/sito/righe";
 import { safeCheckoutUrl } from "@/lib/werent-ui";
 import { werentBooking, werentCancel, type WBookingView } from "@/lib/werent-booking.functions";
 
@@ -86,7 +87,7 @@ const STATI_DEL_GESTIONALE: Record<string, string> = { rientrata: "restituita", 
 function Prenotazione() {
   const { code } = Route.useParams();
   const { t: gettone, esito } = Route.useSearch();
-  const { t, tp, lingua, info, percorso } = useLingua();
+  const { t, lingua, info, percorso } = useLingua();
   const quando = useIstante();
   const testoErrore = useTestoErrore();
   const qc = useQueryClient();
@@ -118,6 +119,17 @@ function Prenotazione() {
       inCorso || (query.state.data?.state === "in_attesa_pagamento" && esito === "ok") ? 4000 : false,
   });
   const b = q.data;
+  // (prova da cliente del 16/12/2026, n. 1) Franchigia della protezione: la prenotazione non la porta, si legge dal catalogo con
+  // il suo codice. Solo prima del ritiro: dopo vale quella scritta nel contratto. Se il catalogo non risponde non si scrive.
+  const primaDelRitiro = Boolean(b && ["confermata", "in_attesa_pagamento"].includes(b.state) && new Date(b.pickup.at).getTime() > Date.now());
+  const codiceProtezione = b?.protection?.code;
+  const catalogo = useQuery({
+    queryKey: ["sito-config", lingua],
+    queryFn: () => caricaConfig(lingua),
+    enabled: primaDelRitiro && Boolean(codiceProtezione),
+    staleTime: 5 * 60_000,
+  });
+  const inCatalogo = primaDelRitiro ? catalogo.data?.protections.find((p) => p.code === codiceProtezione) : undefined;
   const finito = b ? b.state === "annullata" || !b.cancellation.possible : false;
   useEffect(() => {
     if (!inCorso) return;
@@ -320,14 +332,11 @@ function Prenotazione() {
               </span>
             </div>
           </div>
-          <dl className="righe">
-            {b.lines.map((l, i) => (
-              <div key={i} className={l.totalCents < 0 ? "righe--sconto" : undefined}>
-                <dt>{nomeRiga(l, lingua, t, tp)}</dt>
-                <dd>{euro(l.totalCents, info.locale)}</dd>
-              </div>
-            ))}
-          </dl>
+          <RighePrezzo
+            lines={b.lines}
+            protezione={b.protection}
+            franchigia={inCatalogo ? franchigiaPerCliente(inCatalogo) : null}
+          />
           <div className="totale">
             <span>{t("riepilogoHTML.totale")}</span>
             <strong>{euro(b.totalCents, info.locale)}</strong>
