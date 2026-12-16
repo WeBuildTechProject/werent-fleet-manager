@@ -27,6 +27,7 @@ import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { Turnstile, TURNSTILE_SITE_KEY } from "@/components/booking/turnstile";
+import { CONSENSO_MARKETING_ATTIVO } from "@/lib/sito/consenso-marketing";
 import { company } from "@/lib/company";
 import { categoryPhoto, eur, fmtDay, safeCheckoutUrl } from "@/lib/werent-ui";
 import { useI18n } from "@/lib/i18n";
@@ -613,7 +614,7 @@ function BookingForm({
                     title={p.name}
                     price={`+ ${eur(daily, lang)}/${t("giorno", "day")}`}
                   >
-                    {p.description ?? p.deductibleNote ?? ""}
+                    {p.description ?? ""}
                     {dep != null && (category.depositCents == null || dep < category.depositCents)
                       ? ` ${t("Cauzione ridotta", "Reduced deposit")} ${eur(dep, lang)}.`
                       : ""}
@@ -825,12 +826,14 @@ function BookingForm({
             </a>
             .
           </Consent>
-          <Consent id="mkt" checked={marketing} onChange={setMarketing}>
-            {t(
-              "Voglio ricevere offerte e novità We Rent (facoltativo).",
-              "I'd like to receive We Rent offers and news (optional).",
-            )}
-          </Consent>
+          {CONSENSO_MARKETING_ATTIVO ? (
+            <Consent id="mkt" checked={marketing} onChange={setMarketing}>
+              {t(
+                "Voglio ricevere offerte e novità We Rent (facoltativo).",
+                "I'd like to receive We Rent offers and news (optional).",
+              )}
+            </Consent>
+          ) : null}
           {/* Campo trappola: fuori dallo schermo, escluso dalla tastiera e dai lettori di schermo. */}
           <div aria-hidden="true" className="absolute -left-[9999px] h-0 w-0 overflow-hidden">
             <label>

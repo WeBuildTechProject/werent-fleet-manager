@@ -18,6 +18,7 @@ import { LinguaProvider, useLingua } from "@/i18n/contesto";
 import { CHIAVI_AREA } from "@/i18n/gruppi";
 import { creaTraduttore } from "@/i18n/risolvi";
 import { headPagina } from "@/i18n/seo-lingue";
+import { CONSENSO_MARKETING_ATTIVO } from "@/lib/sito/consenso-marketing";
 import { areaRegistrati, areaRegistratiVerifica, emailValida } from "@/lib/sito/area";
 import { codiceEccezione } from "@/lib/sito/chiamate";
 import { datiPagina } from "@/lib/sito/pagina";
@@ -193,10 +194,12 @@ function Contenuto() {
                   </a>
                 </span>
               </label>
-              <label className="consenso" htmlFor={`${id}-offerte`}>
-                <input id={`${id}-offerte`} type="checkbox" checked={offerte} onChange={(e) => setOfferte(e.target.checked)} />
-                <span>{t("sito.registrati.offerte")}</span>
-              </label>
+              {CONSENSO_MARKETING_ATTIVO ? (
+                <label className="consenso" htmlFor={`${id}-offerte`}>
+                  <input id={`${id}-offerte`} type="checkbox" checked={offerte} onChange={(e) => setOfferte(e.target.checked)} />
+                  <span>{t("sito.registrati.offerte")}</span>
+                </label>
+              ) : null}
               {siteKey ? <Turnstile key={giro} siteKey={siteKey} lang={lingua === "zh" ? "zh-cn" : lingua} onToken={setGettone} className="turnstile" /> : null}
               {prova && (sbagliati.nome || sbagliati.cognome || sbagliati.email) ? (
                 <p className="campo__errore" role="alert">

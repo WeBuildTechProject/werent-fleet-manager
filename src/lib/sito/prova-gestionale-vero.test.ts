@@ -111,7 +111,7 @@ describe("gestionale 1.0.269", () => {
   });
 
   it("i testi nuovi ci sono in tutte le lingue, con i loro segnaposto", () => {
-    const chiavi = { "sito.prenota.franchigia": "", "sito.prenota.franchigia_in_sede": "", "sito.prenota.franchigia_originale": "", "sito.prenota.extra_min": "{giorni}", "sito.prenota.extra_max": "{giorni}", "sito.prenota.extra_tetto": "{importo}", "sito.gestisci.no_annullo.iniziata": "", "sito.gestisci.no_annullo.consegnata": "", "sito.gestisci.no_annullo.broker": "", "sito.gestisci.no_annullo.stato": "", "sito.checkin.gia_inserito": "{posto}", "sito.checkin.eta_categoria": "{n}", "sito.checkin.doppione": "" };
+    const chiavi = { "sito.prenota.franchigia": "", "sito.prenota.franchigia_in_sede": "", "sito.prenota.extra_min": "{giorni}", "sito.prenota.extra_max": "{giorni}", "sito.prenota.extra_tetto": "{importo}", "sito.gestisci.no_annullo.iniziata": "", "sito.gestisci.no_annullo.consegnata": "", "sito.gestisci.no_annullo.broker": "", "sito.gestisci.no_annullo.stato": "", "sito.gestisci.annullo_in_corso": "", "sito.checkin.gia_inserito": "{posto}", "sito.checkin.eta_categoria": "{n}", "sito.checkin.doppione": "" };
     for (const l of CODICI_LINGUA) {
       const d = JSON.parse(readFileSync(`src/i18n/sito/${l}.json`, "utf8")) as Record<string, string>;
       for (const [k, segno] of Object.entries(chiavi)) {

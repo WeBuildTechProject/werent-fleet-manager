@@ -7,8 +7,8 @@
  *   dei documenti del sito di prima (`legalDocumentsQuery`), cookie e accessibilità dai testi nuovi del sito.
  * - Altre lingue: la sintesi del sito (`sito.legale.*`, allineata alle regole del gestionale, numeri da `/config`) e
  *   in evidenza «In caso di dubbio vale il testo italiano» con il collegamento.
- * - Anteprima (ANTEPRIMA=1): riquadro «Bozza da approvare» su tutte (decisione 7 del 14/12/2026). Sul sito vero, dopo
- *   il «via», devono comparire solo testi approvati.
+ * - Riquadro «Bozza da approvare» finché un testo della pagina non è approvato, in anteprima e sul sito pubblico: lo
+ *   stato è in src/lib/sito/approvazioni.ts (testi del sito) e nel gestionale (testi integrali italiani).
  */
 import { useQuery } from "@tanstack/react-query";
 import { Fragment, type ReactNode } from "react";
@@ -19,6 +19,7 @@ import { ambienteSito } from "@/lib/ambiente";
 import { company } from "@/lib/company";
 import { privacySections } from "@/lib/privacy";
 import { valoriAiuto, type Valori } from "@/lib/sito/aiuto";
+import { daApprovare, type TestoDelSito } from "@/lib/sito/approvazioni";
 import { dataLunga } from "@/lib/sito/formati";
 import { leggiMarkdown, type Blocco, type Pezzo } from "@/lib/sito/markdown";
 import { useConsent } from "@/lib/tracking";
@@ -101,12 +102,14 @@ export function TestoMarkdown({ md }: { md: string }) {
 
 /* ------------------------------------------------------------------ riquadri comuni */
 
-export function RiquadroBozza({ tipo }: { tipo: TipoLegale }) {
+export function RiquadroBozza({ testi, gestionale }: { testi: readonly TestoDelSito[]; gestionale?: string | undefined }) {
   const { t } = useLingua();
-  if (!ambienteSito().anteprima) return null;
+  const mancano = daApprovare(testi, gestionale);
+  if (!mancano.length) return null;
   // (14/12/2026) Informative su Consent Mode e provenienza dagli annunci: decisione del responsabile del 14/12/2026
   // (conferma di quella del 06/11), testo ancora da validare col consulente privacy.
-  const consulente = tipo === "privacy" || tipo === "cookie";
+  // È una nota per chi approva: solo nell'anteprima.
+  const consulente = ambienteSito().anteprima && mancano.includes("misurazione");
   return (
     <p className="legale-avviso legale-avviso--bozza" role="note">
       <Icona nome="info" />
@@ -292,7 +295,8 @@ function TestoCookie({ conIntro }: { conIntro: boolean }) {
             </tr>
           </thead>
           <tbody>
-            {RIGHE_COOKIE.map((r) => (
+            {/* Il cookie dell'anteprima esiste solo là: nell'elenco pubblico non c'è (16/12/2026). */}
+            {RIGHE_COOKIE.filter((r) => r.chiave !== "anteprima" || ambienteSito().anteprima).map((r) => (
               <tr key={r.chiave}>
                 <th scope="row">
                   <code dir="ltr">{r.nome}</code>
@@ -388,19 +392,36 @@ export function PaginaLegale({
   const { t, lingua, info } = useLingua();
   const italiano = lingua === "it";
   let corpo: ReactNode;
+  // I testi del sito che questa pagina mostra davvero: il riquadro «Bozza» dipende dalla loro approvazione.
+  let testi: TestoDelSito[] = [];
   if (italiano && testo) {
+    testi = tipo === "cookie" ? ["cookie"] : [];
     corpo = (
       <>
         <p className="legale-versione">{t("sito.legale.versione", { versione: testo.version, data: dataLegale(testo.effectiveFrom, info.locale) })}</p>
         <TestoMarkdown md={testo.body} />
       </>
     );
-  } else if (tipo === "cookie") corpo = <TestoCookie conIntro />;
-  else if (tipo === "accessibilita") corpo = <TestoAccessibilita />;
-  else if (italiano && tipo === "privacy") corpo = <PrivacyDiPrima />;
-  else if (italiano) corpo = <DocumentoDiPrima slug={tipo === "termini" ? "termini-e-condizioni" : "condizioni-generali"} />;
-  else if (tipo === "privacy") corpo = <SintesiPrivacy config={config} />;
-  else corpo = <SintesiTermini config={config} />;
+  } else if (tipo === "cookie") {
+    testi = ["cookie"];
+    corpo = <TestoCookie conIntro />;
+  } else if (tipo === "accessibilita") {
+    testi = ["accessibilita"];
+    corpo = <TestoAccessibilita />;
+  } else if (italiano && tipo === "privacy") {
+    testi = ["privacy_riserva"];
+    corpo = <PrivacyDiPrima />;
+  } else if (italiano) {
+    testi = ["termini_riserva"];
+    corpo = <DocumentoDiPrima slug={tipo === "termini" ? "termini-e-condizioni" : "condizioni-generali"} />;
+  } else if (tipo === "privacy") {
+    testi = ["privacy_sintesi"];
+    corpo = <SintesiPrivacy config={config} />;
+  } else {
+    testi = ["termini_sintesi"];
+    corpo = <SintesiTermini config={config} />;
+  }
+  if (tipo === "privacy" || tipo === "cookie") testi = [...testi, "misurazione"];
 
   return (
     <main id="contenuto" tabIndex={-1}>
@@ -414,7 +435,7 @@ export function PaginaLegale({
         </div>
       </section>
       <div className="contenitore legale">
-        <RiquadroBozza tipo={tipo} />
+        <RiquadroBozza testi={testi} gestionale={italiano && testo ? testo.status : undefined} />
         {italiano ? null : <RiquadroDubbio tipo={tipo} />}
         {corpo}
         {/* Testo integrale dal gestionale per i cookie: l'elenco dei cookie del sito resta sotto, perché segue il codice. */}

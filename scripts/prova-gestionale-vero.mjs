@@ -188,14 +188,14 @@ async function prova() {
       const limiti = await page.locator(".extra-riga").nth(limitato).locator(".extra-riga__limite").allInnerTexts();
       atteso(limiti.length === (nuova ? 2 : 1) && cent(limiti.at(-1) ?? "") === 9000 && (!nuova || limiti[0].includes("3")), n(`limiti dell'extra: ${limiti.join(" / ")}`));
 
-      /* protezioni: la franchigia è solo il testo del tariffario, mai gli importi per categoria */
+      /* protezioni: la franchigia si dice in sede, né importi né la nota interna del tariffario */
       await vai(passo("protezione", g(0), g(2), `&cat=${economy.id}`));
       const schede = await page.locator(".prot").all();
       atteso(schede.length === cfg.protections.length, n(`${schede.length} protezioni invece di ${cfg.protections.length}`));
       for (const [i, p] of cfg.protections.entries()) {
         const voci = await schede[i].locator(".prot__cifre dt").count();
         const testo = riga(await schede[i].locator(".prot__franchigia").innerText());
-        atteso(voci <= 1 && (!p.deductibleNote || testo.includes(riga(p.deductibleNote))), n(`franchigia di ${p.name}: ${voci} importi, «${testo}»`));
+        atteso(voci <= 1 && !/\d/.test(testo) && !(p.deductibleNote && riga(await schede[i].innerText()).includes(riga(p.deductibleNote))), n(`franchigia di ${p.name}: ${voci} importi, «${testo}»`));
       }
       await foto("protezioni");
       await vai(passo("auto", st.chiusura, new Date(Date.parse(st.chiusura) + 3 * 864e5).toISOString().slice(0, 10)));

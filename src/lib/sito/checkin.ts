@@ -5,6 +5,7 @@
  * /api/sito/checkin/$code/documenti), presa visione e accettazione delle condizioni in vigore (testo e versione dal
  * gestionale). Il contratto NON si firma online: si firma al banco (`contractSignedAtDesk`).
  */
+import { dichiarazioneMostrata } from "@/lib/sito/consenso-marketing";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
@@ -114,7 +115,8 @@ export function pulisciCheckin(r: Record<string, unknown>): CheckinStato {
             body: terms["body"],
             declarations: (Array.isArray(terms["declarations"]) ? (terms["declarations"] as Record<string, unknown>[]) : [])
               .filter((d) => typeof d["key"] === "string")
-              .map((d) => ({ key: String(d["key"]), title: String(d["title"] ?? ""), text: String(d["text"] ?? ""), required: d["required"] !== false })),
+              .map((d) => ({ key: String(d["key"]), title: String(d["title"] ?? ""), text: String(d["text"] ?? ""), required: d["required"] !== false }))
+              .filter((d) => dichiarazioneMostrata(d)),
           }
         : null,
     signature: firma && typeof firma["signedAt"] === "string" ? { signedAt: firma["signedAt"], name: s(firma["name"]), termsVersion: s(firma["termsVersion"]) } : null,

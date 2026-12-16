@@ -14,6 +14,7 @@ import { Icona } from "@/components/sito/icona";
 import { LinguaProvider, useLingua } from "@/i18n/contesto";
 import { CHIAVI_AREA } from "@/i18n/gruppi";
 import { CODICI_LINGUA, LINGUE } from "@/i18n/lingue";
+import { mostraConsensoProfilo } from "@/lib/sito/consenso-marketing";
 import { areaProfilo, areaProfiloSalva, type AreaProfilo, type ModificaProfilo } from "@/lib/sito/area";
 import { codiceEccezione } from "@/lib/sito/chiamate";
 import { dataLunga } from "@/lib/sito/formati";
@@ -193,10 +194,12 @@ function Profilo() {
           <p className="nota-piccola">
             {p.consents.privacyNoticeAt ? t("sito.profilo.privacy_vista", { data: dataLunga(p.consents.privacyNoticeAt, info.locale) }) : t("sito.profilo.privacy_mai")}
           </p>
-          <label className="consenso" htmlFor={`${id}-mkt`}>
-            <input id={`${id}-mkt`} type="checkbox" checked={valori.marketingConsent} onChange={(e) => imposta("marketingConsent", e.target.checked)} />
-            <span>{t("sito.registrati.offerte")}</span>
-          </label>
+          {mostraConsensoProfilo(p.consents.marketing) ? (
+            <label className="consenso" htmlFor={`${id}-mkt`}>
+              <input id={`${id}-mkt`} type="checkbox" checked={valori.marketingConsent} onChange={(e) => imposta("marketingConsent", e.target.checked)} />
+              <span>{t("sito.registrati.offerte")}</span>
+            </label>
+          ) : null}
         </fieldset>
         {prova && (telefonoSbagliato || paeseSbagliato) ? (
           <p className="campo__errore" role="alert">

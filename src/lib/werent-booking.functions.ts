@@ -1,3 +1,4 @@
+import { consensoDaMandare } from "@/lib/sito/consenso-marketing";
 import { createServerFn, createServerOnlyFn } from "@tanstack/react-start";
 import { z } from "zod";
 
@@ -113,7 +114,6 @@ export type WProtection = {
   description: string | null;
   dailyPriceCents: number;
   dailyPriceTier2Cents: number | null;
-  deductibleNote: string | null;
   depositByCategory: Record<string, number>;
   recommended?: boolean;
   coveredDamages?: string[];
@@ -121,7 +121,8 @@ export type WProtection = {
   /**
    * Per categoria: prezzo al giorno e cauzione che il cliente vede prima di scegliere (gestionale 17.2). Arrivano anche
    * `damageDeductibleCents` e `theftDeductibleCents`, ma qui non ci sono apposta: per Smart e All Inclusive valgono come
-   * per Basic (16/12/2026), quindi la franchigia si dice solo con `deductibleNote` finché il gestionale non le corregge.
+   * per Basic (16/12/2026). Non c'è nemmeno `deductibleNote`: è una nota interna del tariffario («fascia 2»), non per il
+   * cliente. La franchigia si dice in sede finché il gestionale non manda un testo per il cliente.
    */
   byCategory?: {
     categoryId: string;
@@ -407,7 +408,7 @@ const bookingInput = choiceInput.extend({
   acceptTerms: z.literal(true),
   acceptPrivacy: z.literal(true),
   /** Consenso marketing: facoltativo, mai preselezionato; il gestionale lo registra con data e canale «sito». */
-  marketingConsent: z.boolean().default(false),
+  marketingConsent: z.boolean().default(false).transform((v) => consensoDaMandare(v)),
   /**
    * Gettone Turnstile: lo verifica il GESTIONALE (1.0.256, decisione del responsabile del 14/12/2026), con la chiave
    * pubblica che dà /config. Il sito lo passa e basta: un gettone vale una volta sola, una seconda verifica qui lo

@@ -35,6 +35,7 @@ import { CHIAVI_PRENOTA } from "@/i18n/gruppi";
 import { linguaDaParametro } from "@/i18n/lingue";
 import { creaTraduttore } from "@/i18n/risolvi";
 import { headPagina } from "@/i18n/seo-lingue";
+import { CONSENSO_MARKETING_ATTIVO } from "@/lib/sito/consenso-marketing";
 import { caricaConfig, prenotabileOnline, ricordaConfig } from "@/lib/sito/config";
 import { datiPrenota } from "@/lib/sito/dati-prenota";
 import { euro } from "@/lib/sito/formati";
@@ -682,7 +683,7 @@ function PassoProtezione({
   onScegli: (id: string) => void;
   onContinua: () => void;
 }) {
-  const { t, lingua, info } = useLingua();
+  const { t, info } = useLingua();
   const nome = useId();
   const voci = config.protections.map((p) => {
     const perCat = p.byCategory?.find((b) => b.categoryId === categoria.id);
@@ -766,18 +767,10 @@ function PassoProtezione({
                     {t("sito.prenota.esclusi")}: {p.excludedDamages.join(", ")}
                   </p>
                 ) : null}
-                {/* Solo il testo del tariffario, mai gli importi per categoria (vedi WProtection). È un valore del contratto e
-                    c'è solo in italiano: nelle altre lingue resta com'è, e si dice che è il testo originale. */}
+                {/* (decisione del responsabile del 16/12/2026) Né gli importi per categoria né la nota del tariffario, che è interna
+                    («fascia 2»): finché il gestionale non manda un testo scritto per il cliente, si dice in sede. */}
                 <p className="prot__franchigia">
-                  <strong>{t("sito.prenota.franchigia")}:</strong>{" "}
-                  {p.deductibleNote?.trim() ? (
-                    <>
-                      <bdi lang="it">{p.deductibleNote.trim()}</bdi>
-                      {lingua === "it" ? null : <span className="nota-piccola"> ({t("sito.prenota.franchigia_originale")})</span>}
-                    </>
-                  ) : (
-                    t("sito.prenota.franchigia_in_sede")
-                  )}
+                  <strong>{t("sito.prenota.franchigia")}:</strong> {t("sito.prenota.franchigia_in_sede")}
                 </p>
               </span>
             </label>
@@ -1271,14 +1264,12 @@ function PassoDati({
             </a>
           </span>
         </label>
-        <label className="consenso">
-          <input
-            type="checkbox"
-            checked={marketing}
-            onChange={(e) => setMarketing(e.target.checked)}
-          />
-          <span>{t("sito.prenota.marketing")}</span>
-        </label>
+        {CONSENSO_MARKETING_ATTIVO ? (
+          <label className="consenso">
+            <input type="checkbox" checked={marketing} onChange={(e) => setMarketing(e.target.checked)} />
+            <span>{t("sito.prenota.marketing")}</span>
+          </label>
+        ) : null}
         {siteKey ? (
           <Turnstile
             key={giroTurnstile}

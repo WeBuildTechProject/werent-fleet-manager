@@ -12,6 +12,7 @@
  * Il vecchio accesso con il link per email (`/member/access`, `/member/activate`) resta per i link già mandati
  * (`/area-riservata?accesso=` e il benvenuto `?attiva=`).
  */
+import { consensoDaMandare } from "@/lib/sito/consenso-marketing";
 import { createServerFn, createServerOnlyFn } from "@tanstack/react-start";
 import { deleteCookie, getCookie, setCookie } from "@tanstack/react-start/server";
 import { z } from "zod";
@@ -450,7 +451,7 @@ export const areaRegistrati = createServerFn({ method: "POST" })
         lastName: z.string().trim().min(1).max(80),
         lang: z.enum(CODICI_LINGUA).default("it"),
         acceptPrivacy: z.literal(true),
-        marketingConsent: z.boolean().default(false),
+        marketingConsent: z.boolean().default(false).transform((v) => consensoDaMandare(v)),
         turnstileToken: gettoneTurnstile,
         website: trappola,
       })
@@ -523,10 +524,17 @@ export const schemaProfilo = z
   .strict();
 export type ModificaProfilo = z.input<typeof schemaProfilo>;
 
+/** Con l'interruttore spento il consenso si può solo togliere. */
+function senzaNuovoConsenso(data: z.output<typeof schemaProfilo>) {
+  if (!data.marketingConsent || consensoDaMandare(true)) return data;
+  const { marketingConsent: _tolto, ...resto } = data;
+  return resto;
+}
+
 export const areaProfiloSalva = createServerFn({ method: "POST" })
   .inputValidator((input: unknown) => schemaProfilo.parse(input))
   .handler(async ({ data }) =>
-    conSessione(async (token) => pulisciProfilo(await werentApi<Record<string, unknown>>("PATCH", "/member/profilo", data, { "x-member-token": token }))),
+    conSessione(async (token) => pulisciProfilo(await werentApi<Record<string, unknown>>("PATCH", "/member/profilo", senzaNuovoConsenso(data), { "x-member-token": token }))),
   );
 
 /* ------------------------------------------------------------------ 6. documenti */
