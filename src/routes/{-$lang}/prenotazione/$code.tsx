@@ -96,6 +96,8 @@ function Prenotazione() {
   const [fatto, setFatto] = useState<string | null>(null);
   // Motivo di un annullo rifiutato: la pagina era aperta da prima che non si potesse più.
   const [rifiuto, setRifiuto] = useState<string | null>(null);
+  // (gestionale 1.0.270) 409 cancel_in_progress: un altro invio sta già annullando. Si rilegge finché non si sa com'è finita.
+  const [inCorso, setInCorso] = useState(false);
   const chiave = ["sito-booking", code, gettone, lingua];
 
   const q = useQuery({
@@ -107,9 +109,17 @@ function Prenotazione() {
     },
     enabled: gettone.length >= 10,
     refetchInterval: (query) =>
-      query.state.data?.state === "in_attesa_pagamento" && esito === "ok" ? 4000 : false,
+      inCorso || (query.state.data?.state === "in_attesa_pagamento" && esito === "ok") ? 4000 : false,
   });
   const b = q.data;
+  const finito = b ? b.state === "annullata" || !b.cancellation.possible : false;
+  useEffect(() => {
+    if (!inCorso) return;
+    if (finito) return setInCorso(false);
+    // Dopo un minuto e mezzo il primo invio è finito o si è perso: torna il bottone, e un nuovo invio è sicuro.
+    const fine = setTimeout(() => setInCorso(false), 90_000);
+    return () => clearTimeout(fine);
+  }, [inCorso, finito]);
   useEffect(() => {
     const indietro = (ev: PageTransitionEvent) => {
       if (ev.persisted) setOccupato(false);
@@ -186,6 +196,7 @@ function Prenotazione() {
       void qc.invalidateQueries({ queryKey: chiave });
       return;
     }
+    if (!r.ok && r.code === "cancel_in_progress") return setInCorso(true);
     if (!r.ok) return setErrore(testoErrore(r.code, r.message));
     setFatto(
       r.data.refundedCents > 0
@@ -418,7 +429,12 @@ function Prenotazione() {
             {t("paginaContatti.chiama")}
           </a>
         </div>
-        {noAnnullo ? (
+        {inCorso && !finito ? (
+          <p className="avviso-riga annullo-in-corso" role="status">
+            <Icona nome="orologio" className="gira" />
+            <span>{t("sito.gestisci.annullo_in_corso")}</span>
+          </p>
+        ) : noAnnullo ? (
           <p className="avviso-riga no-annullo" role="status">
             <Icona nome="info" />
             <span>{t(noAnnullo)}</span>

@@ -231,3 +231,14 @@ it("1.0.269, extra: giorni minimi in /config e nel preventivo", async () => {
   expect((await api("GET", "/config?lang=it")).j.extras[0]).not.toHaveProperty("minChargeDays");
   expect(await totale()).toBe(800);
 });
+
+it("1.0.270, annullo già in corso: 409 cancel_in_progress, poi le letture lo trovano annullato", async () => {
+  const { j } = await api("GET", "/member/rentals?lang=it", undefined, await entra());
+  const u = new URL(j.rentals.find((r) => r.checkinUrl).checkinUrl);
+  const [code, t] = [u.pathname.split("/").pop(), u.searchParams.get("t")];
+  await config({ annulloInCorso: 2 });
+  const r = await api("POST", `/bookings/${code}/cancel`, { t });
+  expect([r.status, r.j.error]).toEqual([409, "cancel_in_progress"]);
+  const stato = async () => (await api("GET", `/bookings/${code}?t=${t}`)).j.state;
+  expect([await stato(), await stato()]).toEqual(["confermata", "annullata"]);
+});

@@ -35,6 +35,7 @@
 //                                                giorni minimi degli extra, conducente doppio spostato senza errore
 //        {"annulloBlocco": "broker"}             annullo rifiutato: cancellation.reason e 409 not_cancellable (1.0.269);
 //                                                iniziata | consegnata | broker | stato
+//        {"annulloInCorso": 2}                  409 cancel_in_progress all'annullo; dopo n letture risulta annullata (1.0.270)
 //        {"etaCategoria": 23}                    età minima della categoria nel check-in: 422 driver_age_category (1.0.269)
 //        {"righeConCodice": true}                GET /bookings/:code manda il code delle righe (gestionale dalla 1.0.267)
 //   GET  /api/public/v1/testi-legali/:tipo       (P7, 1.0.257) testo legale di prova: { …, version, body, status }
@@ -134,7 +135,7 @@ const areaIniziale = () => ({
   checkin: new Map(),
 });
 
-const iniziale = () => ({ funzioni: null, soccorso: null, segnalazioni: [], cambi: new Map(), cambioProblema: null, cambioPieno: false, ritardo: {}, motivo: "Esaurita per queste date", motivoCodice: null, motivoTutte: false, prima269: false, annulloBlocco: null, etaCategoria: null, righeConCodice: false, passkey: false, condizioni: true, versioneCondizioni: "0.9-prova", caricamentiMax: 20, caricati: [], codiciMandati: [], online: true, esito: "confermata", siteTest: false, turnstile: null, errori: {}, anteprimaAttivo: true, legali: true, recensioni: { summaries: [], reviews: [] }, richiesteGiu: false, linkScaduto: false, bookings: [], calls: [], ricerche: [], richieste: [], accessi: [], counter: 0, contaRichieste: 0 });
+const iniziale = () => ({ funzioni: null, soccorso: null, segnalazioni: [], cambi: new Map(), cambioProblema: null, cambioPieno: false, ritardo: {}, motivo: "Esaurita per queste date", motivoCodice: null, motivoTutte: false, prima269: false, annulloBlocco: null, annulloInCorso: 0, inAnnullo: new Set(), annullate: new Set(), etaCategoria: null, righeConCodice: false, passkey: false, condizioni: true, versioneCondizioni: "0.9-prova", caricamentiMax: 20, caricati: [], codiciMandati: [], online: true, esito: "confermata", siteTest: false, turnstile: null, errori: {}, anteprimaAttivo: true, legali: true, recensioni: { summaries: [], reviews: [] }, richiesteGiu: false, linkScaduto: false, bookings: [], calls: [], ricerche: [], richieste: [], accessi: [], counter: 0, contaRichieste: 0 });
 
 // (P8) Area riservata di prova: un solo cliente inventato, con due noleggi e una fattura inventati.
 const CLIENTE_AREA = { email: "cliente.prova@example.test", name: "Cliente Di Prova" };
@@ -689,6 +690,10 @@ createServer(async (req, res) => {
     };
     const c = categories.find((x) => x.id === b.categoryId) ?? categories[0];
     const q = quoteFor(b);
+    // (1.0.270) Un altro invio sta già annullando: si finisce dopo qualche lettura.
+    if (state.annulloInCorso > 0 && manage[2] === "/cancel" && state.inAnnullo.add(h.code)) return fail(res, 409, "cancel_in_progress", "L'annullamento è già in corso: ricarica la pagina tra un minuto");
+    if (state.annulloInCorso > 0 && req.method === "GET" && state.inAnnullo.has(h.code) && --state.annulloInCorso === 0) state.annullate.add(h.code);
+    if (state.annullate.has(h.code)) h.annullata = true;
     // (1.0.269) Annullo rifiutato con il motivo. L'ora del ritiro passata vale anche senza configurarlo.
     const noAnnullo = h.annullata ? "stato" : state.prima269 ? null : (state.annulloBlocco ?? (new Date(b.pickupAt) <= new Date() ? "iniziata" : null));
     if (manage[2] === "/cancel" && req.method === "POST") {
