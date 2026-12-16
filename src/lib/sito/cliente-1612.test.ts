@@ -151,3 +151,12 @@ describe("n. 6: indirizzo della sede con la città una volta sola", () => {
     expect(ind("", "Olbia")).toBe("Olbia");
   });
 });
+
+describe("n. 9: supplemento fuori orario già nel prezzo dell'elenco", () => {
+  it("la scheda dell'auto lo dice, con l'importo del gestionale, nelle 9 lingue", () => {
+    for (const l of CODICI_LINGUA) expect(diz[l]["sito.prenota.gia_compreso"], l).toMatch(/\{voce\}.*\{importo\}/);
+    const scheda = PERCORSO.slice(PERCORSO.indexOf("export function SchedaAuto"), PERCORSO.indexOf("function Voce("));
+    expect(scheda).toContain('l.kind === "fuori_orario" && l.totalCents > 0');
+    expect(scheda).toContain('t("sito.prenota.gia_compreso"');
+  });
+});

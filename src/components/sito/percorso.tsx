@@ -185,7 +185,7 @@ export function SchedaAuto({
   /** Prezzi non ricontrollati: si vedono ma non si scelgono. */
   ferma?: boolean;
 }) {
-  const { t, tp, info } = useLingua();
+  const { t, tp, info, lingua } = useLingua();
   const disponibile = Boolean(riga?.available && riga.quote);
   const motivo = motivoNonDisponibile(riga, categoria.minDriverAge);
   const automatico = categoria.transmission?.toLowerCase().startsWith("auto");
@@ -255,6 +255,14 @@ export function SchedaAuto({
                 {t("sito.prenota.totale_per", { giorni: tp("plurale.giorni", riga.quote.days) })}
               </small>
               <strong>{euro(riga.quote.totalCents, info.locale)}</strong>
+              {/* (prova da cliente del 16/12/2026, n. 9) Il supplemento è già nel totale: senza dirlo si scopriva solo al passo dopo. */}
+              {riga.quote.lines
+                .filter((l) => l.kind === "fuori_orario" && l.totalCents > 0)
+                .map((l, i) => (
+                  <small key={i}>
+                    {t("sito.prenota.gia_compreso", { voce: nomeRiga(l, lingua, t, tp), importo: euro(l.totalCents, info.locale) })}
+                  </small>
+                ))}
             </div>
           </>
         ) : (

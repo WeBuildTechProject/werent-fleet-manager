@@ -106,6 +106,7 @@
   "sito.prenota.caricamento": "Ищем доступные автомобили",
   "sito.prenota.caricamento_furgoni": "Ищем доступные фургоны",
   "sito.prenota.totale_per": "Итого за {giorni}",
+  "sito.prenota.gia_compreso": "{voce}: {importo}, уже включено",
   "sito.prenota.pagamento_sicuro": "Безопасная онлайн-оплата",
   "sito.prenota.esclusi": "Не включено",
   "sito.prenota.extra_sotto": "Добавьте только то, что вам нужно.",

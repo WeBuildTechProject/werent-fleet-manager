@@ -106,6 +106,7 @@
   "sito.prenota.caricamento": "Looking for available cars",
   "sito.prenota.caricamento_furgoni": "Looking for available vans",
   "sito.prenota.totale_per": "Total for {giorni}",
+  "sito.prenota.gia_compreso": "{voce}: {importo}, already included",
   "sito.prenota.pagamento_sicuro": "Secure online payment",
   "sito.prenota.esclusi": "Not included",
   "sito.prenota.extra_sotto": "Add only what you need.",

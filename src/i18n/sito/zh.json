@@ -106,6 +106,7 @@
   "sito.prenota.caricamento": "正在搜索可用车辆",
   "sito.prenota.caricamento_furgoni": "正在搜索可用厢式货车",
   "sito.prenota.totale_per": "{giorni}总价",
+  "sito.prenota.gia_compreso": "{voce}：{importo}，已包含",
   "sito.prenota.pagamento_sicuro": "安全在线支付",
   "sito.prenota.esclusi": "不包含",
   "sito.prenota.extra_sotto": "只需添加您需要的项目。",
