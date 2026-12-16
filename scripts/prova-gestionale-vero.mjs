@@ -201,9 +201,12 @@ async function prova() {
       }
       await foto("protezioni");
       await vai(passo("auto", st.chiusura, new Date(Date.parse(st.chiusura) + 3 * 864e5).toISOString().slice(0, 10)));
-      const chiusa = riga(await page.locator(".vuoto").innerText());
+      // (controllo di qualità del 16/12/2026, n. 9) Il ritiro in un giorno di chiusura lo ferma già il sito, sopra il riquadro
+      // di ricerca, prima di chiedere al gestionale: il motivo si legge lì o, per gli altri casi, nell'elenco vuoto.
+      const motivo = () => page.locator(".pagina__titolo [role=alert], .vuoto").first().innerText();
+      const chiusa = riga(await motivo());
       await vai(passo("auto", "2028-02-02", "2028-02-05"));
-      atteso(riga(await page.locator(".vuoto").innerText()) !== chiusa, n(`sede chiusa: il motivo non si legge («${chiusa}»)`));
+      atteso(riga(await motivo()) !== chiusa, n(`sede chiusa: il motivo non si legge («${chiusa}»)`));
 
       /* prenotazione pagata e sua pagina; cambio date con la chiave vera, annullo con quella di prova */
       let prenotazione = null;
