@@ -1952,6 +1952,15 @@
   .pagamenti strong {
     font-variant-numeric: tabular-nums;
   }
+  /* (controllo di qualità del 16/12/2026, n. 3 e 4) annullo e carta per la cauzione, sopra i consensi */
+  .condizioni-pagamento {
+    display: grid;
+    gap: 4px;
+    margin-block: 10px;
+  }
+  .condizioni-pagamento p {
+    margin: 0;
+  }
 
   /* barra fissa in basso su telefono e tablet */
   .barra-basso {

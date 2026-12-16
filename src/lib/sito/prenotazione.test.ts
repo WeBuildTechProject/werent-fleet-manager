@@ -132,6 +132,16 @@ describe("controlli della ricerca con le regole di /config", () => {
     expect(controllaRicerca({ da: "ZZZ", dal: "2027-03-05", al: "2027-03-06" }, c, adesso, romeToIso)).toEqual({ codice: "sede" });
     expect(controllaRicerca({ da: "OLB", dal: "2027-03-05", al: "2027-03-06" }, c, adesso, romeToIso)?.codice).toBe("stagione");
   });
+  it("n. 2: «riconsegna in un'altra sede» spuntata senza sede = la ricerca si ferma", () => {
+    const c = config([sede({}), sede({ code: "OLB" })]);
+    const r = { da: "CAG", dal: "2027-03-05", al: "2027-03-08" };
+    expect(controllaRicerca(r, c, adesso, romeToIso, true)).toEqual({ codice: "sede_riconsegna" });
+    expect(controllaRicerca({ ...r, a: "OLB" }, c, adesso, romeToIso, true)).toBeNull();
+    // Casella non spuntata: riconsegna nella sede di ritiro, come prima.
+    expect(controllaRicerca(r, c, adesso, romeToIso)).toBeNull();
+    // Prima si chiede la sede di ritiro.
+    expect(controllaRicerca({ ...r, da: undefined }, c, adesso, romeToIso, true)).toEqual({ codice: "sede" });
+  });
 });
 
 describe("categorie, errori, sedi", () => {

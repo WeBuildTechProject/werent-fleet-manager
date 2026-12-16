@@ -368,6 +368,22 @@ export function valoriAiuto(config: WConfig | null, locale: string, email?: stri
   return v;
 }
 
+/**
+ * (controllo di qualità del 16/12/2026, n. 3 e 4) Frasi da mostrare nel blocco Pagamento, sopra il bottone: regole di
+ * annullo e carta per la cauzione. Sono i paragrafi già scritti per il centro aiuto, in 9 lingue, con i numeri delle
+ * regole del gestionale. Senza le ore di annullo da `/config` le regole di annullo non si mostrano: la variante «_senza»
+ * rimanda proprio al riepilogo e non avrebbe senso qui.
+ */
+export function frasiPrimaDiPagare(v: Valori, conCauzione: boolean): string[] {
+  const out: string[] = [];
+  if (v.ore !== undefined) {
+    out.push("sito.aiuto_art.cancellazione.0");
+    out.push(v.penale !== undefined ? "sito.aiuto_art.cancellazione.1" : "sito.aiuto_art.cancellazione.1_senza");
+  }
+  if (conCauzione) out.push("sito.aiuto_art.carte.3");
+  return out;
+}
+
 /** Chiave del paragrafo da mostrare (relativa all'articolo) con i valori che servono. */
 export function sceltaParagrafo(p: Paragrafo, v: Valori): Variante {
   const varianti: readonly Variante[] = Array.isArray(p) ? p : [p as Variante];
@@ -380,8 +396,13 @@ export function sceltaParagrafo(p: Paragrafo, v: Valori): Variante {
 }
 
 /** Testi dei paragrafi di un articolo già riempiti; i paragrafi vuoti (testo mancante) si saltano. */
+/** Valori per i segnaposto dei testi, senza quelli assenti. */
+export function valoriTesto(v: Valori): Record<string, string | number> {
+  return Object.fromEntries(Object.entries(v).filter(([, x]) => x !== undefined)) as Record<string, string | number>;
+}
+
 export function paragrafi(a: Articolo, v: Valori, t: (k: string, valori?: Record<string, string | number>) => string): string[] {
-  const valori = Object.fromEntries(Object.entries(v).filter(([, x]) => x !== undefined)) as Record<string, string | number>;
+  const valori = valoriTesto(v);
   return a.testo.map((p) => t(`sito.aiuto_art.${a.id}.${sceltaParagrafo(p, v).k}`, valori)).filter(Boolean);
 }
 

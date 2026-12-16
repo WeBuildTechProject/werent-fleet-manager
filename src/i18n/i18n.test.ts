@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { catena, testiPer } from "./dizionari.server";
-import { linguaDaPercorso, percorsoInLingua, percorsoSenzaLingua } from "./lingue";
+import { indirizzoInLingua, linguaDaPercorso, percorsoInLingua, percorsoSenzaLingua } from "./lingue";
 import { chiaveChiesta, creaTraduttore, riempi, risolviTesti } from "./risolvi";
 import testiSitoIt from "./sito/it.json";
 import { TESTI_NASTRO } from "@/components/sito/nastro";
@@ -119,5 +119,18 @@ describe("sitemap", () => {
     expect(x).toContain("<loc>https://anteprima.werentsrl.com/en/sedi/olb</loc>");
     // Pagine nuove (P4) in 9 lingue più le pagine di prima solo in italiano.
     expect(x.match(/<url>/g)).toHaveLength(PAGINE_MULTILINGUA.length * 9 + PAGINE_SOLO_ITALIANO.length);
+  });
+});
+
+describe("cambio lingua con i parametri (controllo di qualità del 16/12/2026, n. 1)", () => {
+  it("tiene parametri e frammento: prenotazione in corso e link di gestione non si perdono", () => {
+    expect(indirizzoInLingua("/prenota/auto", "en", "?sede=elmas&dal=2027-01-10", "")).toBe(
+      "/en/prenota/auto?sede=elmas&dal=2027-01-10",
+    );
+    expect(indirizzoInLingua("/en/prenotazione/esito", "it", "?h=abc&t=xyz", "#fine")).toBe(
+      "/prenotazione/esito?h=abc&t=xyz#fine",
+    );
+    expect(indirizzoInLingua("/de", "fr", "", "")).toBe("/fr");
+    expect(indirizzoInLingua("/", "en", "?", "#")).toBe("/en");
   });
 });

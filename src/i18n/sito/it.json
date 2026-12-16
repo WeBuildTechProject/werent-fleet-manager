@@ -14,6 +14,7 @@
   "sito.ricerca.codice_promo": "Codice promo",
   "sito.ricerca.non_disponibile": "La ricerca non è disponibile in questo momento. Chiamaci o scrivici: ti aiutiamo noi.",
   "sito.ricerca.date": "Scegli le date di ritiro e riconsegna.",
+  "sito.ricerca.sede_riconsegna": "Scegli dove riconsegni.",
   "sito.ricerca.preavviso": "Online si prenota con almeno {ore} ore di anticipo. Scegli un orario più avanti oppure chiamaci.",
   "sito.ricerca.stagione": "{sede} è aperta dal {dal} al {al}. Scegli date in quel periodo oppure un'altra sede.",
   "sito.home.aziende_riga": "Auto e furgoni per le trasferte e il lavoro, con la fattura elettronica. Scrivici: ti prepariamo una proposta.",

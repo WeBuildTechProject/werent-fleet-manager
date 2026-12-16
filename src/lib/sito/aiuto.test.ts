@@ -17,6 +17,7 @@ import {
   articolo,
   cerca,
   estratto,
+  frasiPrimaDiPagare,
   norm,
   paragrafi,
   sceltaParagrafo,
@@ -276,5 +277,29 @@ describe("pagine legali e cookie", () => {
     expect(x).toContain("<loc>https://www.werentsrl.com/zh/accessibilita</loc>");
     expect(x).not.toContain("/privacy-policy");
     expect(x).not.toContain("/gestisci");
+  });
+});
+
+describe("frasi prima di pagare (controllo di qualità del 16/12/2026, n. 3 e 4)", () => {
+  it("annullo con i numeri del gestionale e carta per la cauzione, in tutte le lingue", () => {
+    const chiavi = frasiPrimaDiPagare(valoriAiuto(config, "it-IT"), true);
+    expect(chiavi).toEqual([
+      "sito.aiuto_art.cancellazione.0",
+      "sito.aiuto_art.cancellazione.1",
+      "sito.aiuto_art.carte.3",
+    ]);
+    const v = { ore: 48, penale: "80,00 €" };
+    const testi = chiavi.map((k) => t("it")(k, v));
+    expect(testi[0]).toContain("48 ore");
+    expect(testi[1]).toContain("80,00");
+    expect(testi[2]).toMatch(/prepagate/);
+    for (const l of CODICI_LINGUA) for (const k of chiavi) expect(diz[l][k], `${l} ${k}`).toBeTruthy();
+  });
+  it("senza le ore di annullo nessuna regola di annullo; senza penale la variante «_senza»; senza cauzione niente carta", () => {
+    expect(frasiPrimaDiPagare({}, true)).toEqual(["sito.aiuto_art.carte.3"]);
+    expect(frasiPrimaDiPagare({ ore: 48 }, false)).toEqual([
+      "sito.aiuto_art.cancellazione.0",
+      "sito.aiuto_art.cancellazione.1_senza",
+    ]);
   });
 });

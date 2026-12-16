@@ -14,6 +14,7 @@
   "sito.ricerca.codice_promo": "رمز ترويجي",
   "sito.ricerca.non_disponibile": "البحث غير متاح حاليًا. اتصل بنا أو راسلنا: سنساعدك.",
   "sito.ricerca.date": "اختر تاريخي الاستلام والتسليم.",
+  "sito.ricerca.sede_riconsegna": "اختر مكان الإرجاع.",
   "sito.ricerca.preavviso": "يجب الحجز عبر الإنترنت قبل {ore} ساعة على الأقل. اختر وقتًا لاحقًا أو اتصل بنا.",
   "sito.ricerca.stagione": "فرع {sede} مفتوح من {dal} إلى {al}. اختر تواريخ ضمن هذه الفترة أو فرعًا آخر.",
   "sito.home.aziende_riga": "سيارات وشاحنات صغيرة لرحلات العمل وللعمل، مع فاتورة إلكترونية. راسلنا: سنُعدّ لك عرضًا.",

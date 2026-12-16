@@ -7,7 +7,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { useRouterState } from "@tanstack/react-router";
 
 import { useLingua } from "@/i18n/contesto";
-import { LINGUE, percorsoInLingua } from "@/i18n/lingue";
+import { LINGUE, indirizzoInLingua, percorsoInLingua } from "@/i18n/lingue";
 
 import { useAvviso } from "./avviso";
 import { Icona } from "./icona";
@@ -131,6 +131,15 @@ export function SceltaLingua({ dove }: { dove: "testata" | "piede" | "cassetto" 
                   } catch {
                     /* niente avviso dopo il cambio */
                   }
+                  // (controllo di qualità del 16/12/2026, n. 1) Clic normale: si apre la stessa pagina con gli stessi
+                  // parametri (prenotazione in corso, link di gestione, campagne). L'href resta pulito: i codici del
+                  // link non entrano mai nei collegamenti scritti nella pagina. Con Ctrl, Maiusc o rotella si apre
+                  // l'href pulito, come prima.
+                  if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+                  const { search, hash } = window.location;
+                  if (!search && !hash) return;
+                  e.preventDefault();
+                  window.location.assign(indirizzoInLingua(pathname, l.codice, search, hash));
                 }}
               >
                 <span dir={l.dir}>{l.nome}</span>

@@ -207,6 +207,10 @@ export const CHIAVI_PRENOTA = [
   "rendiPagina.parla_con_la_sede_al",
   "sito.errori.",
   "sito.prova.",
+  // (controllo di qualità del 16/12/2026, n. 3-5) Regole di annullo, carta per la cauzione ed età, dal centro aiuto.
+  "sito.aiuto_art.cancellazione.",
+  "sito.aiuto_art.carte.3",
+  "sito.aiuto_art.eta.",
 ] as const;
 
 /** Esito del pagamento e pagina della prenotazione (P5). */

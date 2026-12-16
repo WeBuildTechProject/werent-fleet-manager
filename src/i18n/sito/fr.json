@@ -14,6 +14,7 @@
   "sito.ricerca.codice_promo": "Code promo",
   "sito.ricerca.non_disponibile": "La recherche n'est pas disponible pour le moment. Appelez-nous ou écrivez-nous : nous vous aidons.",
   "sito.ricerca.date": "Choisissez les dates de prise en charge et de restitution.",
+  "sito.ricerca.sede_riconsegna": "Choisissez le lieu de restitution.",
   "sito.ricerca.preavviso": "En ligne, la réservation se fait au moins {ore} heures à l'avance. Choisissez un horaire plus tardif ou appelez-nous.",
   "sito.ricerca.stagione": "{sede} est ouverte du {dal} au {al}. Choisissez des dates dans cette période ou une autre agence.",
   "sito.home.aziende_riga": "Voitures et utilitaires pour les déplacements professionnels et le travail, avec facture électronique. Écrivez-nous : nous vous préparons une proposition.",

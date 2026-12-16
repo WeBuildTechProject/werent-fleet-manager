@@ -14,6 +14,7 @@
   "sito.ricerca.codice_promo": "Promo code",
   "sito.ricerca.non_disponibile": "Search is not available right now. Call us or write to us: we'll help you.",
   "sito.ricerca.date": "Choose your pick-up and return dates.",
+  "sito.ricerca.sede_riconsegna": "Choose where you return the vehicle.",
   "sito.ricerca.preavviso": "Online bookings must be made at least {ore} hours in advance. Choose a later time or call us.",
   "sito.ricerca.stagione": "{sede} is open from {dal} to {al}. Choose dates in that period or another branch.",
   "sito.home.aziende_riga": "Cars and vans for business trips and work, with e-invoicing. Write to us: we'll prepare an offer for you.",

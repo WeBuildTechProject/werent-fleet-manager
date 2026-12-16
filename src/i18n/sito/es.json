@@ -14,6 +14,7 @@
   "sito.ricerca.codice_promo": "Código promocional",
   "sito.ricerca.non_disponibile": "La búsqueda no está disponible en este momento. Llámanos o escríbenos: te ayudamos.",
   "sito.ricerca.date": "Elige las fechas de recogida y devolución.",
+  "sito.ricerca.sede_riconsegna": "Elige dónde devuelves el vehículo.",
   "sito.ricerca.preavviso": "Online se reserva con al menos {ore} horas de antelación. Elige una hora más tarde o llámanos.",
   "sito.ricerca.stagione": "{sede} abre del {dal} al {al}. Elige fechas en ese periodo u otra oficina.",
   "sito.home.aziende_riga": "Coches y furgonetas para viajes de trabajo y para tu actividad, con factura electrónica. Escríbenos: te preparamos una propuesta.",

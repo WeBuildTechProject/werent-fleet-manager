@@ -67,3 +67,15 @@ export function percorsoInLingua(percorso: string, lingua: Lingua): string {
 export function linguaDaParametro(lang: string | undefined): Lingua {
   return eLingua(lang) ? lang : LINGUA_PREDEFINITA;
 }
+
+/**
+ * (controllo di qualità del 16/12/2026, n. 1) Indirizzo da aprire al clic sul cambio lingua: stessa pagina nell'altra
+ * lingua con gli stessi parametri (sede, date, auto, codici del link di gestione, parametri delle campagne). Si calcola
+ * SOLO al clic: l'`href` scritto nella pagina resta il percorso pulito, così i codici personali (?t=, ?h=) non finiscono
+ * nei collegamenti dell'HTML, nell'indirizzo canonico, negli hreflang o ai motori di ricerca.
+ */
+export function indirizzoInLingua(percorso: string, lingua: Lingua, cerca: string, frammento: string): string {
+  const q = cerca && cerca !== "?" ? (cerca.startsWith("?") ? cerca : `?${cerca}`) : "";
+  const h = frammento && frammento !== "#" ? (frammento.startsWith("#") ? frammento : `#${frammento}`) : "";
+  return `${percorsoInLingua(percorso, lingua)}${q}${h}`;
+}

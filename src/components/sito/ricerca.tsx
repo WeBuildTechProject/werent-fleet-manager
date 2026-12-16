@@ -95,7 +95,7 @@ export function Ricerca({
       ...(tipo === "furgone" ? { tipo } : {}),
       ...(conCodice && codice.trim() ? { codice: codice.trim() } : {}),
     };
-    const p = controllaRicerca(r, config, Date.now(), romeToIso);
+    const p = controllaRicerca(r, config, Date.now(), romeToIso, altra);
     setProblema(p);
     if (p) return;
     const q = new URLSearchParams(Object.entries(r).filter(([, v]) => v) as [string, string][]);
@@ -162,7 +162,10 @@ export function Ricerca({
               valore={a}
               sedi={sedi}
               onCambia={setA}
-              errore={problema?.codice === "stagione" && problema.sede.code === a}
+              errore={
+                problema?.codice === "sede_riconsegna" ||
+                (problema?.codice === "stagione" && problema.sede.code === a)
+              }
               descritto={messaggio ? errId : undefined}
             />
           ) : null}
@@ -272,6 +275,8 @@ export function testoProblema(
   switch (p.codice) {
     case "sede":
       return t("err_sede");
+    case "sede_riconsegna":
+      return t("sito.ricerca.sede_riconsegna");
     case "date":
       return t("sito.ricerca.date");
     case "ordine":

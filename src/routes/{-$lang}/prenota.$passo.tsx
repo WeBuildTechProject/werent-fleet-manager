@@ -37,6 +37,7 @@ import { linguaDaParametro } from "@/i18n/lingue";
 import { creaTraduttore } from "@/i18n/risolvi";
 import { headPagina } from "@/i18n/seo-lingue";
 import { CONSENSO_MARKETING_ATTIVO } from "@/lib/sito/consenso-marketing";
+import { frasiPrimaDiPagare, valoriAiuto, valoriTesto } from "@/lib/sito/aiuto";
 import { caricaConfig, prenotabileOnline, ricordaConfig } from "@/lib/sito/config";
 import { datiPrenota } from "@/lib/sito/dati-prenota";
 import { euro } from "@/lib/sito/formati";
@@ -857,7 +858,9 @@ function PassoProtezione({
         </div>
       </fieldset>
       <p className="nota-piccola" style={{ marginTop: 12 }}>
-        {t("paginaProtezione.la_cauzione_viene_bloccata_sulla")}
+        {t("paginaProtezione.la_cauzione_viene_bloccata_sulla")}{" "}
+        {/* (controllo di qualità del 16/12/2026, n. 4) Prepagate escluse: detto qui, non scoperto al banco. */}
+        {t("sito.aiuto_art.carte.3")}
       </p>
       <div className="azioni-passo">
         <button type="button" className="btn btn--primario btn--grande" onClick={onContinua}>
@@ -1032,6 +1035,11 @@ function PassoDati({
   const misurato = useRef(false);
   const online = prenotabileOnline(config);
   const siteKey = config.turnstileSiteKey ?? null;
+  // (controllo di qualità del 16/12/2026, n. 3 e 4) Regole di annullo e carta per la cauzione sopra il bottone di
+  // pagamento, con i numeri delle regole del gestionale: prima si leggevano solo nel centro aiuto.
+  const valoriRegole = useMemo(() => valoriAiuto(config, info.locale), [config, info.locale]);
+  const cauzione = preventivo?.depositCents ?? null;
+  const frasiPagamento = frasiPrimaDiPagare(valoriRegole, cauzione !== 0);
   // Il suo blocco tiene già il posto: si può andare avanti anche se per gli altri l'auto è esaurita.
   const prenotabile = Boolean(preventivo && (preventivo.available || tentativo?.auto === autoScelta));
 
@@ -1335,6 +1343,22 @@ function PassoDati({
                 <strong>{euro(preventivo.payAtPickupCents, info.locale)}</strong>
               </div>
             ) : null}
+            {/* (n. 4) Sul telefono il riepilogo con la cauzione è sotto il modulo: l'importo si ripete qui. */}
+            {cauzione != null && cauzione > 0 ? (
+              <div>
+                <span>{t("sito.prenota.cauzione")}</span>
+                <strong>{euro(cauzione, info.locale)}</strong>
+              </div>
+            ) : null}
+          </div>
+        ) : null}
+        {frasiPagamento.length ? (
+          <div className="condizioni-pagamento">
+            {frasiPagamento.map((k) => (
+              <p key={k} className="nota-piccola">
+                {t(k, valoriTesto(valoriRegole))}
+              </p>
+            ))}
           </div>
         ) : null}
         <label className="consenso">

@@ -14,6 +14,7 @@
   "sito.ricerca.codice_promo": "Código promocional",
   "sito.ricerca.non_disponibile": "A pesquisa não está disponível de momento. Ligue-nos ou escreva-nos: nós ajudamos.",
   "sito.ricerca.date": "Escolha as datas de levantamento e de devolução.",
+  "sito.ricerca.sede_riconsegna": "Escolha o local de devolução.",
   "sito.ricerca.preavviso": "Online, reserva-se com pelo menos {ore} horas de antecedência. Escolha um horário mais tarde ou ligue-nos.",
   "sito.ricerca.stagione": "{sede} está aberta de {dal} a {al}. Escolha datas nesse período ou outra agência.",
   "sito.home.aziende_riga": "Carros e carrinhas para viagens de negócios e para o trabalho, com fatura eletrónica. Escreva-nos: preparamos-lhe uma proposta.",

@@ -185,6 +185,7 @@ export function giornoDellAnno(md: string, locale: string): string {
 
 export type ProblemaRicerca =
   | { codice: "sede" }
+  | { codice: "sede_riconsegna" }
   | { codice: "date" }
   | { codice: "ordine" }
   | { codice: "preavviso"; ore: number }
@@ -199,10 +200,16 @@ export function controllaRicerca(
   config: WConfig,
   adesso: number = Date.now(),
   inIso: (data: string, ora: string) => string,
+  /** Casella «Riconsegna in un'altra sede» spuntata nel modulo. */
+  altraSede = false,
 ): ProblemaRicerca | null {
   const ritiro = r.da ? sedePerCodice(config, r.da) : null;
+  if (!ritiro) return { codice: "sede" };
+  // (controllo di qualità del 16/12/2026, n. 2) Casella spuntata e sede di riconsegna non scelta: prima la ricerca
+  // partiva con la riconsegna nella sede di ritiro, e il cliente poteva pagare un viaggio diverso da quello voluto.
+  if (altraSede && !r.a) return { codice: "sede_riconsegna" };
   const riconsegna = r.a ? sedePerCodice(config, r.a) : ritiro;
-  if (!ritiro || !riconsegna) return { codice: "sede" };
+  if (!riconsegna) return { codice: "sede" };
   if (!r.dal || !r.al) return { codice: "date" };
   const inizio = Date.parse(inIso(r.dal, r.oraDal ?? "10:00"));
   const fine = Date.parse(inIso(r.al, r.oraAl ?? "10:00"));
