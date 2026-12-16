@@ -25,6 +25,8 @@
 //        {"richiesteGiu": true}                  /richieste risponde 503 (il sito mostra l'errore con booking@)
 //        {"linkScaduto": true}                   GET /bookings/:code risponde 410 link_expired
 //        {"motivo": "Età minima 23 anni"}        frase di /search per la categoria non disponibile (come nel vero, in italiano)
+//        {"ultimaAuto": true}                    una sola auto per categoria: un blocco aperto la occupa (anche a chi l'ha aperto)
+//        {"chiusuraIncerta": true}               /holds/:id/cancel risponde 409 payment_in_progress (Stripe non è sicuro)
 //        {"motivoTutte": true}                   quel motivo per tutte le categorie (sede chiusa, fuori orario, durata minima)
 //        {"motivoCodice": ["driver_age_category", 23]}  reasonCode e reasonValue di /search (gestionale dalla 1.0.267)
 //                                                 terzo valore "pickup"/"return": reasonLeg (dalla 1.0.268)
@@ -137,7 +139,7 @@ const areaIniziale = () => ({
   checkin: new Map(),
 });
 
-const iniziale = () => ({ funzioni: null, soccorso: null, segnalazioni: [], cambi: new Map(), cambioProblema: null, cambioPieno: false, ritardo: {}, motivo: "Esaurita per queste date", motivoCodice: null, motivoTutte: false, prima269: false, annulloBlocco: null, franchigie271: false, senzaProtezioni: false, annulloInCorso: 0, inAnnullo: new Set(), annullate: new Set(), etaCategoria: null, righeConCodice: false, passkey: false, condizioni: true, versioneCondizioni: "0.9-prova", caricamentiMax: 20, caricati: [], codiciMandati: [], online: true, esito: "confermata", siteTest: false, turnstile: null, errori: {}, anteprimaAttivo: true, legali: true, recensioni: { summaries: [], reviews: [] }, richiesteGiu: false, linkScaduto: false, bookings: [], calls: [], ricerche: [], richieste: [], accessi: [], counter: 0, contaRichieste: 0 });
+const iniziale = () => ({ ultimaAuto: false, chiusuraIncerta: false, funzioni: null, soccorso: null, segnalazioni: [], cambi: new Map(), cambioProblema: null, cambioPieno: false, ritardo: {}, motivo: "Esaurita per queste date", motivoCodice: null, motivoTutte: false, prima269: false, annulloBlocco: null, franchigie271: false, senzaProtezioni: false, annulloInCorso: 0, inAnnullo: new Set(), annullate: new Set(), etaCategoria: null, righeConCodice: false, passkey: false, condizioni: true, versioneCondizioni: "0.9-prova", caricamentiMax: 20, caricati: [], codiciMandati: [], online: true, esito: "confermata", siteTest: false, turnstile: null, errori: {}, anteprimaAttivo: true, legali: true, recensioni: { summaries: [], reviews: [] }, richiesteGiu: false, linkScaduto: false, bookings: [], calls: [], ricerche: [], richieste: [], accessi: [], counter: 0, contaRichieste: 0 });
 
 // (P8) Area riservata di prova: un solo cliente inventato, con due noleggi e una fattura inventati.
 const CLIENTE_AREA = { email: "cliente.prova@example.test", name: "Cliente Di Prova" };
@@ -194,6 +196,8 @@ function quoteFor(b) {
   if (b.couponCode && b.couponCode.toUpperCase() === "PROVA10") lines.push({ kind: "sconto", code: "sconto_coupon", label: "Coupon PROVA10 (10 %)", quantity: 1, unitCents: -Math.round(d * daily * 0.1), totalCents: -Math.round(d * daily * 0.1) });
   return { days: d, dailyRateCents: daily, lines, totalCents: lines.reduce((a, l) => a + l.totalCents, 0), afterHoursPickup: false, afterHoursReturn: false };
 }
+/** Con {"ultimaAuto": true}: un blocco aperto e non scaduto di quella categoria, o una prenotazione, occupa l'unica auto. */
+const occupata = (id) => state.ultimaAuto && [...state.holds.values()].some((h) => h.body.categoryId === id && (h.status === "confermato" || (h.status === "attivo" && new Date(h.expiresAt) > new Date())));
 const deposito = (b) => categoriesFull.find((x) => x.id === b.categoryId)?.depositCents ?? 80000;
 function holdView(h) {
   const live = h.status === "attivo" && new Date(h.expiresAt) > new Date();
@@ -240,6 +244,12 @@ createServer(async (req, res) => {
   if (p === "/__prova/annulla-blocco") {
     const h = state.holds.get(url.searchParams.get("h"));
     if (h) h.status = "annullato";
+    return send(res, 200, { ok: !!h });
+  }
+  // Ora di scadenza passata, ma il giro dei blocchi scaduti non è ancora passato: stato «in_verifica».
+  if (p === "/__prova/scade-blocco") {
+    const h = state.holds.get(url.searchParams.get("h"));
+    if (h) h.expiresAt = new Date(Date.now() - 1000).toISOString();
     return send(res, 200, { ok: !!h });
   }
   if (p === "/__prova/stato") return send(res, 200, { caricati: state.caricati, codiciMandati: state.codiciMandati, checkin: [...state.area.checkin.entries()].map(([k, v]) => [k, { ...v, documenti: v.documenti.length }]), profili: [...state.area.profili.entries()], online: state.online, siteTest: state.siteTest, bookings: state.bookings, calls: state.calls, ricerche: state.ricerche, richieste: state.richieste, accessi: state.accessi, holds: [...state.holds.values()], segnalazioni: state.segnalazioni.map(({ impronte, ...r }) => ({ ...r, foto: impronte.length })), cambi: [...state.cambi.entries()] });
@@ -655,7 +665,7 @@ createServer(async (req, res) => {
   if (path === "/quote") {
     const q = quoteFor(body);
     const pay = Math.round((q.totalCents * rules.advancePct) / 100);
-    return send(res, 200, { available: body.categoryId !== NON_DISPONIBILE, quote: q, payNow: { amountCents: pay, full: false }, payAtPickupCents: q.totalCents - pay, depositCents: deposito(body) });
+    return send(res, 200, { available: body.categoryId !== NON_DISPONIBILE && !occupata(body.categoryId), quote: q, payNow: { amountCents: pay, full: false }, payAtPickupCents: q.totalCents - pay, depositCents: deposito(body) });
   }
   if (path === "/bookings" && req.method === "POST") {
     const key = String(req.headers["idempotency-key"] ?? "");
@@ -664,6 +674,7 @@ createServer(async (req, res) => {
     if (body.acceptTerms !== true || body.acceptPrivacy !== true) return fail(res, 422, "invalid", "Servono le due accettazioni");
     if (state.turnstile && body.turnstileToken !== GETTONE_PROVA_TURNSTILE) return fail(res, 400, "turnstile_failed", "Verifica anti-robot non riuscita");
     if (state.idempotency.has(key)) return send(res, 201, state.idempotency.get(key));
+    if (occupata(body.categoryId)) return fail(res, 409, "not_available", "Nessun veicolo disponibile");
     const q = quoteFor(body);
     const pay = Math.round((q.totalCents * rules.advancePct) / 100);
     const h = { id: randomUUID(), token: `gettone-finto-${randomUUID()}`, status: "attivo", expiresAt: new Date(Date.now() + rules.holdMinutes * 60_000).toISOString(), totalCents: q.totalCents, payNowCents: pay, code: null, siteTest: state.siteTest, body };
@@ -680,7 +691,10 @@ createServer(async (req, res) => {
     if (!h || h.token !== token) return fail(res, 404, "not_found", "Prenotazione non trovata");
     if (!hold[2]) return send(res, 200, holdView(h));
     if (hold[2] === "/pay") return h.status === "attivo" ? send(res, 200, { checkout: { url: `${ORIGINE}/stripe-finto?h=${h.id}`, expiresAt: h.expiresAt }, amountCents: h.payNowCents }) : fail(res, 409, "hold_expired", "Il tempo per il pagamento è scaduto: rifai la prenotazione");
-    if (h.status === "attivo") h.status = "annullato";
+    // Come il vero: chiude prima la pagina di Stripe; se non è sicuro risponde 409, un blocco già chiuso non si richiude.
+    if (h.status === "attivo" && state.chiusuraIncerta) return fail(res, 409, "payment_in_progress", "Pagamento in verifica: riprova tra un minuto");
+    if (h.status !== "attivo") return fail(res, 409, "hold_not_active", "Questo blocco non è più attivo");
+    h.status = "annullato";
     return send(res, 200, { hold: holdView(h) });
   }
   // «La mia prenotazione» dal link di gestione (forma di GET /bookings/:code del gestionale).

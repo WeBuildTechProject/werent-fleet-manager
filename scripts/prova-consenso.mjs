@@ -264,6 +264,60 @@ for (const scelta of [null, "necessari"]) {
   atteso(v.errori.length === 0, `ritorno: nessun errore nella pagina (${v.errori.join(" | ")})`);
   await v.ctx.close();
 }
+// 6. Una sola auto libera: il blocco di chi torna da Stripe la occupa, ma lui deve poter riprendere (revisione del 16/12/2026).
+{
+  const finto = (p, corpo) => fetch(`${FINTO}${p}`, { method: "POST", ...(corpo ? { body: JSON.stringify(corpo), headers: { "content-type": "application/json" } } : {}) });
+  const leggi = async () => (await fetch(`${FINTO}/__prova/stato`)).json();
+  await finto("/__prova/azzera");
+  await finto("/__prova/config", { ultimaAuto: true });
+  const v = await nuovaVisita({ fermaPagamento: true });
+  await v.apri(`/prenota/dati?${ricerca}`);
+  await v.scegli("necessari");
+  await compila(v.page);
+  const bottone = v.page.locator("form button[type=submit]");
+  const premi = async () => {
+    const n = v.pagamenti.length;
+    await bottone.click({ timeout: 5_000 }).catch(() => {});
+    for (let i = 0; i < 40 && v.pagamenti.length === n && !v.page.url().includes("/prenotazione/esito"); i++) await v.page.waitForTimeout(200);
+    await v.page.waitForTimeout(300);
+  };
+  const torna = () => v.page.evaluate(() => window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true })));
+  const esaurita = /esaurit|non (è )?(più )?disponibil/i;
+  await premi();
+  // Il preventivo si richiede solo se ha più di 30 secondi: è il caso di chi è rimasto un po' sulla pagina di Stripe.
+  await v.page.waitForTimeout(31_000);
+  const prima = (await leggi()).calls.filter((c) => c.path.endsWith("/quote")).length;
+  await torna();
+  await v.page.waitForTimeout(1_500);
+  const richiesti = (await leggi()).calls.filter((c) => c.path.endsWith("/quote")).length - prima;
+  const testo = await v.page.locator("main").innerText();
+  atteso(richiesti > 0 && (await bottone.isEnabled()) && !esaurita.test(testo), `ultima auto: preventivo richiesto (${richiesti}), bottone acceso, nessun «non disponibile»`);
+
+  const altro = await nuovaVisita({ fermaPagamento: true });
+  await altro.apri(`/prenota/dati?${ricerca}`);
+  await altro.page.waitForTimeout(1_500);
+  atteso((await altro.page.locator("form button[type=submit]").isDisabled()) && esaurita.test(await altro.page.locator("main").innerText()), "ultima auto: per un altro visitatore non è disponibile");
+  await altro.ctx.close();
+
+  await premi();
+  atteso((await leggi()).bookings.length === 1 && v.pagamenti.length === 2 && v.pagamenti[0] === v.pagamenti[1], "ultima auto: ripreme e ritrova la stessa pagina di pagamento");
+  await torna();
+  await v.page.locator('[id$="-phone"]').fill("+39 000 0009999");
+  await premi();
+  atteso((await leggi()).bookings.length === 2 && v.pagamenti.length === 3 && v.pagamenti[2] !== v.pagamenti[1], "ultima auto, dati cambiati: il blocco di prima si libera e ne nasce uno nuovo");
+  await finto(`/__prova/scade-blocco?h=${v.pagamenti.at(-1)}`);
+  await torna();
+  await premi();
+  atteso((await leggi()).bookings.length === 3 && v.pagamenti.length === 4 && v.pagamenti[3] !== v.pagamenti[2], "blocco scaduto ma non ancora chiuso: si chiude e ne nasce uno nuovo");
+  await finto(`/__prova/scade-blocco?h=${v.pagamenti.at(-1)}`);
+  await finto("/__prova/config", { chiusuraIncerta: true });
+  await torna();
+  await premi();
+  atteso(v.page.url().includes("/prenotazione/esito") && (await leggi()).bookings.length === 3, "scaduto e Stripe non sicuro: esito, nessuna seconda prenotazione");
+  atteso(v.errori.length === 0, `ultima auto: nessun errore nella pagina (${v.errori.join(" | ")})`);
+  await v.ctx.close();
+  await finto("/__prova/azzera");
+}
 await browser.close();
 console.log(problemi.length ? `NON RIUSCITA: ${problemi.length} problemi.` : "PROVA DEL CONSENSO RIUSCITA.");
 process.exit(problemi.length ? 1 : 0);
