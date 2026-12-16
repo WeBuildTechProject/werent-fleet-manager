@@ -169,6 +169,14 @@ describe("16/12: scritte lunghe che non si tagliano", () => {
   });
 });
 
+describe("16/12: avviso dei cookie raggiungibile con pochi Tab", () => {
+  it("è il primo nell'ordine della pagina, dopo il salto al contenuto", () => {
+    const g = leggi("routes/{-$lang}/route.tsx");
+    expect(g.indexOf("<BannerCookie />")).toBeGreaterThan(g.indexOf('className="salta"'));
+    expect(g.indexOf("<BannerCookie />")).toBeLessThan(g.indexOf("<Testata />"));
+  });
+});
+
 describe("n. 19-21: stesse parole per le stesse cose (testi legali esclusi)", () => {
   const nonLegali = (l: keyof typeof diz) => Object.entries(diz[l]).filter(([k]) => !k.startsWith("sito.legale."));
   it("arabo: la cauzione è «الوديعة», l'assicurazione resta solo dove è assicurazione", () => {

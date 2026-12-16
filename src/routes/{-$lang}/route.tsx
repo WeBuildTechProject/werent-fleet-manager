@@ -68,12 +68,14 @@ function Guscio() {
       <a className="salta" href="#contenuto">
         {t("salta")}
       </a>
+      {/* (P7) Banner dei cookie nella lingua della pagina; quello di prima resta solo sulle pagine di prima.
+          (16/12/2026) Primo nell'ordine della pagina, subito dopo il salto al contenuto: con la sola tastiera prima
+          servivano 87 Tab per arrivarci. Sullo schermo non cambia niente (è fisso in basso). */}
+      <BannerCookie />
       <NastroAnteprima />
       <Testata />
       <Outlet />
       <Piede />
-      {/* (P7) Banner dei cookie nella lingua della pagina; quello di prima resta solo sulle pagine di prima. */}
-      <BannerCookie />
     </div>
   );
 }
