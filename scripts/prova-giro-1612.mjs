@@ -77,8 +77,9 @@ async function difetti(page, nome) {
       }
       return true;
     });
+    // Pulsanti della testata esclusi: hanno testo nascosto per i lettori di schermo e non vanno mai a capo.
     const aCapo = [...document.querySelectorAll("button, .btn")].filter((el) => {
-      if (!visibile(el)) return false;
+      if (!visibile(el) || el.matches(".lingue__pulsante, .testata__menu")) return false;
       const s = getComputedStyle(el);
       const riga = parseFloat(s.lineHeight) || parseFloat(s.fontSize) * 1.3;
       const b = el.getBoundingClientRect();
@@ -209,8 +210,10 @@ if (SEZIONI.includes("pagine")) {
         const veri = console_.filter((x) => !(atteso404 && /404/.test(x)));
         atteso(veri.length === 0, `${nome}: console pulita${veri.length ? ` (${veri.join(" | ")})` : ""}`);
         await difetti(page, nome);
-        for (const h of await page.locator("a[href^='/']").evaluateAll((a) => a.map((x) => x.getAttribute("href"))))
-          linkTrovati.add(h.split("#")[0]);
+        // La pagina inesistente porta nelle altre lingue la stessa pagina inesistente: i suoi link non contano.
+        if (!atteso404)
+          for (const h of await page.locator("a[href^='/']").evaluateAll((a) => a.map((x) => x.getAttribute("href"))))
+            linkTrovati.add(h.split("#")[0]);
         await page.screenshot({ path: path.join(out, `pagina${p.replace(/\//g, "-")}-${l}-${w}.png`), fullPage: true });
         await page.close();
       }
@@ -243,7 +246,9 @@ async function tabFino(page, selettore, max = 120) {
       const el = document.activeElement;
       if (!el || el === document.body) return { arrivato: false, segno: true, desc: "body" };
       const s = getComputedStyle(el);
-      const segno = (s.outlineStyle !== "none" && parseFloat(s.outlineWidth) > 0) || s.boxShadow !== "none";
+      // I campi della ricerca e del centro aiuto mostrano l'anello sul riquadro che li contiene (:focus-within).
+      const riquadro = el.closest(".campo-r, .aiuto-cerca, .centro-aiuto__cerca");
+      const segno = (s.outlineStyle !== "none" && parseFloat(s.outlineWidth) > 0) || s.boxShadow !== "none" || (riquadro && getComputedStyle(riquadro).boxShadow !== "none");
       return { arrivato: el.matches(sel), segno, desc: `${el.tagName.toLowerCase()} «${(el.innerText || el.getAttribute("aria-label") || el.name || "").trim().slice(0, 30)}»` };
     }, selettore);
     if (!r.segno) senzaSegno.push(r.desc);
@@ -258,8 +263,7 @@ if (SEZIONI.includes("tastiera")) {
     const page = await ctx.newPage();
     await page.goto(`${SITE}/`, { waitUntil: "networkidle" });
     const r = await tabFino(page, ".banner-cookie button[data-scelta=necessari]");
-    atteso(r.tab !== null, `tastiera, avviso cookie: «Solo necessari» raggiunto con ${r.tab} Tab`);
-    if (r.tab > 25) note.push(`avviso cookie: servono ${r.tab} Tab per arrivarci`);
+    atteso(r.tab !== null && r.tab <= 8, `tastiera, avviso cookie: «Solo necessari» raggiunto con ${r.tab} Tab`);
     atteso(r.senzaSegno.length === 0, `tastiera, avviso cookie: fuoco sempre visibile${r.senzaSegno.length ? ` (senza: ${[...new Set(r.senzaSegno)].join("; ")})` : ""}`);
     await page.keyboard.press("Enter");
     await page.waitForTimeout(300);
