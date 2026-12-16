@@ -30,10 +30,21 @@ export const chiavePreventivo = (x: {
   lingua: Lingua;
 }) => ["sito-quote", x.trip, x.categoria, x.protezione, x.extra, x.nascita, x.codice, x.lingua] as const;
 
-/** Protezione: quella scelta, altrimenti la consigliata, altrimenti la prima che dà il gestionale. */
+/** (gestionale 1.0.271) Senza protezione non si prenota online. Campo assente = gestionale più vecchio, come prima. */
+export const protezioneObbligatoria = (config: WConfig): boolean => config.rules.protectionRequired === true;
+
+/** Protezione obbligatoria ma nessuna vendibile: online non si conclude, si dice subito di chiamare. */
+export const soloConLaSede = (config: WConfig): boolean => protezioneObbligatoria(config) && config.protections.length === 0;
+
+/**
+ * Protezione: quella scelta, altrimenti la consigliata, altrimenti la prima che dà il gestionale. Se è obbligatoria vale
+ * solo quella scelta dal cliente: niente protezione a pagamento già spuntata al suo posto.
+ */
 export function protezioneScelta(config: WConfig, r: Ricerca): WProtection | null {
   const p = config.protections;
-  return p.find((x) => x.id === r.prot) ?? p.find((x) => x.recommended) ?? p[0] ?? null;
+  const scelta = p.find((x) => x.id === r.prot);
+  if (protezioneObbligatoria(config)) return scelta ?? null;
+  return scelta ?? p.find((x) => x.recommended) ?? p[0] ?? null;
 }
 
 /** Punto di partenza per react-query, solo se i prezzi della pagina sono proprio di questa richiesta. */

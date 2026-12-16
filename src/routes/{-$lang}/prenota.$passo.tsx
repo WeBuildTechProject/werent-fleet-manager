@@ -11,6 +11,7 @@
  * - `siteTest`: nastro «prenotazione di prova», niente misurazioni.
  * - Misurazioni: add_to_cart alla scelta dell'auto, begin_checkout all'apertura dei dati, purchase nell'esito.
  */
+import { company } from "@/lib/company";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, notFound, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
@@ -58,7 +59,7 @@ import {
   hrefTelefono,
   franchigiaPerCliente,
 } from "@/lib/sito/prenotazione";
-import { chiavePreventivo, chiaveRicerca, partenza, protezioneScelta, type PrezziPagina } from "@/lib/sito/prezzi";
+import { chiavePreventivo, chiaveRicerca, partenza, protezioneObbligatoria, protezioneScelta, soloConLaSede, type PrezziPagina } from "@/lib/sito/prezzi";
 import { attribuzionePrenotazione, trackAddToCart, trackBeginCheckout } from "@/lib/tracking";
 import { safeCheckoutUrl } from "@/lib/werent-ui";
 import {
@@ -180,6 +181,15 @@ function Percorso({ config, prezzi }: { config: WConfig | null; prezzi: PrezziPa
         </div>
       </Guscio>
     );
+  // (gestionale 1.0.271) Nessuna protezione vendibile: si dice prima di far scegliere auto e scrivere i dati.
+  if (soloConLaSede(config))
+    return (
+      <Guscio prova={config.siteTest}>
+        <div className="contenitore pagina">
+          <SoloConLaSede telefoni={viaggio ? [viaggio.ritiro] : config.branches} />
+        </div>
+      </Guscio>
+    );
   const problema = viaggio
     ? controllaRicerca(r, config, Date.now(), romeToIso)
     : ({ codice: "sede" } as const);
@@ -203,6 +213,13 @@ function Percorso({ config, prezzi }: { config: WConfig | null; prezzi: PrezziPa
     return (
       <Guscio prova={config.siteTest}>
         <Rimanda href={href("auto", { cat: undefined })} />
+      </Guscio>
+    );
+  // Protezione obbligatoria e non ancora scelta: i passi dopo aspettano.
+  if ((passo === "extra" || passo === "dati") && protezioneObbligatoria(config) && !protezioneScelta(config, r))
+    return (
+      <Guscio prova={config.siteTest}>
+        <Rimanda href={href("protezione", { prot: undefined })} />
       </Guscio>
     );
   const fatti: Passo[] = categoria ? ["auto", "protezione", "extra"] : [];
@@ -231,6 +248,30 @@ function Guscio({ children, prova }: { children?: React.ReactNode; prova?: boole
       {prova ? <NastroProva /> : null}
       {children}
     </main>
+  );
+}
+
+/** Online non si può concludere: telefono della sede (di tutte, se non è ancora scelta) ed email. */
+function SoloConLaSede({ telefoni }: { telefoni: { id: string; name: string; phone: string | null }[] }) {
+  const { t } = useLingua();
+  return (
+    <div className="vuoto solo-sede">
+      <h1>{t("sito.prenota.solo_sede_t")}</h1>
+      <p>{t("sito.prenota.solo_sede_p")}</p>
+      {telefoni.map((s) =>
+        s.phone ? (
+          <a key={s.id} className="btn btn--primario" href={hrefTelefono(s.phone)}>
+            <Icona nome="tel" />
+            <span>
+              {s.name} <bdi dir="ltr">{s.phone}</bdi>
+            </span>
+          </a>
+        ) : null,
+      )}
+      <a className="btn btn--contorno" href={`mailto:${company.email}`}>
+        <bdi dir="ltr">{company.email}</bdi>
+      </a>
+    </div>
   );
 }
 
@@ -291,6 +332,12 @@ function Contenuto({
 
   const protezioni = config.protections;
   const protezione = protezioneScelta(config, r);
+  const [mancaProtezione, setMancaProtezione] = useState(false);
+  const dopoProtezione = () => {
+    if (protezione || !protezioneObbligatoria(config)) return vai("extra", { prot: protezione?.id });
+    setMancaProtezione(true);
+    document.querySelector<HTMLInputElement>(".prot input")?.focus();
+  };
   useRicontrolla();
 
   const chiave = chiavePreventivo({
@@ -380,7 +427,7 @@ function Contenuto({
         totale={passo === "auto" ? null : totale}
         onContinua={
           passo === "protezione"
-            ? () => vai("extra", { prot: protezione?.id })
+            ? dopoProtezione
             : passo === "extra"
               ? () => vai("dati")
               : undefined
@@ -410,7 +457,8 @@ function Contenuto({
               giorni={preventivo.data?.quote.days ?? null}
               scelta={protezione?.id ?? null}
               onScegli={(id) => vai("protezione", { prot: id }, true)}
-              onContinua={() => vai("extra", { prot: protezione?.id })}
+              manca={mancaProtezione && !protezione}
+              onContinua={dopoProtezione}
             />
             <aside>{riepilogo}</aside>
           </div>
@@ -459,7 +507,7 @@ function Contenuto({
             <button
               type="button"
               className="btn btn--primario"
-              onClick={() => vai("extra", { prot: protezione?.id })}
+              onClick={dopoProtezione}
             >
               {t("barraPercorso.continua")}
             </button>
@@ -674,6 +722,7 @@ function PassoProtezione({
   categoria,
   giorni,
   scelta,
+  manca,
   onScegli,
   onContinua,
 }: {
@@ -681,6 +730,8 @@ function PassoProtezione({
   categoria: WCategory;
   giorni: number | null;
   scelta: string | null;
+  /** Ha premuto «Continua» senza scegliere, e la scelta è obbligatoria. */
+  manca: boolean;
   onScegli: (id: string) => void;
   onContinua: () => void;
 }) {
@@ -781,6 +832,11 @@ function PassoProtezione({
       <p className="nota-piccola" style={{ marginTop: 12 }}>
         {t("paginaProtezione.la_cauzione_viene_bloccata_sulla")}
       </p>
+      {manca ? (
+        <p className="campo__errore" role="alert">
+          {t("sito.prenota.scegli_protezione")}
+        </p>
+      ) : null}
       <div className="azioni-passo">
         <button type="button" className="btn btn--primario btn--grande" onClick={onContinua}>
           {t("paginaProtezione.continua")}
