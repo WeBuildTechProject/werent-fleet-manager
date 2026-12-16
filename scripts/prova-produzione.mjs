@@ -1,6 +1,8 @@
 // Prove del sito NUOVO in produzione (messa online decisa dal responsabile il 16/12/2026).
 //   node scripts/prova-produzione.mjs .output                    prima di pubblicare: il Worker compilato, gestionale finto
 //   node scripts/prova-produzione.mjs https://www.werentsrl.com  dopo: il sito online, con il gestionale vero (solo GET)
+//   node scripts/prova-produzione.mjs gestionale                 prima, anche con -Prova: /config del gestionale vero (solo GET),
+//                                                                con la chiave in WERENT_API_KEY; senza chiave esce con 2
 //   … --prenotazioni-spente-ok                                   accetta «chiamaci o scrivici» al posto del pagamento
 //   … --entro=300                                                secondi in tutto: oltre, SITO ROTTO (esce con 1)
 // Esce con 0 tutto a posto, 1 SITO ROTTO, 2 GESTIONALE NON PRONTO (il sito va, ma non si può cercare o prenotare).
@@ -55,6 +57,26 @@ export function leggiPrenotazioni(html) {
   if (!m) return "illeggibili";
   if (m[1] !== "0") return "spente";
   return m[3] === "live" && m[2] === "0" ? "accese" : "senza-pagamenti-veri";
+}
+
+export const FRANCHIGIE_MANCANTI =
+  "protezione obbligatoria ma nessuna vendibile: online non si conclude nessuna prenotazione. Compilare le franchigie in Tariffe → Protezioni";
+
+/** (16/12/2026, gestionale 1.0.271) Senza franchigie il gestionale non dà nessuna protezione: si legge dal catalogo nella pagina. */
+export const mancanoFranchigie = (html) => /protectionRequired:!0/.test(html) && /protections:(?:\$R\[\d+\]=)?\[\]/.test(html);
+
+/** Lo stesso controllo sul `/config` vero, prima di pubblicare. Restituisce i problemi; mai la chiave nei messaggi. */
+export async function controllaGestionale(chiedi, base, chiave) {
+  if (!chiave) return ["chiave assente (WERENT_API_KEY): franchigie NON verificate"];
+  try {
+    const r = await chiedi(`${base}/api/public/v1/config?lang=it`, { headers: { authorization: `Bearer ${chiave}` }, redirect: "manual", signal: AbortSignal.timeout(30_000) });
+    if (r.status !== 200) return [`/config risponde ${r.status}: franchigie NON verificate`];
+    const c = await r.json();
+    if (!Array.isArray(c.protections)) return ["/config senza l'elenco delle protezioni: franchigie NON verificate"];
+    return c.rules?.protectionRequired === true && c.protections.length === 0 ? [FRANCHIGIE_MANCANTI] : [];
+  } catch {
+    return ["il gestionale non risponde: franchigie NON verificate"];
+  }
 }
 
 /**
@@ -120,6 +142,7 @@ export async function controlla(chiedi, { prenotazioniSpenteOk = false, file = [
       break;
     }
     if (esito !== "prezzi") continue;
+    if (mancanoFranchigie(r.testo)) gestionale.push(FRANCHIGIE_MANCANTI);
     const p2 = leggiPrenotazioni(r.testo);
     if (p2 === "accese") note.push("prenotazioni online accese, con pagamenti veri");
     else {
@@ -163,6 +186,12 @@ async function dallaCompilazione(cartella) {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
   const scelta = process.argv[2] ?? ".output";
+  if (scelta === "gestionale") {
+    const problemi = await controllaGestionale(fetch, process.env.WERENT_API_URL ?? "https://gestionale.werentsrl.com", process.env.WERENT_API_KEY);
+    for (const x of problemi) console.log(`NO    gestionale: ${x}`);
+    console.log(problemi.length ? "GESTIONALE NON PRONTO." : "FRANCHIGIE A POSTO.");
+    process.exit(problemi.length ? 2 : 0);
+  }
   const online = scelta === SITO;
   if (!online && /^https?:/.test(scelta)) throw new Error(`si prova solo ${SITO} o una cartella compilata`);
   const entro = Number(process.argv.find((x) => x.startsWith("--entro="))?.slice(8));

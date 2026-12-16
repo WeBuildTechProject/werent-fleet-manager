@@ -1,7 +1,7 @@
 // Le prove della produzione devono accorgersi dei guasti e distinguere «sito rotto» da «gestionale non pronto».
 import { describe, expect, it } from "vitest";
 
-import { PAGINE, RIMANDI, controlla, leggiPrenotazioni, leggiRicerca } from "./prova-produzione.mjs";
+import { FRANCHIGIE_MANCANTI, PAGINE, RIMANDI, controlla, controllaGestionale, leggiPrenotazioni, leggiRicerca } from "./prova-produzione.mjs";
 
 const SITO = "https://www.werentsrl.com";
 const catalogo = (e, l, m) => `onlineBooking:$R[9]={enabled:!${e},live:!${l},mode:"${m}"}`;
@@ -46,6 +46,7 @@ describe("prove della produzione", () => {
     ["nessuna auto", auto('<div class="vuoto">'), "nessun prezzo"],
     ["chiave di prova", auto("siteTest:!0"), "PROVA"],
     ["prenotazioni spente", auto(`<div class="auto__prezzo">${catalogo(1, 1, "live")}`), "SPENTE"],
+    ["franchigie da compilare", auto(`<div class="auto__prezzo">${catalogo(0, 0, "live")},rules:$R[3]={protectionRequired:!0},protections:$R[4]=[]`), "Tariffe → Protezioni"],
     ["Stripe di prova", auto(`<div class="auto__prezzo">${catalogo(0, 1, "test")}`), "pagamenti veri NON attivi"],
   ])("gestionale non pronto: %s", async (_, html, atteso) => {
     const e = await controlla(sitoFinto({ "/prenota/auto": () => new Response(html) }));
@@ -58,6 +59,24 @@ describe("prove della produzione", () => {
     const e = await controlla(sitoFinto({ "/prenota/auto": () => new Response(html) }), { prenotazioniSpenteOk: true });
     expect(e.gestionale).toEqual([]);
     expect(e.note.join("\n")).toContain("SPENTE");
+  });
+
+  it("protezione obbligatoria con almeno una vendibile, o non obbligatoria: nessun problema", async () => {
+    for (const x of ["protectionRequired:!0,protections:$R[4]=[$R[5]={id:1}]", "protectionRequired:!1,protections:$R[4]=[]"]) {
+      const html = auto(`<div class="auto__prezzo">${catalogo(0, 0, "live")},${x}`);
+      expect((await controlla(sitoFinto({ "/prenota/auto": () => new Response(html) }))).gestionale).toEqual([]);
+    }
+  });
+
+  it("prima di pubblicare: /config del gestionale vero, e senza risposta certa non si passa", async () => {
+    const con = (c, status = 200) => controllaGestionale(async () => Response.json(c, { status }), "https://g.prova.test", "wr_finta");
+    expect(await con({ rules: { protectionRequired: true }, protections: [] })).toEqual([FRANCHIGIE_MANCANTI]);
+    expect(await con({ rules: { protectionRequired: true }, protections: [{ id: "x" }] })).toEqual([]);
+    expect(await con({ rules: {}, protections: [] })).toEqual([]);
+    expect((await con({}, 401)).join()).toContain("401");
+    expect((await con({ rules: {} })).join()).toContain("NON verificate");
+    expect((await controllaGestionale(fetch, "x", "")).join()).toContain("chiave assente");
+    expect((await controllaGestionale(async () => Promise.reject(new Error("wr_finta")), "x", "wr_finta")).join()).not.toContain("wr_finta");
   });
 
   it("letture", () => {
