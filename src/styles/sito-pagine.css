@@ -1486,6 +1486,19 @@
     margin: 0;
     color: var(--salvia);
   }
+  /* «Prenota con la nostra sede»: nome e telefono sono lunghi, sul telefono vanno a capo. */
+  .solo-sede {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .solo-sede h1 {
+    margin: 0;
+    font-size: 24px;
+  }
+  .solo-sede .btn {
+    max-width: 100%;
+    padding-block: 10px;
+    white-space: normal;
+  }
 
   /* due colonne: contenuto e riepilogo */
   .due-colonne {

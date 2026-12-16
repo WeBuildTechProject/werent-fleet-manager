@@ -141,6 +141,8 @@ export type WRules = {
   fullPaymentWithinDays: number;
   cancellationNoticeHours: number;
   cancellationMinPenaltyCents: number;
+  /** (1.0.271) Senza protezione non si prenota online. Manca nei gestionali più vecchi: allora si può. */
+  protectionRequired?: boolean;
   /** Prenotazioni online accese nel gestionale? Se `enabled` è falso il sito mostra i prezzi ma non fa pagare. */
   onlineBooking?: { enabled: boolean; live: boolean; mode: "test" | "live" };
 };

@@ -8,6 +8,8 @@ import { describe, expect, it } from "vitest";
 import * as gruppi from "@/i18n/gruppi";
 import { CONSENSO_MARKETING_ATTIVO, consensoDaMandare, dichiarazioneMostrata, mostraConsensoProfilo } from "./consenso-marketing";
 import { chiaveErrore, franchigiaPerCliente } from "./prenotazione";
+import { protezioneScelta, soloConLaSede } from "./prezzi";
+import type { WConfig } from "../werent-booking.functions";
 import { APPROVATI_IL, daApprovare, type Approvazioni, type TestoDelSito } from "./approvazioni";
 
 const SRC = path.resolve(import.meta.dirname, "../..");
@@ -68,6 +70,33 @@ describe("frasi non confermate", () => {
     // Rifiuti della 1.0.271: hanno il loro testo, non «qualcosa non ha funzionato».
     for (const c of ["invalid_insurance", "protection_required"]) expect(chiaveErrore(c)).toBe(`sito.errori.${c}`);
     for (const f of ["routes/{-$lang}/prenota.$passo.tsx", "components/booking/prenota-werent-page.tsx"]) expect(leggi(f), f).not.toContain("deductibleNote");
+  });
+});
+
+describe("protezione obbligatoria (gestionale 1.0.271)", () => {
+  const p = (id: string, recommended = false) => ({ id, recommended });
+  const cfg = (protections: unknown[], protectionRequired?: boolean) =>
+    ({ protections, rules: protectionRequired === undefined ? {} : { protectionRequired } }) as unknown as WConfig;
+  const scelta = (c: WConfig, prot?: string) => protezioneScelta(c, (prot ? { prot } : {}) as Parameters<typeof protezioneScelta>[1])?.id ?? null;
+
+  it("campo assente o false: come prima, parte dalla consigliata e senza protezioni si prenota lo stesso", () => {
+    for (const c of [undefined, false]) {
+      expect(scelta(cfg([p("a"), p("b", true)], c))).toBe("b");
+      expect([scelta(cfg([], c)), soloConLaSede(cfg([], c))]).toEqual([null, false]);
+    }
+  });
+
+  it("true con protezioni: vale solo la scelta del cliente, e una protezione tolta non vale più", () => {
+    const c = cfg([p("a"), p("b", true)], true);
+    expect([scelta(c), scelta(c, "a"), scelta(c, "tolta"), soloConLaSede(c)]).toEqual([null, "a", null, false]);
+  });
+
+  it("true senza protezioni: si dice subito di chiamare, con un testo in tutte le lingue", () => {
+    expect(soloConLaSede(cfg([], true))).toBe(true);
+    for (const l of LINGUE) {
+      const d = JSON.parse(leggi(`i18n/sito/${l}.json`)) as Record<string, string>;
+      for (const k of ["solo_sede_t", "solo_sede_p", "scegli_protezione"]) expect(d[`sito.prenota.${k}`], `${l} ${k}`).toBeTruthy();
+    }
   });
 });
 

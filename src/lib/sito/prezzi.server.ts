@@ -12,7 +12,7 @@ import { cercaDalGestionale, configDalGestionale, preventivoDalGestionale, type 
 
 import { romeToIso } from "./fuso";
 import { controllaRicerca, extraDaTesto, leggiRicerca, viaggioDa } from "./prenotazione";
-import { chiavePreventivo, chiaveRicerca, protezioneScelta, type PrezziPagina } from "./prezzi";
+import { chiavePreventivo, chiaveRicerca, protezioneScelta, soloConLaSede, type PrezziPagina } from "./prezzi";
 
 /** Quanto può aspettare in tutto la pagina (catalogo + prezzi) prima di uscire senza. */
 export const ATTESA_MASSIMA_MS = 2_500;
@@ -43,7 +43,7 @@ async function prezziDi(
   const r = leggiRicerca(indirizzo);
   const viaggio = viaggioDa(r, config);
   // Ricerca incompleta o che il gestionale rifiuterebbe: la pagina mostra il riquadro di ricerca, niente da chiedere.
-  if (!viaggio || controllaRicerca(r, config, Date.now(), romeToIso)) return null;
+  if (!viaggio || soloConLaSede(config) || controllaRicerca(r, config, Date.now(), romeToIso)) return null;
   const { trip } = viaggio;
   if (passo === "auto") {
     const { results } = await cercaDalGestionale({ ...trip, lang: lingua }, attesa);
