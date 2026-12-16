@@ -210,9 +210,9 @@ describe("priorità bassa (n. 23-30)", () => {
   });
   it("n. 27: paesi da un elenco nel check-in", () => {
     const k = leggi("routes/{-$lang}/checkin/$code.tsx");
-    expect(k).toMatch(/c === "licenseCountry" \|\| c === "residenceCountry" \? \(/);
+    expect(k).toMatch(/const paese = c === "licenseCountry" \|\| c === "residenceCountry";/);
+    expect(k).toMatch(/\) : conElenco \? \(/);
     expect(k).toMatch(/paesi\(info\.locale\)/);
-    expect(k).not.toMatch(/sito\.checkin\.aiuto_paese/);
   });
   it("n. 28: francese, un nome solo per la cauzione fuori dai testi legali", () => {
     const fr = Object.entries(diz.fr).filter(([k]) => !k.startsWith("sito.legale."));

@@ -441,12 +441,17 @@ function ModuloConducente({
     // formati li spiega l'aiuto del campo.
     const tipoErrore = !(prova && sbagliati.includes(c)) ? null : !v[c].trim() ? "vuoto" : c === "email" ? "email" : null;
     // Dei facoltativi già salvati il gestionale dice solo il nome: un vuoto non li cancella, e qui si dice.
-    // (controllo di qualità del 16/12/2026, n. 27) I paesi si scelgono da un elenco: niente più aiuto sulla sigla.
+    // (controllo di qualità del 16/12/2026, n. 27) I paesi si scelgono da un elenco; senza elenco (browser senza
+    // Intl.DisplayNames) resta il campo con la sigla e il suo aiuto (revisione del 16/12/2026, M1).
+    const paese = c === "licenseCountry" || c === "residenceCountry";
+    const conElenco = paese && elencoPaesi.length > 0;
     const aiuto = giaSalvato(iniziale, v, c)
       ? t("sito.checkin.gia_salvato")
-      : (c === "licenseNumber" || c === "idDocumentNumber") && iniziale
-        ? t("sito.checkin.riscrivi_numero")
-        : null;
+      : paese && !conElenco
+        ? t("sito.checkin.aiuto_paese")
+        : (c === "licenseNumber" || c === "idDocumentNumber") && iniziale
+          ? t("sito.checkin.riscrivi_numero")
+          : null;
     const comuni = {
       id: fid,
       value: v[c],
@@ -470,7 +475,7 @@ function ModuloConducente({
               </option>
             ))}
           </select>
-        ) : c === "licenseCountry" || c === "residenceCountry" ? (
+        ) : conElenco ? (
           // (controllo di qualità del 16/12/2026, n. 27) Elenco dei paesi nella lingua della pagina; il valore resta la
           // sigla di due lettere. Un valore già salvato che non è una sigla dell'elenco resta scelto com'era.
           <select {...comuni} autoComplete={c === "residenceCountry" ? "country" : "off"}>
@@ -486,10 +491,10 @@ function ModuloConducente({
           <input
             {...comuni}
             type={DATE.includes(c) ? "date" : c === "email" ? "email" : c === "phone" ? "tel" : "text"}
-            maxLength={c === "residenceAddress" ? 200 : 80}
+            maxLength={c === "licenseCountry" ? 2 : c === "residenceAddress" ? 200 : 80}
             autoComplete={AUTO[c] ?? "off"}
             dir={SINISTRA.includes(c) || DATE.includes(c) ? "ltr" : undefined}
-            autoCapitalize={c === "licenseNumber" || c === "idDocumentNumber" ? "characters" : undefined}
+            autoCapitalize={c === "licenseCountry" || c === "licenseNumber" || c === "idDocumentNumber" ? "characters" : undefined}
             spellCheck={false}
           />
         )}

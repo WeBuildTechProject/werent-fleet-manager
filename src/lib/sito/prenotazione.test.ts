@@ -162,6 +162,9 @@ describe("controlli della ricerca con le regole di /config", () => {
     // Senza fuori orario, o senza orari scritti: un elenco solo, come prima.
     expect(orariDivisi(sede({ pickupHours: ore }), "2027-03-05", "pickup")).toBeNull();
     expect(orariDivisi(sede({ afterHoursAvailable: true }), "2027-03-05", "pickup")).toBeNull();
+    // B1: riconsegna in un giorno di chiusura, nessun supplemento nel gestionale = elenco unico senza etichetta.
+    const chiusa = sede({ afterHoursAvailable: true, pickupHours: ore, returnHours: ore, closedDays: ["2027-03-05"] });
+    expect(orariDivisi(chiusa, "2027-03-05", "return")).toBeNull();
   });
   it("n. 24: indirizzo senza date = «scegli le date», non «scegli dove ritiri»", () => {
     const c = config([sede({})]);

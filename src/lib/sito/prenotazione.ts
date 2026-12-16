@@ -175,6 +175,9 @@ export function orariDivisi(
   parte: "pickup" | "return",
 ): { normali: string[]; fuori: string[] } | null {
   if (!sede.afterHoursAvailable) return null;
+  // (revisione del 16/12/2026, B1) Riconsegna in un giorno di chiusura: il gestionale la accetta senza il servizio fuori
+  // orario e senza supplemento (`branchTimeCheck` dà outside null, packages/api/src/services/pricing.ts): un elenco solo.
+  if (parte === "return" && sede.closedDays?.includes(isoData)) return null;
   const orari = parte === "pickup" ? sede.pickupHours : sede.returnHours;
   if (!orari?.length && !sede.specialDays?.some((d) => d.day === isoData)) return null;
   const tutti = orariDelGiorno({ ...sede, orari }, isoData);

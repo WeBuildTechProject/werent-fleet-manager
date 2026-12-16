@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { paesi } from "./paesi";
 
@@ -13,5 +13,23 @@ describe("elenco dei paesi del check-in (controllo di qualità del 16/12/2026, n
     expect(codici).toContain("GB");
     expect(new Set(it_.map((p) => p.nome)).size).toBe(it_.length);
     expect(it_.length).toBeGreaterThan(200);
+  });
+});
+
+describe("browser senza Intl.DisplayNames (revisione del 16/12/2026, M1)", () => {
+  it("elenco vuoto, e il check-in torna al campo di 2 lettere con il suo aiuto", async () => {
+    // Si simula Safari prima della 14.1.
+    vi.stubGlobal("Intl", { ...Intl, DisplayNames: undefined });
+    try {
+      expect(paesi("xx-PROVA")).toEqual([]);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+    const fs = await import("node:fs");
+    const path = await import("node:path");
+    const k = fs.readFileSync(path.resolve(import.meta.dirname, "../../routes/{-$lang}/checkin/$code.tsx"), "utf8");
+    expect(k).toMatch(/const conElenco = paese && elencoPaesi\.length > 0;/);
+    expect(k).toMatch(/paese && !conElenco\s*\? t\("sito\.checkin\.aiuto_paese"\)/);
+    expect(k).toMatch(/maxLength=\{c === "licenseCountry" \? 2 :/);
   });
 });

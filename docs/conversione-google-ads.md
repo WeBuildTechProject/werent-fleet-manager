@@ -14,6 +14,9 @@ un'altra scheda, Google Ads scarta il doppione con lo stesso `transaction_id`.
    ed `etichetta`. Con uno solo, o con una forma sbagliata, resta spenta.
 2. In Google Ads la conversione deve contare **una** conversione per clic. Non importare anche il «purchase» di GA4 come
    conversione primaria: si conterebbe due volte.
+   **Controllo da fare quando si accende** (revisione del 16/12/2026): in Google Ads, *Obiettivi → Conversioni →
+   Riepilogo*, guardare se c'è un «purchase» importato da GA4. Se c'è, deve essere un'azione **secondaria**, non
+   principale: con tutte e due principali ogni prenotazione conta due volte nelle offerte e nei rapporti.
 3. Commit, poi `npm test` e `npm run build:produzione`, e ripubblicare il sito con `deploy\pubblica-produzione.ps1`. Nel
    riepilogo deve comparire «conversione Ads: accesa (AW-…/…)».
 
