@@ -132,6 +132,12 @@ const finto_lavoro = (secondi) => spawn("cmd.exe", ["/c", `ping -n ${secondi} 12
 const scriviBlocco = ({ pid, inizio, modo = "pubblica", firma = "", minutiFa = 0, registro = path.join(dir, "deploy/lavoro-produzione-20261216-000000-000.log") }) =>
   writeFileSync(blocco(), `{"processi":[{"pid":${pid},"inizio":${inizio}}],"registro":${JSON.stringify(registro)},"modo":"${modo}","firma":"${firma}","commit":"c0ffee","partito":${tick(minutiFa)}}`);
 const invecchia = (f) => utimesSync(f, new Date(Date.now() - 120_000), new Date(Date.now() - 120_000));
+/** Un altro programma tiene il file aperto in esclusiva (nessuno puo' scriverci) finche' non lo si chiude. */
+const bloccaFile = async (f) => {
+  const p = spawn("powershell", ["-NoProfile", "-Command", `$f = [IO.File]::Open('${f}', 'OpenOrCreate', 'ReadWrite', 'None'); 'bloccato'; Start-Sleep 60`]);
+  await new Promise((ok) => p.stdout.on("data", (d) => String(d).includes("bloccato") && ok()));
+  return p;
+};
 const commitPieno = () => execFileSync("git", ["rev-parse", "HEAD"], { cwd: dir }).toString().trim();
 
 describe.skipIf(process.platform !== "win32")("pubblica-produzione.ps1", { timeout: 120_000 }, () => {
@@ -406,12 +412,25 @@ describe.skipIf(process.platform !== "win32")("pubblica-produzione.ps1", { timeo
   it("B1: chi lancia chiuso appena preso il blocco: un secondo lancio segue, un solo deploy", async () => {
     imposta({ lento: 4_000 });
     const a = avvia();
-    await aspetta(() => existsSync(blocco()));
+    // Appena il lavoro e' partito (nel blocco c'e' un processo che non e' chi lancia), prima che si scriva da solo.
+    const altri = () => { try { return JSON.parse(readFileSync(blocco(), "utf8")).processi.some((x) => x.pid !== a.p.pid); } catch { return false; } };
+    await aspetta(altri);
     chiudiAlbero(a.p.pid);
     const b = await lancia();
     expect(b.rc).toBe(0);
     expect(b.out).toContain("C'e' gia' lo stesso lavoro in corso");
     expect(comandi().match(/cf deploy /g)).toHaveLength(1);
+  });
+
+  it("B1: blocco appena preso da chi e' sparito prima di avviare: nessun secondo lavoro, poi 1 senza toccare il sito", async () => {
+    imposta();
+    // Blocco fresco di un processo che non c'e' piu' e registro mai creato: per 20 secondi vale (avvio in corso).
+    scriviBlocco({ pid: 999_999, inizio: 1, registro: path.join(dir, "deploy/lavoro-produzione-20261216-000000-001.log") });
+    const r = await lancia();
+    expect(r.out).toContain("C'e' gia' lo stesso lavoro in corso");
+    expect(r.rc).toBe(1);
+    expect(r.out).toContain("prima di toccare il sito");
+    expect(comandi()).toBe("");
   });
 
   it("B3: -Versione di forma sbagliata: si ferma prima di avviare il lavoro", async () => {
@@ -443,5 +462,36 @@ describe.skipIf(process.platform !== "win32")("pubblica-produzione.ps1", { timeo
     const u = await lancia();
     expect(u.rc).toBe(4);
     expect(existsSync(path.join(dir, "deploy/fermo-produzione.log"))).toBe(true);
+  });
+  it("R1: registro bloccato da un altro programma sull'esito 0: resta 0, nessun ritorno", async () => {
+    imposta({ lento: 3_000 });
+    const a = avvia();
+    await aspetta(() => registroLavoro().includes("deploy su Cloudflare"));
+    const chi = await bloccaFile(path.join(dir, "deploy/rilasci-sito.log"));
+    try {
+      const r = await a.fine;
+      expect(r.rc).toBe(0);
+      expect(r.out).toContain("non scrivibile");
+      expect(r.out).toContain("Pubblicato e provato");
+      expect(stato().online).toBe(NUOVA);
+      expect(comandi()).not.toContain("cf rollback");
+    } finally {
+      chi.kill();
+    }
+  });
+
+  it("R1: registro bloccato durante un -TornaIndietro riuscito: 0, nessun falso 4", async () => {
+    imposta();
+    expect((await lancia()).rc).toBe(0);
+    const chi = await bloccaFile(path.join(dir, "deploy/rilasci-sito.log"));
+    try {
+      const r = await lancia("-TornaIndietro");
+      expect(r.rc).toBe(0);
+      expect(r.out).not.toContain("ESITO 4");
+      expect(stato().online).toBe(VECCHIA);
+      expect(existsSync(path.join(dir, "deploy/fermo-produzione.log"))).toBe(false);
+    } finally {
+      chi.kill();
+    }
   });
 });

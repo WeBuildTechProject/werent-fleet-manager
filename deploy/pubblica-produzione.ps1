@@ -61,17 +61,27 @@ $Avviso = "PRIMA del ritorno: spegnere le prenotazioni online nel gestionale e a
 
 function Annota([string]$riga) {
   $r = "$(Get-Date -Format 'dd/MM/yyyy HH:mm:ss')  $riga"
-  [IO.File]::AppendAllText($Registro, "$r`r`n", [Text.UTF8Encoding]::new($false))
+  # (revisione del 16/12/2026, R1) Scrivere il registro non deve mai far fallire niente: un file tenuto aperto da un altro
+  # programma farebbe scattare la trap e riportare indietro una pubblicazione riuscita.
+  try { [IO.File]::AppendAllText($Registro, "$r`r`n", [Text.UTF8Encoding]::new($false)) } catch { Write-Host "  (registro $Registro non scrivibile: $($_.Exception.Message))" }
   Write-Host $r
 }
+# Esito deciso: da qui nessun errore lo cambia (la trap vede $script:InUscita e ripete solo l'esito).
+$script:InUscita = $null
 function Esci([int]$codice, [string]$motivo) {
-  if ($codice -eq 4) { [IO.File]::WriteAllText($Fermo, "$(Get-Date -Format 'dd/MM/yyyy HH:mm:ss')  $motivo", [Text.UTF8Encoding]::new($false)) }
+  $script:InUscita = $codice
+  if ($codice -eq 4) {
+    try { [IO.File]::WriteAllText($Fermo, "$(Get-Date -Format 'dd/MM/yyyy HH:mm:ss')  $motivo", [Text.UTF8Encoding]::new($false)) }
+    catch { Write-Host "ATTENZIONE: segno di fermo $Fermo non scritto ($($_.Exception.Message)): non pubblicare prima di un -TornaIndietro riuscito." -ForegroundColor Red }
+  }
   Annota "ESITO $codice : $motivo"
   Write-Host "ESITO $codice : $motivo" -ForegroundColor $(if ($codice -eq 0) { "Green" } else { "Red" })
   if ($Lavoro) {
     # Il blocco si toglie solo se e' ancora quello di questo lavoro; poi l'ultima riga del registro, che legge chi ha lanciato.
-    $b = LeggiBloccoGrezzo
-    if ($b -and "$($b.registro)" -eq $RegistroLavoro) { Remove-Item -Force -ErrorAction SilentlyContinue $Blocco }
+    try {
+      $b = LeggiBloccoGrezzo
+      if ($b -and "$($b.registro)" -eq $RegistroLavoro) { Remove-Item -Force -ErrorAction SilentlyContinue $Blocco }
+    } catch { }
     Write-Host "ESITO $codice"
   }
   exit $codice
@@ -338,6 +348,12 @@ trap {
   if (-not $Lavoro) {
     Write-Host "ESITO 1 : errore di chi lancia ($errore). Se il lavoro era gia' partito continua da solo: rilancia lo stesso comando per seguirlo." -ForegroundColor Red
     exit 1
+  }
+  # Esito gia' deciso (un errore durante l'uscita): si ripete quello, senza ritorni indietro ne' esiti diversi.
+  if ($null -ne $script:InUscita) {
+    Write-Host "  (errore dopo l'esito deciso, ignorato: $errore)"
+    Write-Host "ESITO $($script:InUscita)"
+    exit $script:InUscita
   }
   if (-not $DeployIniziato) { Esci 1 "errore imprevisto prima di toccare il sito ($errore). Niente pubblicato." }
   Annota "errore imprevisto dopo l'inizio del deploy: $errore"
