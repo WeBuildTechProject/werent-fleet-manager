@@ -105,9 +105,8 @@ export function RiquadroBozza({ testi, gestionale }: { testi: readonly TestoDelS
   const { t } = useLingua();
   const mancano = daApprovare(testi, ambienteSito().anteprima ? gestionale : undefined);
   if (!mancano.length) return null;
-  // (14/12/2026) Informative su Consent Mode e provenienza dagli annunci: decisione del responsabile del 14/12/2026
-  // (conferma di quella del 06/11), testo ancora da validare col consulente privacy.
-  // È una nota per chi approva: solo nell'anteprima.
+  // Informative su Google e provenienza dagli annunci: se il testo torna da approvare, va visto anche dal consulente
+  // privacy. È una nota per chi approva: solo nell'anteprima.
   const consulente = ambienteSito().anteprima && mancano.includes("misurazione");
   return (
     <p className="legale-avviso legale-avviso--bozza" role="note">

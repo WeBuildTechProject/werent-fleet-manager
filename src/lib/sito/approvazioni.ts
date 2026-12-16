@@ -5,20 +5,23 @@
  * COME SI APPROVA: quando il responsabile dice «approvo», si scrive la data (AAAA-MM-GG) in `TUTTI_APPROVATI_IL`, una riga
  * sola; se ne approva solo alcuni, la data va nella riga del testo. Finché la data manca, la pagina mostra «Bozza da
  * approvare», anche sul sito pubblico. Chi cambia un testo già approvato rimette `null`.
+ *
+ * 16/12/2026: decisione del responsabile, validazione del consulente e del legale ancora da fare. La data dice solo che il
+ * responsabile ha deciso di pubblicarli: non sono stati validati da un legale o da un consulente.
  */
 export const TUTTI_APPROVATI_IL: string | null = null;
 
 export const APPROVATI_IL = {
   /** Accessibilità, 9 lingue: `sito.legale.accessibilita.*`. */
-  accessibilita: null,
+  accessibilita: "2026-12-16",
   /** Cookie policy, 9 lingue: `sito.cookie.*` ed elenco `RIGHE_COOKIE` (components/sito/legale.tsx). */
-  cookie: null,
+  cookie: "2026-12-16",
   /** «Misurazione e annunci» dentro privacy e cookie, 9 lingue: `sito.legale.misura.*`. Da validare col consulente privacy. */
-  misurazione: null,
+  misurazione: "2026-12-16",
   /** Sintesi della privacy, 9 lingue (in italiano solo se il gestionale non risponde): `sito.legale.privacy.*` e `privacy.*`. */
-  privacy_sintesi: null,
+  privacy_sintesi: "2026-12-16",
   /** Sintesi di termini e condizioni, 9 lingue (in italiano solo se il gestionale non risponde): `sito.legale.termini.*`. */
-  termini_sintesi: null,
+  termini_sintesi: "2026-12-16",
 } satisfies Record<string, string | null>;
 
 export type TestoDelSito = keyof typeof APPROVATI_IL;
