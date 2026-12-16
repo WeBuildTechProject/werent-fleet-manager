@@ -42,6 +42,15 @@ for (const p of ["/auth", "/gestionale", "/gestionale/utenti", "/area-clienti", 
     }
 }
 
+// Rotte chiamate da altri programmi nel sito di prima (lavori a orario, Stripe, email): 404 senza arrivare al loro codice.
+for (const p of ["/api/public/cron/cargos", "/api/public/cron/notifications", "/api/public/stripe/webhook", "/lovable/email/auth/webhook", "/lovable/email/auth/preview", "/lovable/email/transactional/preview"])
+  for (const v of [p, p.toUpperCase(), `/${p}`, p.replace("p", "%70"), p.replace("l", "%256c"), `${p}/`, `/x/..${p}`])
+    for (const method of ["GET", "POST"]) {
+      indirizzi++;
+      const r = await chiedi(SITO + v, { method, headers: { authorization: "Bearer prova" }, ...(method === "POST" ? { body: "{}" } : {}) });
+      if (r.status !== 404 || (await r.text()) !== "Non trovato") problemi.push(`${method} ${v}: ${r.status}`);
+    }
+
 // Ogni funzione del server che c'è nella compilazione, chiamata come fa la pagina.
 const CORPO = JSON.stringify(await toJSONAsync({ data: {} }));
 const elenco = readFileSync(path.join(server, readdirSync(server).find((f) => f.includes("start-server-fn-resolver"))), "utf8");

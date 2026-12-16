@@ -37,6 +37,12 @@ export function percorsoSicuro(pathname: string): string | null {
 export const paginaChiusa = (percorso: string): boolean =>
   /^(\/(it|en|de|es|fr|pt|ru|ar|zh))?\/(auth|gestionale|area-clienti)(\/|$)/i.test(percorso);
 
+/**
+ * Rotte chiamate da altri programmi nel sito di prima: lavori a orario, avvisi di Stripe, email. Nel sito nuovo pagamenti,
+ * email e comunicazioni passano dal gestionale e nessuna pagina le usa (16/12/2026).
+ */
+export const rottaDiPrima = (percorso: string): boolean => /^\/(api\/public|lovable)(\/|$)/i.test(percorso);
+
 /** Funzioni del server del sito nuovo. Elenco delle ammesse, non delle vietate: un file nuovo fuori da qui resta chiuso. */
 export const funzioneAmmessa = (file: string | undefined): boolean =>
   /^src\/(i18n\/testi\.functions|lib\/werent-booking\.functions|lib\/sito\/[\w-]+)\.ts$/.test((file ?? "").replace(/\\/g, "/"));

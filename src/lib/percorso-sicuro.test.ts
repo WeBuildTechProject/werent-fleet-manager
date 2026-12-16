@@ -1,12 +1,12 @@
 /** Pagine e funzioni del sito di prima chiuse, comunque sia scritto l'indirizzo (revisione del 16/12/2026). */
-import { readFileSync, readdirSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 
 import { describe, expect, it } from "vitest";
 
 import server from "@/server";
 
-import { funzioneAmmessa, paginaChiusa, percorsoSicuro } from "./percorso-sicuro";
+import { funzioneAmmessa, paginaChiusa, percorsoSicuro, rottaDiPrima } from "./percorso-sicuro";
 import { PAGINE_DI_PRIMA_CHIUSE } from "./site-mode";
 
 const SITO = "https://www.werentsrl.com";
@@ -51,6 +51,13 @@ describe("pagine del sito di prima", () => {
     expect((await chiedi("/it/sedi/cag?x=1")).headers.get("location")).toBe("/sedi/cag?x=1");
   });
 
+  it("rotte per altri programmi del sito di prima: 404 con ogni metodo e comunque scritte", async () => {
+    for (const p of ["/api/public/cron/cargos", "/api/public/cron/notifications", "/api/public/stripe/webhook", "/lovable/email/auth/webhook", "/lovable/email/auth/preview", "/lovable/email/transactional/preview"])
+      for (const v of [p, p.toUpperCase(), `/${p}`, p.replace("p", "%70"), p.replace("l", "%256c"), `${p}/`])
+        for (const method of ["GET", "POST", "PUT"]) expect([v, method, (await chiedi(v, { method })).status]).toEqual([v, method, 404]);
+    for (const p of ["/api/sito/area/documenti", "/api/sito/checkin/X/documenti", "/_serverFn/x"]) expect(rottaDiPrima(p)).toBe(false);
+  });
+
   it("le pagine nuove con nomi simili non c'entrano", () => {
     for (const p of ["/", "/area", "/area-riservata", "/en/area", "/accedi", "/gestisci", "/aiuto/auth", "/authx"]) {
       expect(percorsoSicuro(p)).toBe(p);
@@ -62,6 +69,39 @@ describe("pagine del sito di prima", () => {
     expect(PAGINE_DI_PRIMA_CHIUSE).toBe(true);
     for (const f of ["auth.tsx", "area-clienti.accedi.tsx", "_cliente.tsx", "_authenticated/route.tsx"])
       expect(readFileSync(path.resolve("src/routes", f), "utf8"), f).toContain('if (PAGINE_DI_PRIMA_CHIUSE) throw redirect({ to: "/" });');
+  });
+});
+
+describe("vecchio archivio esterno", () => {
+  // Dalle pagine, dal server e dall'avvio del sito nuovo si seguono tutti gli import: nessuno ci arriva, nemmeno i testi
+  // legali. L'elenco dei pacchetti è chiuso: una libreria nuova va aggiunta qui apposta.
+  it("nessun file del sito nuovo lo usa, nel browser o nel server", () => {
+    const risolvi = (da: string, s: string) => {
+      const base = s.startsWith("@/") ? `src/${s.slice(2)}` : s.startsWith(".") ? path.posix.join(path.posix.dirname(da), s) : null;
+      return base && ["", ".ts", ".tsx", "/index.ts", "/index.tsx"].map((e) => base + e).find((f) => /\.tsx?$/.test(f) && existsSync(f));
+    };
+    const rotte = (readdirSync("src/routes", { recursive: true }) as string[])
+      .map((f) => `src/routes/${f.replace(/\\/g, "/")}`)
+      .filter((f) => /\.tsx?$/.test(f) && /\{-\$lang\}|routes\/api\/sito|__root/.test(f));
+    const visti = new Set([...rotte, "src/server.ts", "src/start.ts", "src/router.tsx"]);
+    const arrivi: string[] = [];
+    const pacchetti = /^(@radix-ui\/|@tanstack\/|node:|(class-variance-authority|clsx|embla-carousel-react|lucide-react|react|sonner|tailwind-merge|zod)$)/;
+    for (const f of visti)
+      for (const [, s] of readFileSync(f, "utf8").matchAll(/(?:from\s*|import\s*\(?\s*)["']([^"']+)["']/g)) {
+        if (s!.includes("routeTree")) continue;
+        if (s!.includes("integrations/") || (!/^(@\/|\.)/.test(s!) && !pacchetti.test(s!))) arrivi.push(`${f} → ${s}`);
+        const r = risolvi(f, s!);
+        if (r) visti.add(r);
+      }
+    expect(arrivi).toEqual([]);
+    expect(visti.size).toBeGreaterThan(100);
+    expect(visti.has("src/lib/legal.tsx")).toBe(false);
+  });
+
+  it("la CSP non lo ammette più", async () => {
+    const csp = (await chiedi("/auth")).headers.get("content-security-policy")!;
+    expect(/connect-src ([^;]*)/.exec(csp)![1]).toMatch(/^'self' https:\/\/\*\.google-analytics\.com/);
+    expect(csp).not.toContain("wss:");
   });
 });
 

@@ -37,20 +37,6 @@ const csrfMiddleware = createCsrfMiddleware({
 // chiamate della pagina: fetchSito lo riconosce e le pagine possono dire di ricaricare. Sul sito vero non cambia niente.
 const chiamateSito = createMiddleware({ type: "function" }).client(async ({ next }) => next({ fetch: fetchSito }));
 
-/**
- * (audit del 15/12/2026) Sessione del gestionale e dell'area clienti di prima, da allegare alle funzioni del server che la
- * chiedono. Fa quello che fa `attachSupabaseAuth` (src/integrations, file generato), ma solo nelle pagine che la usano e
- * caricando la libreria in quel momento: prima i suoi 212 KB arrivavano in ogni pagina pubblica del sito.
- */
-const PAGINE_CON_SESSIONE_DI_PRIMA = /^\/(gestionale|auth|area-clienti)(\/|$)/;
-const sessioneDiPrima = createMiddleware({ type: "function" }).client(async ({ next }) => {
-  if (typeof window === "undefined" || !PAGINE_CON_SESSIONE_DI_PRIMA.test(window.location.pathname)) return next();
-  const { supabase } = await import("@/integrations/supabase/client");
-  const { data } = await supabase.auth.getSession();
-  const token = data.session?.access_token;
-  return next({ headers: token ? { Authorization: `Bearer ${token}` } : {} });
-});
-
 // (revisione del 16/12/2026) Chiudere le pagine di prima non basta: le loro funzioni si potevano ancora chiamare direttamente.
 // Passano solo quelle del sito nuovo, prima di leggere i dati mandati.
 const soloFunzioniDelSito = createMiddleware({ type: "function" }).server(async ({ next, serverFnMeta }) => {
@@ -59,6 +45,6 @@ const soloFunzioniDelSito = createMiddleware({ type: "function" }).server(async 
 });
 
 export const startInstance = createStart(() => ({
-  functionMiddleware: [soloFunzioniDelSito, sessioneDiPrima, chiamateSito],
+  functionMiddleware: [soloFunzioniDelSito, chiamateSito],
   requestMiddleware: [errorMiddleware, csrfMiddleware],
 }));

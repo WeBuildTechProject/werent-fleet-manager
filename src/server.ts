@@ -16,7 +16,7 @@ import { percorsoPrivato } from "./lib/percorsi-privati";
 import { INTESTAZIONE_NONCE, nuovoNonce } from "./lib/nonce";
 import { creaSitemap } from "./lib/sitemap";
 import { renderErrorPage } from "./lib/error-page";
-import { paginaChiusa, percorsoSicuro } from "./lib/percorso-sicuro";
+import { paginaChiusa, percorsoSicuro, rottaDiPrima } from "./lib/percorso-sicuro";
 import { CACHE_RIMANDI, rimandoPaginaDiPrima } from "./lib/rimandi";
 import { flussoCodiceDopo } from "./lib/precedenze";
 import { linguaDaPercorso } from "./i18n/lingue";
@@ -40,10 +40,6 @@ function isSecuredHost(host: string, env: unknown): boolean {
   const configured = variabileServer("SITE_URL", env);
   return configured ? new URL(normalizzaSiteUrl(configured)).hostname === host && host !== "localhost" : false;
 }
-
-// Origine Supabase del progetto We Rent.
-const SUPABASE_ORIGIN = "https://yjirojfrrxukhioxgxhq.supabase.co";
-const SUPABASE_WS_ORIGIN = "wss://yjirojfrrxukhioxgxhq.supabase.co";
 
 // Domini del tag Google (GA4 + Google Ads + conversion linker), dalla guida CSP di Google Tag.
 const GOOGLE_TAG_CONNECT = [
@@ -73,7 +69,7 @@ function contentSecurityPolicy(nonce: string): string {
     "img-src 'self' data: blob: https:",
     "font-src 'self' data:",
     // Google Analytics 4 e Google Ads (tag Google): senza questi domini gli invii di misurazione verrebbero bloccati.
-    `connect-src 'self' ${SUPABASE_ORIGIN} ${SUPABASE_WS_ORIGIN} ${GOOGLE_TAG_CONNECT}`,
+    `connect-src 'self' ${GOOGLE_TAG_CONNECT}`,
     "media-src 'self' blob:",
     "worker-src 'self' blob:",
     "child-src 'self' blob:",
@@ -147,8 +143,9 @@ function italianPrefixRedirect(request: Request): Response | null {
 
 /** Pagine del sito di prima → 301 alla pagina nuova (tabella in src/lib/rimandi.ts). */
 function rimandoDiPrima(request: Request, percorso: string): Response | null {
-  if (request.method !== "GET" && request.method !== "HEAD")
-    return paginaChiusa(percorso) ? new Response("Non trovato", { status: 404, headers: { "cache-control": "no-store" } }) : null;
+  const nonTrovato = () => new Response("Non trovato", { status: 404, headers: { "cache-control": "no-store" } });
+  if (rottaDiPrima(percorso)) return nonTrovato();
+  if (request.method !== "GET" && request.method !== "HEAD") return paginaChiusa(percorso) ? nonTrovato() : null;
   const url = new URL(request.url);
   const location = paginaChiusa(percorso) ? `/${url.search}` : rimandoPaginaDiPrima(url, percorso);
   return location ? new Response(null, { status: 301, headers: { location, "cache-control": CACHE_RIMANDI } }) : null;
