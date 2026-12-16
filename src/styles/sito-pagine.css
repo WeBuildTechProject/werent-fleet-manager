@@ -796,6 +796,12 @@
   .recapiti-sedi span {
     font-weight: 600;
   }
+  /* (17/12/2026) In arabo nomi, numero e «WhatsApp» sono tutti in lettere latine: senza isolarli la riga si leggeva da
+     sinistra, con il numero staccato dalla sua sede. */
+  .recapiti-sedi span,
+  .recapiti-sedi a {
+    unicode-bidi: isolate;
+  }
   .recapiti-sedi a {
     color: inherit;
     text-decoration: underline;
