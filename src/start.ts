@@ -2,6 +2,7 @@ import { createStart, createCsrfMiddleware, createMiddleware } from "@tanstack/r
 
 import { linguaDaPercorso } from "./i18n/lingue";
 import { renderErrorPage } from "./lib/error-page";
+import { funzioneAmmessa } from "./lib/percorso-sicuro";
 import { fetchSito } from "./lib/sito/chiamate";
 
 const errorMiddleware = createMiddleware().server(async ({ next, request }) => {
@@ -50,7 +51,14 @@ const sessioneDiPrima = createMiddleware({ type: "function" }).client(async ({ n
   return next({ headers: token ? { Authorization: `Bearer ${token}` } : {} });
 });
 
+// (revisione del 16/12/2026) Chiudere le pagine di prima non basta: le loro funzioni si potevano ancora chiamare direttamente.
+// Passano solo quelle del sito nuovo, prima di leggere i dati mandati.
+const soloFunzioniDelSito = createMiddleware({ type: "function" }).server(async ({ next, serverFnMeta }) => {
+  if (!funzioneAmmessa(serverFnMeta?.filename)) throw new Response("Non trovato", { status: 404 });
+  return next();
+});
+
 export const startInstance = createStart(() => ({
-  functionMiddleware: [sessioneDiPrima, chiamateSito],
+  functionMiddleware: [soloFunzioniDelSito, sessioneDiPrima, chiamateSito],
   requestMiddleware: [errorMiddleware, csrfMiddleware],
 }));

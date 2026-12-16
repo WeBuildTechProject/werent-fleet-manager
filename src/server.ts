@@ -16,6 +16,7 @@ import { percorsoPrivato } from "./lib/percorsi-privati";
 import { INTESTAZIONE_NONCE, nuovoNonce } from "./lib/nonce";
 import { creaSitemap } from "./lib/sitemap";
 import { renderErrorPage } from "./lib/error-page";
+import { paginaChiusa, percorsoSicuro } from "./lib/percorso-sicuro";
 import { CACHE_RIMANDI, rimandoPaginaDiPrima } from "./lib/rimandi";
 import { flussoCodiceDopo } from "./lib/precedenze";
 import { linguaDaPercorso } from "./i18n/lingue";
@@ -139,14 +140,17 @@ function withSecurityHeaders(response: Response, request: Request, env: unknown,
 function italianPrefixRedirect(request: Request): Response | null {
   const url = new URL(request.url);
   if (url.pathname !== "/it" && !url.pathname.startsWith("/it/")) return null;
-  url.pathname = url.pathname.slice(3) || "/";
+  // (16/12/2026) Barre iniziali unite: /it//altro.sito diventava «//altro.sito», cioè un rimando a un sito qualunque.
+  url.pathname = url.pathname.slice(3).replace(/^\/(?:[\\/]|%2f|%5c)+/i, "/") || "/";
   return new Response(null, { status: 301, headers: { location: url.pathname + url.search } });
 }
 
 /** Pagine del sito di prima → 301 alla pagina nuova (tabella in src/lib/rimandi.ts). */
-function rimandoDiPrima(request: Request): Response | null {
-  if (request.method !== "GET" && request.method !== "HEAD") return null;
-  const location = rimandoPaginaDiPrima(new URL(request.url));
+function rimandoDiPrima(request: Request, percorso: string): Response | null {
+  if (request.method !== "GET" && request.method !== "HEAD")
+    return paginaChiusa(percorso) ? new Response("Non trovato", { status: 404, headers: { "cache-control": "no-store" } }) : null;
+  const url = new URL(request.url);
+  const location = paginaChiusa(percorso) ? `/${url.search}` : rimandoPaginaDiPrima(url, percorso);
   return location ? new Response(null, { status: 301, headers: { location, "cache-control": CACHE_RIMANDI } }) : null;
 }
 
@@ -221,6 +225,13 @@ export default {
       if (!misurata.ok) return withSecurityHeaders(misurata.risposta, request, env);
       request = misurata.request;
 
+      // (revisione del 16/12/2026) Rimandi e blocchi decidono sul percorso decodificato, come fa il router.
+      const percorso = percorsoSicuro(new URL(request.url).pathname);
+      if (percorso === null) {
+        const risposta = new Response("Indirizzo non valido", { status: 400, headers: { "cache-control": "no-store" } });
+        return withSecurityHeaders(risposta, request, env);
+      }
+
       // robots.txt prima del cancello: anche chi non entra nell'anteprima deve leggere «Disallow: /».
       if (new URL(request.url).pathname === "/robots.txt") {
         return withSecurityHeaders(rispostaRobots(env, request), request, env);
@@ -245,7 +256,7 @@ export default {
 
       const italian = italianPrefixRedirect(request);
       if (italian) return withSecurityHeaders(italian, request, env);
-      const diPrima = rimandoDiPrima(request);
+      const diPrima = rimandoDiPrima(request, percorso);
       if (diPrima) return withSecurityHeaders(diPrima, request, env);
       if (new URL(request.url).pathname === "/sitemap.xml") {
         const xml = creaSitemap(normalizzaSiteUrl(variabileServer("SITE_URL", env)));
