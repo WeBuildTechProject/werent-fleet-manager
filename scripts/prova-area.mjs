@@ -598,7 +598,7 @@ for (const larghezza of process.env.SOLO_ANTEPRIMA ? [] : LARGHEZZE) {
       await vai(p);
       atteso(await page.locator("#t-misurazione").count(), `${n(p)}: manca la sezione su misurazione e annunci`);
       const testo = await page.locator(".legale-misurazione").innerText();
-      atteso(/gclid/.test(testo) && /UTM/.test(testo) && /sessionStorage/.test(testo), `${n(p)}: gclid/UTM/sessionStorage non citati`);
+      atteso(/gclid/.test(testo) && /gbraid/.test(testo) && /wbraid/.test(testo) && /UTM/.test(testo) && /sessionStorage/.test(testo), `${n(p)}: gclid/UTM/sessionStorage non citati`);
       await controlla(page, n(p));
       await foto(page, n(`p8-informativa${p.replace("/", "-")}`));
     }
@@ -624,7 +624,8 @@ for (const larghezza of process.env.SOLO_ANTEPRIMA ? [] : LARGHEZZE) {
   }
 }
 
-// --- Anteprima: riquadro «Bozza» con l'avviso del consulente privacy, X-Robots-Tag ovunque
+// --- Anteprima: riquadro «Bozza» solo dove il testo del gestionale non è approvato (quelli del sito hanno la data del
+// 16/12/2026, quindi nelle altre lingue il riquadro non c'è), X-Robots-Tag ovunque
 if (process.env.ANTEPRIMA_URL) {
   const A = process.env.ANTEPRIMA_URL;
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
@@ -639,10 +640,9 @@ if (process.env.ANTEPRIMA_URL) {
   for (const p of ["/cookie-policy", "/privacy-policy", "/en/cookie-policy", "/ar/privacy-policy", "/termini-e-condizioni"]) {
     const r = await page.goto(A + p, { waitUntil: "networkidle" });
     atteso(r.headers()["x-robots-tag"]?.includes("noindex"), `anteprima ${p}: manca X-Robots-Tag`);
-    const bozza = await page.locator(".legale-avviso--bozza").innerText().catch(() => "");
-    const consulente = /cookie|privacy/.test(p);
-    atteso(bozza.length > 0, `anteprima ${p}: manca il riquadro Bozza`);
-    atteso(consulente ? bozza.split(/[.:]/).length > 2 && (await page.locator(".legale-avviso--bozza strong").count()) === 1 : (await page.locator(".legale-avviso--bozza strong").count()) === 0, `anteprima ${p}: avviso del consulente ${consulente ? "assente" : "di troppo"}`);
+    const bozza = (await page.locator(".legale-avviso--bozza").allInnerTexts()).join(" ");
+    const integrale = !/^\/(en|ar)\//.test(p);
+    atteso(integrale ? bozza.length > 0 : bozza === "", `anteprima ${p}: riquadro Bozza ${integrale ? "assente" : "di troppo"}`);
     await page.screenshot({ path: path.join(out, `anteprima${p.replaceAll("/", "-")}.png`), fullPage: false });
   }
   esiti.push("anteprima: fatto");
