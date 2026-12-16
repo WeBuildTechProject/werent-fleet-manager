@@ -152,6 +152,12 @@ describe("n. 18: contorno dei campi a 3:1", () => {
   });
 });
 
+describe("16/12: frase sull'età staccata dai filtri", () => {
+  it("ha il suo spazio sotto", () => {
+    expect(leggi("styles/sito-pagine.css")).toMatch(/\.nota-eta \{[^}]*margin: 0 0 20px/);
+  });
+});
+
 describe("n. 19-21: stesse parole per le stesse cose (testi legali esclusi)", () => {
   const nonLegali = (l: keyof typeof diz) => Object.entries(diz[l]).filter(([k]) => !k.startsWith("sito.legale."));
   it("arabo: la cauzione è «الوديعة», l'assicurazione resta solo dove è assicurazione", () => {

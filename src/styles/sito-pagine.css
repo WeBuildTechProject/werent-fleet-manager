@@ -1235,6 +1235,11 @@
     width: 18px;
     height: 18px;
   }
+  /* (16/12/2026) La frase sull'età stava attaccata alla riga dei filtri: spazio sotto e righe non troppo lunghe. */
+  .nota-eta {
+    margin: 0 0 20px;
+    max-width: 80ch;
+  }
   .filtri {
     display: flex;
     gap: 8px;
