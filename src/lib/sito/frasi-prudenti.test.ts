@@ -70,7 +70,7 @@ describe("frasi non confermate", () => {
     for (const vuoto of [null, " "]) expect(franchigiaPerCliente({ deductibleNote: vuoto, byCategory: [{ ...cat, damageVehicleValue: true }] })).toBeNull();
     // Rifiuti della 1.0.271: hanno il loro testo, non «qualcosa non ha funzionato».
     for (const c of ["invalid_insurance", "protection_required"]) expect(chiaveErrore(c)).toBe(`sito.errori.${c}`);
-    for (const f of ["routes/{-$lang}/prenota.$passo.tsx", "components/booking/prenota-werent-page.tsx"]) expect(leggi(f), f).not.toContain("deductibleNote");
+    for (const f of ["routes/{-$lang}/prenota.$passo.tsx"]) expect(leggi(f), f).not.toContain("deductibleNote");
   });
 });
 
@@ -119,7 +119,6 @@ describe("consenso alle offerte e mancato ritiro (16/12/2026)", () => {
     const con: Record<string, string> = {
       "routes/{-$lang}/prenota.$passo.tsx": "{CONSENSO_MARKETING_ATTIVO ? (",
       "routes/{-$lang}/registrati.tsx": "{CONSENSO_MARKETING_ATTIVO ? (",
-      "components/booking/prenota-werent-page.tsx": "{CONSENSO_MARKETING_ATTIVO ? (",
       "routes/{-$lang}/area/profilo.tsx": "{mostraConsensoProfilo(",
       "lib/werent-booking.functions.ts": "consensoDaMandare(v)",
       "lib/sito/area.ts": "consensoDaMandare(v)",

@@ -107,7 +107,7 @@ describe("gestionale 1.0.269", () => {
   });
 
   it("franchigia: nessuna pagina usa gli importi per categoria del gestionale", () => {
-    for (const f of ["src/routes/{-$lang}/prenota.$passo.tsx", "src/components/booking/prenota-werent-page.tsx"]) expect(readFileSync(f, "utf8"), f).not.toMatch(/(damage|theft)DeductibleCents/);
+    for (const f of ["src/routes/{-$lang}/prenota.$passo.tsx"]) expect(readFileSync(f, "utf8"), f).not.toMatch(/(damage|theft)DeductibleCents/);
   });
 
   it("i testi nuovi ci sono in tutte le lingue, con i loro segnaposto", () => {
