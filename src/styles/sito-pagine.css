@@ -1064,13 +1064,13 @@
     overflow: hidden;
     text-overflow: ellipsis;
   }
+  /* (16/12/2026) Le date vanno a capo invece di finire con «…»: in francese, spagnolo e russo l'ora della riconsegna
+     non si leggeva, anche sul computer. */
   .riass-ricerca span {
     display: block;
     font-size: 13.5px;
+    line-height: 1.35;
     color: var(--salvia);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
   }
   .riass-ricerca a {
     font-size: 14px;

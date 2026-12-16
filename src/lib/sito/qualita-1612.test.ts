@@ -158,6 +158,17 @@ describe("16/12: frase sull'età staccata dai filtri", () => {
   });
 });
 
+describe("16/12: scritte lunghe che non si tagliano", () => {
+  it("i bottoni grandi vanno a capo a ogni larghezza (russo con l'importo a 390 px)", () => {
+    expect(leggi("styles/sito.css")).toMatch(/\.btn--grande \{[^}]*white-space: normal/);
+  });
+  it("le date della barra del percorso vanno a capo invece di finire con «…»", () => {
+    const css = leggi("styles/sito-pagine.css");
+    const regola = /\.riass-ricerca span \{([^}]*)\}/.exec(css)?.[1] ?? "";
+    expect(regola).not.toMatch(/nowrap|ellipsis/);
+  });
+});
+
 describe("n. 19-21: stesse parole per le stesse cose (testi legali esclusi)", () => {
   const nonLegali = (l: keyof typeof diz) => Object.entries(diz[l]).filter(([k]) => !k.startsWith("sito.legale."));
   it("arabo: la cauzione è «الوديعة», l'assicurazione resta solo dove è assicurazione", () => {
