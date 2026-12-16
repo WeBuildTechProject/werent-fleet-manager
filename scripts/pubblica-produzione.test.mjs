@@ -680,6 +680,9 @@ describe.skipIf(process.platform !== "win32")("pubblica-produzione.ps1", { timeo
       expect(r.out).toContain("node non risponde e non c'e' nemmeno la copia di fnm");
       expect(r.out).toContain("fnm-che-non-c-e");
       expect(r.out).toContain("Cosa fare: aprire una finestra di PowerShell nuova");
+      // Nel ritorno indietro online c'e' il sito nuovo: il messaggio non deve dire che c'e' quello vecchio.
+      if (opzioni.length) expect(r.out).not.toContain("ancora il sito vecchio");
+      expect(r.out).toContain(opzioni.length ? "Il ritorno indietro NON e' stato fatto" : "Online c'e' ancora il sito vecchio");
       expect(existsSync(blocco())).toBe(false);
     }
     expect(comandi()).toBe("");

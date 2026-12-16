@@ -354,8 +354,10 @@ if (-not $Lavoro) {
         $preso = $true
       } catch { Start-Sleep -Milliseconds (200 + (Get-Random -Maximum 400)) }
     }
+    # (revisione di c1485db) Nel ritorno indietro online c'e' il sito nuovo, forse guasto: il messaggio non deve rassicurare.
+    $rimasto = if ($TornaIndietro) { "Il ritorno indietro NON e' stato fatto: online non e' cambiato niente." } else { "Niente toccato. Online c'e' ancora il sito vecchio." }
     if (-not $b -and -not $preso) {
-      Write-Host "ESITO 1 : non riesco a prendere il blocco $Blocco. Online c'e' ancora il sito vecchio." -ForegroundColor Red
+      Write-Host "ESITO 1 : non riesco a prendere il blocco $Blocco. $rimasto" -ForegroundColor Red
       exit 1
     }
     if ($preso) {
@@ -375,10 +377,10 @@ if (-not $Lavoro) {
         }
         if (-not $vero) {
           Remove-Item -Force -ErrorAction SilentlyContinue $Blocco
-          Write-Host "ESITO 1 : node non risponde e non c'e' nemmeno la copia di fnm ($($cercate -join ', ')). Cosa fare: aprire una finestra di PowerShell nuova, controllare che 'node --version' risponda (altrimenti 'fnm default' con la versione installata) e rilanciare lo stesso comando. Niente toccato: online c'e' ancora il sito vecchio." -ForegroundColor Red
+          Write-Host "ESITO 1 : node non risponde e non c'e' nemmeno la copia di fnm ($($cercate -join ', ')). Cosa fare: aprire una finestra di PowerShell nuova, controllare che 'node --version' risponda (altrimenti 'fnm default' con la versione installata) e rilanciare lo stesso comando. $rimasto" -ForegroundColor Red
           exit 1
         }
-        Write-Host "Il programma node non era nel PATH di questa finestra: uso la copia di fnm in $(Split-Path -Parent $vero)" -ForegroundColor Yellow
+        Write-Host "Il programma node non era nel PATH di questa finestra: uso la copia di fnm in $(Split-Path -Parent $vero) (versione $(& $vero --version 2>$null))" -ForegroundColor Yellow
       }
       # Un node che risponde ma non dice una cartella esistente: si va avanti, decide il controllo dei programmi nel lavoro.
       if ($vero -and (Test-Path $vero)) {
@@ -389,7 +391,7 @@ if (-not $Lavoro) {
         $senza = $accanto | Where-Object { -not (Test-Path (Join-Path $cartellaNode $_)) }
         if ($senza) {
           Remove-Item -Force -ErrorAction SilentlyContinue $Blocco
-          Write-Host "ESITO 1 : nella cartella di node ($cartellaNode) mancano $($senza -join ' e '): il lavoro non partirebbe sicuro. Online c'e' ancora il sito vecchio." -ForegroundColor Red
+          Write-Host "ESITO 1 : nella cartella di node ($cartellaNode) mancano $($senza -join ' e '): il lavoro non partirebbe sicuro. $rimasto" -ForegroundColor Red
           exit 1
         }
       }
@@ -398,7 +400,7 @@ if (-not $Lavoro) {
       $p = if ($c.ReturnValue -eq 0) { try { Processo ([int]$c.ProcessId) } catch { $null } } else { $null }
       if (-not $p) {
         Remove-Item -Force -ErrorAction SilentlyContinue $Blocco
-        Write-Host "ESITO 1 : il lavoro non e' partito (codice $($c.ReturnValue)). Online c'e' ancora il sito vecchio." -ForegroundColor Red
+        Write-Host "ESITO 1 : il lavoro non e' partito (codice $($c.ReturnValue)). $rimasto" -ForegroundColor Red
         exit 1
       }
       # Da qui il blocco e' del lavoro: il suo cmd al posto di chi lancia (che, chiuso, non deve far cadere il blocco, e
