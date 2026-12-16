@@ -1,0 +1,68 @@
+// Le prove della produzione devono accorgersi dei guasti e distinguere «sito rotto» da «gestionale non pronto».
+import { describe, expect, it } from "vitest";
+
+import { PAGINE, RIMANDI, controlla, leggiPrenotazioni, leggiRicerca } from "./prova-produzione.mjs";
+
+const SITO = "https://www.werentsrl.com";
+const catalogo = (e, l, m) => `onlineBooking:$R[9]={enabled:!${e},live:!${l},mode:"${m}"}`;
+const auto = (dentro) => `<main id="contenuto">${dentro}</main>`;
+const PREZZI = auto(`<div class="auto__prezzo">x</div>${catalogo(0, 0, "live")}`);
+
+/** Sito finto sano; `cambi` sostituisce la risposta di un percorso (senza parametri). */
+function sitoFinto(cambi = {}) {
+  return async (u) => {
+    const rimando = RIMANDI.find(([p]) => new URL(p, SITO).href === u);
+    const p = new URL(u).pathname;
+    if (cambi[p]) return cambi[p]();
+    if (rimando) return new Response(null, { status: 301, headers: { location: rimando[1] } });
+    if (p === "/robots.txt") return new Response(`User-agent: GPTBot\nDisallow: /\n\nUser-agent: Googlebot\nAllow: /\n\nSitemap: ${SITO}/sitemap.xml`);
+    if (p === "/sitemap.xml") return new Response(`<loc>${SITO}/x</loc>`.repeat(540));
+    if (p === "/prenota/auto") return new Response(PREZZI, { headers: { "x-robots-tag": "noindex" } });
+    if (PAGINE.includes(p)) return new Response(`<link rel="canonical" href="${SITO}${p}"/>${'<link rel="alternate" hrefLang="x"/>'.repeat(10)}`);
+    return new Response("", { status: 404 });
+  };
+}
+
+describe("prove della produzione", () => {
+  it("sito sano: nessun problema", async () => {
+    expect(await controlla(sitoFinto())).toMatchObject({ sito: [], gestionale: [] });
+  });
+
+  it.each([
+    ["home 500", { "/": () => new Response("", { status: 500 }) }, "/: risposta 500"],
+    ["rimando al login", { "/": () => new Response(null, { status: 302, headers: { location: "https://gestionale.werentsrl.com/anteprima-accesso" } }) }, "/: risposta 302"],
+    ["noindex", { "/furgoni": () => new Response("x", { headers: { "x-robots-tag": "noindex" } }) }, "/furgoni: X-Robots-Tag"],
+    ["registrazione staff aperta", { "/auth": () => new Response("Nuovo operatore") }, "/auth: 200"],
+    ["gclid perso", { "/noleggio-van": () => new Response(null, { status: 301, headers: { location: "/furgoni" } }) }, "/noleggio-van?gclid=prova: 301"],
+    ["pagina delle auto rotta", { "/prenota/auto": () => new Response("", { status: 500 }) }, "/prenota/auto"],
+  ])("sito rotto: %s", async (_, cambi, atteso) => {
+    const e = await controlla(sitoFinto(cambi));
+    expect(e.sito.join("\n")).toContain(atteso);
+    expect(e.gestionale).toEqual([]);
+  });
+
+  it.each([
+    ["non risponde", auto("avviso"), "nessun prezzo"],
+    ["nessuna auto", auto('<div class="vuoto">'), "nessun prezzo"],
+    ["chiave di prova", auto("siteTest:!0"), "PROVA"],
+    ["prenotazioni spente", auto(`<div class="auto__prezzo">${catalogo(1, 1, "live")}`), "SPENTE"],
+    ["Stripe di prova", auto(`<div class="auto__prezzo">${catalogo(0, 1, "test")}`), "pagamenti veri NON attivi"],
+  ])("gestionale non pronto: %s", async (_, html, atteso) => {
+    const e = await controlla(sitoFinto({ "/prenota/auto": () => new Response(html) }));
+    expect(e.sito).toEqual([]);
+    expect(e.gestionale.join("\n")).toContain(atteso);
+  });
+
+  it("vetrina accettata apposta: prenotazioni spente diventano una nota", async () => {
+    const html = auto(`<div class="auto__prezzo">${catalogo(1, 1, "live")}`);
+    const e = await controlla(sitoFinto({ "/prenota/auto": () => new Response(html) }), { prenotazioniSpenteOk: true });
+    expect(e.gestionale).toEqual([]);
+    expect(e.note.join("\n")).toContain("SPENTE");
+  });
+
+  it("letture", () => {
+    expect(leggiRicerca(200, "<html>errore")).toBe("rotta");
+    expect(leggiPrenotazioni("niente")).toBe("illeggibili");
+    expect(leggiPrenotazioni(catalogo(0, 1, "live"))).toBe("senza-pagamenti-veri");
+  });
+});

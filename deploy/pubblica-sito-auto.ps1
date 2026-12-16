@@ -79,6 +79,8 @@ function VersioneOnline {
 
 if ([DateTimeOffset]::Now -ge $Scadenza) { Esci 1 "la pubblicazione automatica del sito e' scaduta il 31/01/2027." }
 $ramo = GitOk @("rev-parse", "--abbrev-ref", "HEAD")
+# (16/12/2026) Questo script pubblica il sito di PRIMA (RentHub). Dove c'e' il sito nuovo si usa pubblica-produzione.ps1.
+if (Test-Path "deploy\pubblica-produzione.ps1") { Esci 1 "qui c'e' il sito nuovo: si pubblica con deploy\pubblica-produzione.ps1. Niente pubblicato." }
 if ($ramo -ne "main") { Esci 1 "sei sul ramo '$ramo': il sito si pubblica da main (decisione dell'11/12)." }
 # Confronto del contenuto (non dello stato): la compilazione riscrive src/routeTree.gen.ts con altri fine riga.
 $sporchi = (GitElenco @("diff", "--name-only", "HEAD")) + (GitElenco @("diff", "--cached", "--name-only"))
