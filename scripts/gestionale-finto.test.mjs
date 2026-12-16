@@ -165,3 +165,30 @@ it("frasi di /search e righe di GET /bookings/:code come nel gestionale online (
   await config({ righeConCodice: true });
   expect((await righe())[0]).toMatchObject({ kind: "noleggio", code: "noleggio" });
 });
+
+// Differenze trovate con il gestionale vero in locale (16/12/2026): il finto rispondeva in un altro modo.
+it("auto esaurita: il preventivo risponde 200 con available false, solo la prenotazione 409", async () => {
+  const viaggio = { pickupAt: "2027-03-01T09:00:00.000Z", returnAt: "2027-03-05T09:00:00.000Z", pickupBranchId: "11111111-1111-4111-8111-111111111111", returnBranchId: "11111111-1111-4111-8111-111111111111", categoryId: "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee", extras: [] };
+  const q = await api("POST", "/quote", viaggio);
+  expect([q.status, q.j.available, q.j.quote.totalCents > 0]).toEqual([200, false, true]);
+  const b = await api("POST", "/bookings", viaggio, { "idempotency-key": "prova-esaurita" });
+  expect([b.status, b.j.error]).toEqual([409, "not_available"]);
+  await config({ motivo: "La sede è chiusa", motivoCodice: ["branch_closed_day"], motivoTutte: true });
+  const { j } = await api("POST", "/search", viaggio);
+  expect(j.results.every((r) => !r.available && r.reasonCode === "branch_closed_day")).toBe(true);
+});
+
+it("extra della seconda fascia: nel preventivo vale priceTier2Cents", async () => {
+  const viaggio = { pickupAt: "2027-03-01T09:00:00.000Z", returnAt: "2027-03-05T09:00:00.000Z", pickupBranchId: "11111111-1111-4111-8111-111111111111", returnBranchId: "11111111-1111-4111-8111-111111111111", extras: [{ extraId: "c2c2c2c2-c2c2-4c2c-8c2c-c2c2c2c2c2c2", quantity: 1 }] };
+  const extra = async (categoryId) => (await api("POST", "/quote", { ...viaggio, categoryId })).j.quote.lines.find((l) => l.kind === "extra").totalCents;
+  expect(await extra("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa")).toBe(2500);
+  expect(await extra("ffffffff-ffff-4fff-8fff-ffffffffffff")).toBe(3500);
+});
+
+it("check-in: la stessa persona come aggiuntivo libera il posto del principale", async () => {
+  const { p, t } = await checkin();
+  await api("PUT", `${p}/conducenti/1`, { t, ...PERSONA });
+  const { j } = await api("PUT", `${p}/conducenti/2`, { t, ...PERSONA });
+  expect(j.drivers.map((d) => d.n)).toEqual([2]);
+  expect(j.steps.dati).toBe(false);
+});

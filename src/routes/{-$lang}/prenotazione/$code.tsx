@@ -27,7 +27,7 @@ import { company } from "@/lib/company";
 import { euro } from "@/lib/sito/formati";
 import { useLinguaDelPercorso } from "@/lib/sito/lingua-esito";
 import { datiPagina } from "@/lib/sito/pagina";
-import { eCodiceProva, fotoCategoria, hrefTelefono } from "@/lib/sito/prenotazione";
+import { eCodiceProva, fotoCategoria, hrefTelefono, nomeModelli } from "@/lib/sito/prenotazione";
 import { scaricaCalendario } from "@/lib/sito/calendario";
 import { nomeRiga } from "@/lib/sito/righe";
 import { safeCheckoutUrl } from "@/lib/werent-ui";
@@ -77,6 +77,9 @@ const STATI = [
   "annullata",
   "no_show",
 ];
+
+/** Stati del gestionale (packages/domain/src/enums.ts) con un altro nome nei testi di questa pagina. */
+const STATI_DEL_GESTIONALE: Record<string, string> = { rientrata: "restituita", aperta: "richiesta", preventivo: "richiesta" };
 
 function Prenotazione() {
   const { code } = Route.useParams();
@@ -163,7 +166,10 @@ function Prenotazione() {
   const inArrivo = b.state === "confermata" && new Date(b.pickup.at).getTime() > Date.now();
   const telSede = b.pickup.branch.phone;
   const mappa = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${b.pickup.branch.name} ${b.pickup.branch.address}`)}`;
-  const stato = STATI.includes(b.state) ? t(`sito.gestisci.stato.${b.state}`) : b.state;
+  const noto = STATI_DEL_GESTIONALE[b.state] ?? b.state;
+  const stato = STATI.includes(noto) ? t(`sito.gestisci.stato.${noto}`) : b.state;
+  // Il motivo il gestionale lo scrive solo in italiano: nelle altre lingue basta «Annullata».
+  const motivo = fatto ?? (lingua === "it" ? b.cancelReason : null);
 
   const annulla = async () => {
     setOccupato(true);
@@ -219,7 +225,7 @@ function Prenotazione() {
         <div className="avviso-riga" role="status">
           <Icona nome="info" />
           <p>
-            <strong>{t("sito.gestisci.stato.annullata")}</strong> {fatto ?? b.cancelReason ?? ""}
+            <strong>{t("sito.gestisci.stato.annullata")}</strong> {motivo ?? ""}
           </p>
         </div>
       ) : null}
@@ -230,7 +236,7 @@ function Prenotazione() {
             <span>
               {b.code} · {stato}
             </span>
-            <strong>{b.category.exampleModels ?? b.category.name}</strong>
+            <strong>{nomeModelli(b.category.exampleModels, t("o_simile")) ?? b.category.name}</strong>
             <span>{b.category.name}</span>
           </div>
           <FotoAuto
@@ -365,7 +371,7 @@ function Prenotazione() {
         </section>
       ) : null}
 
-      <CambioDate b={b} gettone={gettone} rileggi={() => void qc.invalidateQueries({ queryKey: chiave })} />
+      {annullata ? null : <CambioDate b={b} gettone={gettone} rileggi={() => void qc.invalidateQueries({ queryKey: chiave })} />}
 
       <section className="blocco" aria-labelledby="t-ritiro">
         <h2 id="t-ritiro" style={{ margin: 0, fontSize: 21 }}>

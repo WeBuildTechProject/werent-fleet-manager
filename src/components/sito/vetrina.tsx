@@ -8,7 +8,7 @@ import type { ReactNode } from "react";
 
 import { useLingua } from "@/i18n/contesto";
 import { articolo, chiaveTitolo } from "@/lib/sito/aiuto";
-import { fotoCategoria } from "@/lib/sito/prenotazione";
+import { fotoCategoria, nomeModelli } from "@/lib/sito/prenotazione";
 import type { WConfig } from "@/lib/werent-booking.functions";
 
 import { hrefArticolo, useTestiAiuto } from "./aiuto";
@@ -377,7 +377,7 @@ export function FlottaCategorie({ categorie, href }: { categorie: WConfig["categ
         const dentro = (
           <>
             <span className="flotta-fila__cat">{c.name}</span>
-            <strong>{c.exampleModels ?? c.name}</strong>
+            <strong>{nomeModelli(c.exampleModels, t("o_simile")) ?? c.name}</strong>
             <span className="flotta-fila__foto" aria-hidden="true">
               <FotoAuto nome={fotoCategoria(c)} alt="" />
             </span>

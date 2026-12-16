@@ -32,6 +32,7 @@ import {
   gettoneCheckin,
   giaSalvato,
   cosaRifare,
+  postoLiberato,
   passoAttivo,
   type CheckinConducente,
   type CheckinStato,
@@ -132,8 +133,12 @@ function Checkin({ numero, gettone }: { numero: string; gettone: string }) {
   // (gestionale 1.0.260) Un conducente cambiato può annullare l'accettazione e le foto di patente o documento: lo stato
   // che torna dal salvataggio (`steps`, `documents`, `signature`) sostituisce tutto quello che c'era, e si dice cosa rifare.
   const [daRifare, setDaRifare] = useState<{ foto: boolean; firma: boolean } | null>(null);
+  const [spostato, setSpostato] = useState<number | null>(null);
   const aggiorna = (nuovo: CheckinStato) => {
-    if (st) setDaRifare(cosaRifare(st, nuovo));
+    if (st) {
+      setDaRifare(cosaRifare(st, nuovo));
+      setSpostato(postoLiberato(st, nuovo));
+    }
     qc.setQueryData(chiave, { ok: true, data: nuovo });
   };
   const rileggi = () => qc.invalidateQueries({ queryKey: chiave });
@@ -224,6 +229,12 @@ function Checkin({ numero, gettone }: { numero: string; gettone: string }) {
             {daRifare.foto && !st.steps.documenti ? `${t("sito.checkin.rifai_foto")} ` : ""}
             {daRifare.firma && !st.steps.firma ? t("sito.checkin.rifai_firma") : ""}
           </p>
+        </div>
+      ) : null}
+      {spostato !== null && !st.drivers.some((d) => d.n === spostato) ? (
+        <div className="avviso-riga avviso-riga--errore" role="alert">
+          <Icona nome="info" />
+          <p>{t("sito.checkin.stessa_persona", { posto: spostato === 1 ? t("sito.checkin.principale") : t("sito.checkin.aggiuntivo", { n: spostato - 1 }) })}</p>
         </div>
       ) : null}
       <Conducenti st={st} numero={numero} gettone={gettone} aggiorna={aggiorna} />

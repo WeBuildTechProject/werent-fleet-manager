@@ -133,6 +133,15 @@ export function cosaRifare(prima: Pick<CheckinStato, "steps">, dopo: Pick<Checki
   return foto || firma ? { foto, firma } : null;
 }
 
+/**
+ * Posto rimasto vuoto dopo un salvataggio: il gestionale non tiene la stessa persona in due posti, quindi chi scrive il
+ * conducente principale anche come aggiuntivo lo sposta e il principale sparisce senza avviso (prova col gestionale vero,
+ * 16/12/2026). Torna il posto da riempire, o null.
+ */
+export function postoLiberato(prima: Pick<CheckinStato, "drivers">, dopo: Pick<CheckinStato, "drivers">): number | null {
+  return prima.drivers.find((d) => !dopo.drivers.some((x) => x.n === d.n))?.n ?? null;
+}
+
 /** Passo da mostrare: il primo non fatto. Senza condizioni pubblicate (`terms` null) l'accettazione si fa al banco. */
 export function passoAttivo(st: Pick<CheckinStato, "steps"> & Partial<Pick<CheckinStato, "terms">>): "dati" | "documenti" | "firma" | "fatto" {
   if (!st.steps.dati) return "dati";

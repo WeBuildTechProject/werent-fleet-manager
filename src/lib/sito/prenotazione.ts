@@ -6,7 +6,7 @@
  */
 import { z } from "zod";
 
-import type { WBranch, WCategory, WConfig, WOrario, WSearchRow } from "@/lib/werent-booking.functions";
+import type { WBranch, WCategory, WConfig, WExtra, WOrario, WSearchRow } from "@/lib/werent-booking.functions";
 
 /* ------------------------------------------------------------------ stato della ricerca nell'indirizzo */
 
@@ -344,6 +344,36 @@ const MOTIVI_SENZA_VALORI = ["not_available", "price_unavailable", "branch_close
  * riconoscono quelle del gestionale, le altre diventano un «Non disponibile» senza dire perché (mai «esaurita» se il
  * motivo è un altro). Un codice che non si conosce vuol dire «contattaci», come chiede il contratto.
  */
+/**
+ * Prezzo di un extra per la categoria scelta: le categorie della seconda fascia pagano `priceTier2Cents`, se c'è. È lo
+ * stesso prezzo che il gestionale mette nel preventivo (pricing.ts).
+ */
+export function prezzoExtra(x: Pick<WExtra, "priceCents" | "priceTier2Cents">, categoria: Pick<WCategory, "protectionTier"> | null): number {
+  return categoria?.protectionTier === 2 ? (x.priceTier2Cents ?? x.priceCents) : x.priceCents;
+}
+
+/** Modelli di esempio senza «o similare»: lo staff lo scrive in italiano nel gestionale, la pagina lo dice nella sua lingua. */
+export function nomeModelli(modelli: string | null | undefined, simile: string): string | null {
+  const m = modelli?.trim().replace(/\s+(?:o|or)\s+simil(?:e|i|are|ari|ar)\.?$/i, "");
+  return m ? `${m} ${simile}`.trim() : null;
+}
+
+/** Motivi che riguardano le date e la sede, non la singola auto: valgono per tutto l'elenco. */
+const MOTIVI_DEL_VIAGGIO = ["branch_closed_day", "branch_closed_season", "after_hours_not_available", "after_hours_slot"];
+
+/**
+ * Nessuna auto disponibile: il motivo da dire al posto di «prova con date vicine», se è uno solo (sede chiusa, fuori orario,
+ * durata minima). Tutte esaurite, o motivi diversi da un'auto all'altra: null, resta il testo generale.
+ */
+export function motivoComune(righe: readonly Pick<WSearchRow, "reason" | "reasonCode" | "reasonValue" | "reasonLeg">[]): { chiave: string; valori?: Record<string, number> } | null {
+  const viaggio = righe.find((x) => MOTIVI_DEL_VIAGGIO.includes(x.reasonCode ?? ""));
+  if (viaggio) return motivoNonDisponibile(viaggio);
+  const motivi = righe.map((x) => motivoNonDisponibile(x));
+  const primo = motivi[0];
+  if (!primo || primo.chiave === "sito.errori.not_available" || primo.chiave === "sito.motivo.non_disponibile") return null;
+  return motivi.every((m) => m.chiave === primo.chiave && m.valori?.["n"] === primo.valori?.["n"]) ? primo : null;
+}
+
 export function motivoNonDisponibile(
   riga: Pick<WSearchRow, "reason" | "reasonCode" | "reasonValue" | "reasonLeg"> | undefined,
   minDriverAge?: number | null,

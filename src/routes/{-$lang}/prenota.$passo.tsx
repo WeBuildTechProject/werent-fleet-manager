@@ -49,6 +49,8 @@ import {
   perTipo,
   viaggioDa,
   massimoExtra,
+  motivoComune,
+  prezzoExtra,
   type Passo,
   type Ricerca as StatoRicerca,
   hrefTelefono,
@@ -334,7 +336,10 @@ function Contenuto({
   const erroreQuote = preventivo.error as { code?: string; message?: string } | null;
   const testoErroreQuote = erroreQuote
     ? testoErrore(erroreQuote.code ?? "error", erroreQuote.message, valoriErrore)
-    : null;
+    : // Il gestionale dà il prezzo anche di un'auto esaurita (available: false): senza dirlo il bottone resta spento e basta.
+      preventivo.data && !preventivo.data.available
+      ? t("sito.errori.not_available")
+      : null;
   const totale = preventivo.data?.quote.totalCents ?? null;
 
   const tel = viaggio.ritiro.phone;
@@ -410,6 +415,7 @@ function Contenuto({
           <div className="due-colonne">
             <PassoExtra
               config={config}
+              categoria={categoria!}
               extra={extra}
               onCambia={(nuovi) => vai("extra", { extra: extraInTesto(nuovi) }, true)}
               onContinua={() => vai("dati")}
@@ -434,6 +440,7 @@ function Contenuto({
                 vai("dati", { codice: c || undefined }, true);
               }}
               valoriErrore={valoriErrore}
+              hrefAuto={href("auto")}
             />
             <aside>{riepilogo}</aside>
           </div>
@@ -525,6 +532,8 @@ function PassoAuto({
       return ordine === "prezzo" ? pa - pb : pb - pa;
     });
   const disponibili = categorie.filter((c) => righe.get(c.id)?.available);
+  // Sede chiusa, fuori orario, durata minima: si dice il perché, non solo «prova con date vicine».
+  const comune = disponibili.length ? null : motivoComune(categorie.flatMap((c) => righe.get(c.id) ?? []));
   const conAutomatico = categorie.filter((c) => automatico(c) && righe.has(c.id)).length;
   const errore = ricerca.error as { code?: string; message?: string } | null;
 
@@ -587,7 +596,7 @@ function PassoAuto({
               ? t("paginaAuto.nessun_furgone_disponibile")
               : t("paginaAuto.nessuna_auto_disponibile")}
           </h2>
-          <p>{t("paginaAuto.prova_con_date_vicine_oppure")}</p>
+          <p>{comune ? t(comune.chiave, comune.valori) : t("paginaAuto.prova_con_date_vicine_oppure")}</p>
           <a className="btn btn--primario" href={hrefRicerca}>
             {t("paginaAuto.cambia_date")}
           </a>
@@ -793,11 +802,13 @@ function PassoProtezione({
 
 function PassoExtra({
   config,
+  categoria,
   extra,
   onCambia,
   onContinua,
 }: {
   config: WConfig;
+  categoria: WCategory;
   extra: { extraId: string; quantity: number }[];
   onCambia: (e: { extraId: string; quantity: number }[]) => void;
   onContinua: () => void;
@@ -840,7 +851,7 @@ function PassoExtra({
                 <span className="extra-riga__testo">
                   <strong>{x.name}</strong>
                   <span>
-                    {euro(x.priceCents, info.locale)} /{" "}
+                    {euro(prezzoExtra(x, categoria), info.locale)} /{" "}
                     {x.pricing === "giorno" ? t("extraRiga.giorno") : t("extraRiga.noleggio")}
                   </span>
                 </span>
@@ -901,6 +912,7 @@ function PassoDati({
   erroreCodice,
   onCodice,
   valoriErrore,
+  hrefAuto,
 }: {
   config: WConfig;
   viaggio: Viaggio & { trip: Trip };
@@ -914,6 +926,7 @@ function PassoDati({
   erroreCodice: string | null;
   onCodice: (c: string) => void;
   valoriErrore: Record<string, number>;
+  hrefAuto: string;
 }) {
   const { t, lingua, info, percorso } = useLingua();
   const testoErrore = useTestoErrore();
@@ -1280,6 +1293,17 @@ function PassoDati({
           <div id={`${id}-errore`}>
             <Errore>{errore}</Errore>
           </div>
+        ) : null}
+        {preventivo && !preventivo.available ? (
+          <Errore
+            azioni={
+              <a className="btn btn--contorno btn--piccolo" href={hrefAuto}>
+                {t("sito.prenota.cambia_auto")}
+              </a>
+            }
+          >
+            {t("sito.errori.not_available")}
+          </Errore>
         ) : null}
         <button
           type="submit"

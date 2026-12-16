@@ -25,6 +25,7 @@
 //        {"richiesteGiu": true}                  /richieste risponde 503 (il sito mostra l'errore con booking@)
 //        {"linkScaduto": true}                   GET /bookings/:code risponde 410 link_expired
 //        {"motivo": "Età minima 23 anni"}        frase di /search per la categoria non disponibile (come nel vero, in italiano)
+//        {"motivoTutte": true}                   quel motivo per tutte le categorie (sede chiusa, fuori orario, durata minima)
 //        {"motivoCodice": ["driver_age_category", 23]}  reasonCode e reasonValue di /search (gestionale dalla 1.0.267)
 //                                                 terzo valore "pickup"/"return": reasonLeg (dalla 1.0.268)
 //        {"chiusoCodice": "iniziata"}            GET /checkin/:code chiuso con closedReasonCode (dalla 1.0.268)
@@ -73,7 +74,7 @@ const branchesBase = [
   { id: "33333333-3333-4333-8333-333333333333", code: "LIN", name: "Milano Linate Aeroporto (prova)", city: "Segrate", address: "Via di prova 3", postalCode: "20054", province: "MI", phone: "+39 000 000 0003", mobile: null, email: null, description: null, isAirport: true, afterHoursAvailable: false, afterHoursFeeCents: null, afterHoursNotes: null, shuttleAvailable: true, showFlightDetails: true, seasonStart: null, seasonEnd: null, openingHours: tutti("06:00", "01:00"), pickupHours: tutti("06:00", "01:00"), returnHours: tutti("06:00", "01:00"), closedDays: [], specialDays: [] },
 ];
 const branches = branchesBase.map((b) => ({ ...b, ...extraSede[b.code] }));
-const cat = (id, code, name, models, seats, transmission, isCommercial, daily, deposit) => ({ id, code, name, description: "Categoria di prova", exampleModels: models, seats, doors: isCommercial ? 3 : 5, largeBags: isCommercial ? null : 2, smallBags: isCommercial ? null : 1, transmission, fuelType: "benzina", isCommercial, minDriverAge: 21, protectionTier: 1, depositCents: deposit, _daily: daily });
+const cat = (id, code, name, models, seats, transmission, isCommercial, daily, deposit) => ({ id, code, name, description: "Categoria di prova", exampleModels: models, seats, doors: isCommercial ? 3 : 5, largeBags: isCommercial ? null : 2, smallBags: isCommercial ? null : 1, transmission, fuelType: "benzina", isCommercial, minDriverAge: 21, protectionTier: code === "FURGONE_L2" ? 2 : 1, depositCents: deposit, _daily: daily });
 const categoriesFull = [
   cat("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", "ECONOMY", "Economy", "Modello piccolo di prova o simile", 4, "manuale", false, 4000, 80000),
   cat("bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", "COMPATTE", "Compatte", "Modello medio di prova o simile", 5, "manuale", false, 6000, 100000),
@@ -84,7 +85,7 @@ const categories = categoriesFull.map(({ _daily, ...c }) => c);
 const NON_DISPONIBILE = "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee";
 const extras = [
   { id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc", code: "SEGGIOLINO", name: "Seggiolino (prova)", pricing: "giorno", priceCents: 800, priceTier2Cents: null, maxPerRentalCents: 5600, maxQuantity: 3 },
-  { id: "c2c2c2c2-c2c2-4c2c-8c2c-c2c2c2c2c2c2", code: "GUIDATORE", name: "Guidatore aggiuntivo (prova)", pricing: "noleggio", priceCents: 2500, priceTier2Cents: null, maxPerRentalCents: null, maxQuantity: 1 },
+  { id: "c2c2c2c2-c2c2-4c2c-8c2c-c2c2c2c2c2c2", code: "GUIDATORE", name: "Guidatore aggiuntivo (prova)", pricing: "noleggio", priceCents: 2500, priceTier2Cents: 3500, maxPerRentalCents: null, maxQuantity: 1 },
 ];
 const perCategoria = (prezzo, danni, furto) => categoriesFull.map((c) => ({ categoryId: c.id, dailyPriceCents: prezzo, damageDeductibleCents: danni, theftDeductibleCents: furto, depositCents: c.depositCents }));
 const protections = [
@@ -128,7 +129,7 @@ const areaIniziale = () => ({
   checkin: new Map(),
 });
 
-const iniziale = () => ({ funzioni: null, soccorso: null, segnalazioni: [], cambi: new Map(), cambioProblema: null, cambioPieno: false, ritardo: {}, motivo: "Esaurita per queste date", motivoCodice: null, righeConCodice: false, passkey: false, condizioni: true, versioneCondizioni: "0.9-prova", caricamentiMax: 20, caricati: [], codiciMandati: [], online: true, esito: "confermata", siteTest: false, turnstile: null, errori: {}, anteprimaAttivo: true, legali: true, recensioni: { summaries: [], reviews: [] }, richiesteGiu: false, linkScaduto: false, bookings: [], calls: [], ricerche: [], richieste: [], accessi: [], counter: 0, contaRichieste: 0 });
+const iniziale = () => ({ funzioni: null, soccorso: null, segnalazioni: [], cambi: new Map(), cambioProblema: null, cambioPieno: false, ritardo: {}, motivo: "Esaurita per queste date", motivoCodice: null, motivoTutte: false, righeConCodice: false, passkey: false, condizioni: true, versioneCondizioni: "0.9-prova", caricamentiMax: 20, caricati: [], codiciMandati: [], online: true, esito: "confermata", siteTest: false, turnstile: null, errori: {}, anteprimaAttivo: true, legali: true, recensioni: { summaries: [], reviews: [] }, richiesteGiu: false, linkScaduto: false, bookings: [], calls: [], ricerche: [], richieste: [], accessi: [], counter: 0, contaRichieste: 0 });
 
 // (P8) Area riservata di prova: un solo cliente inventato, con due noleggi e una fattura inventati.
 const CLIENTE_AREA = { email: "cliente.prova@example.test", name: "Cliente Di Prova" };
@@ -175,7 +176,8 @@ function quoteFor(b) {
   for (const e of b.extras ?? []) {
     const x = extras.find((y) => y.id === e.extraId);
     if (!x || !(e.quantity > 0)) continue;
-    const unit = x.pricing === "giorno" ? Math.min(x.maxPerRentalCents ?? Infinity, x.priceCents * d) : x.priceCents;
+    const prezzo = c.protectionTier === 2 ? (x.priceTier2Cents ?? x.priceCents) : x.priceCents; // come pricing.ts
+    const unit = x.pricing === "giorno" ? Math.min(x.maxPerRentalCents ?? Infinity, prezzo * d) : prezzo;
     lines.push({ kind: "extra", code: x.code, label: x.name, quantity: e.quantity, unitCents: unit, totalCents: unit * e.quantity });
   }
   const p = protections.find((x) => x.id === b.insurancePackageId);
@@ -576,7 +578,10 @@ createServer(async (req, res) => {
       if (!prima || Object.keys(dati).some((k) => (dati[k] ?? null) !== (prima[k] ?? null) && (dati[k] || !FACOLTATIVI.includes(k)))) c.firma = null;
       for (const [parte, campi] of [["patente", ["licenseNumber", "licenseExpiresOn"]], ["documento", ["idDocumentNumber", "idDocumentExpiresOn"]]])
         if (prima && campi.some((k) => prima[k] !== dati[k])) c.documenti = c.documenti.filter((x) => x.n !== n || !x.kind.startsWith(parte));
-      c.conducenti = [...c.conducenti.filter((x) => x.n !== n), { ...dati, n }].sort((x, y) => x.n - y.n);
+      // La stessa persona non sta in due posti: quello di prima si libera (online-checkin.ts, saveCheckinDriver).
+      const altrove = c.conducenti.filter((x) => x.n !== n && x.licenseNumber === dati.licenseNumber && x.birthDate === dati.birthDate).map((x) => x.n);
+      c.documenti = c.documenti.filter((x) => !altrove.includes(x.n));
+      c.conducenti = [...c.conducenti.filter((x) => x.n !== n && !altrove.includes(x.n)), { ...dati, n }].sort((x, y) => x.n - y.n);
       const avvisi = d.licenseExpiresOn < b.returnAt.slice(0, 10) ? ["la patente scade prima della riconsegna"] : [];
       return send(res, 200, vista({ warnings: avvisi }));
     }
@@ -624,13 +629,14 @@ createServer(async (req, res) => {
     if (prob) return fail(res, ...prob);
   }
   if (path === "/search")
-    return send(res, 200, { results: categoriesFull.map((c) => (c.id === NON_DISPONIBILE ? { categoryId: c.id, code: c.code, available: false, reason: state.motivo, ...(state.motivoCodice ? { reasonCode: state.motivoCodice[0], reasonValue: state.motivoCodice[1] ?? null, ...(state.motivoCodice[2] ? { reasonLeg: state.motivoCodice[2] } : {}) } : {}), quote: null, depositCents: c.depositCents } : { categoryId: c.id, code: c.code, available: true, reason: null, quote: quoteFor({ ...body, categoryId: c.id }), depositCents: c.depositCents })) });
+    return send(res, 200, { results: categoriesFull.map((c) => (c.id === NON_DISPONIBILE || state.motivoTutte ? { categoryId: c.id, code: c.code, available: false, reason: state.motivo, ...(state.motivoCodice ? { reasonCode: state.motivoCodice[0], reasonValue: state.motivoCodice[1] ?? null, ...(state.motivoCodice[2] ? { reasonLeg: state.motivoCodice[2] } : {}) } : {}), quote: null, depositCents: c.depositCents } : { categoryId: c.id, code: c.code, available: true, reason: null, quote: quoteFor({ ...body, categoryId: c.id }), depositCents: c.depositCents })) });
   if ((path === "/quote" || path === "/bookings") && body?.couponCode && body.couponCode.toUpperCase() !== "PROVA10") return fail(res, 422, "invalid_coupon", `Coupon ${body.couponCode} non valido o scaduto`);
-  if ((path === "/quote" || path === "/bookings") && body?.categoryId === NON_DISPONIBILE) return fail(res, 409, "not_available", "Nessun veicolo disponibile");
+  // Nel vero solo la prenotazione risponde 409: il preventivo di un'auto esaurita ha il prezzo e `available: false`.
+  if (path === "/bookings" && body?.categoryId === NON_DISPONIBILE) return fail(res, 409, "not_available", "Nessun veicolo disponibile");
   if (path === "/quote") {
     const q = quoteFor(body);
     const pay = Math.round((q.totalCents * rules.advancePct) / 100);
-    return send(res, 200, { available: true, quote: q, payNow: { amountCents: pay, full: false }, payAtPickupCents: q.totalCents - pay, depositCents: deposito(body) });
+    return send(res, 200, { available: body.categoryId !== NON_DISPONIBILE, quote: q, payNow: { amountCents: pay, full: false }, payAtPickupCents: q.totalCents - pay, depositCents: deposito(body) });
   }
   if (path === "/bookings" && req.method === "POST") {
     const key = String(req.headers["idempotency-key"] ?? "");

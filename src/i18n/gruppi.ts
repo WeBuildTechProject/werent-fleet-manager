@@ -69,6 +69,7 @@ export const CHIAVI_BLOCCHI = [
 
 /** (notte del 15/12/2026) Blocchi ricchi delle vetrine: src/components/sito/vetrina.tsx. */
 export const CHIAVI_VETRINA = [
+  "o_simile",
   "altriProdottiHTML.",
   "r_app_",
   "bf_btn",
@@ -159,7 +160,6 @@ export const CHIAVI_MENSILE = [
   "mensileSezioniHTML.scegli_l_auto_o_il",
   "sito.mensile.",
   "sito.canoni.",
-  "o_simile",
   "sito.aiuto_art.mensile-come.",
   "sito.aiuto_art.mensile-incluso.",
   "sito.aiuto_art.mensile-chiudere.",
@@ -174,7 +174,7 @@ export const CHIAVI_SEDI = [
   "sito.sedi.",
 ] as const;
 export const CHIAVI_CONTATTI = [...CHIAVI_BLOCCHI, ...CHIAVI_RICHIESTA, "paginaContatti.", "sito.contatti.", "sito.sedi."] as const;
-export const CHIAVI_CHI_SIAMO = [...CHIAVI_BLOCCHI, "paginaChiSiamo.", "sito.chi_siamo.", "mottoHTML.il_prezzo_totale_prima_di", "schedaAuto.", "plurale.posti.", "sito.vetrina.categorie"] as const;
+export const CHIAVI_CHI_SIAMO = [...CHIAVI_BLOCCHI, "paginaChiSiamo.", "sito.chi_siamo.", "mottoHTML.il_prezzo_totale_prima_di", "schedaAuto.", "plurale.posti.", "sito.vetrina.categorie", "o_simile"] as const;
 export const CHIAVI_LAVORA = [...CHIAVI_BLOCCHI, ...CHIAVI_RICHIESTA, "paginaLavora.", "sito.lavora."] as const;
 export const CHIAVI_AZIENDE = [...CHIAVI_BLOCCHI, ...CHIAVI_RICHIESTA, "paginaAziende.", "h1_aziende", "sito.aziende.", "sito.partner.prezzo_t", "mottoHTML.il_prezzo_totale_prima_di", "q6", "sito.aiuto_art.fattura-elettronica.", "sito.aiuto_art.carte.", "sito.aiuto_art.eta.", "sito.aiuto_art.documenti-ritiro.", "sito.aiuto_art.altra-sede.", "sito.aiuto_art.cancellazione."] as const;
 export const CHIAVI_PARTNER = [...CHIAVI_BLOCCHI, ...CHIAVI_RICHIESTA, "paginaPartner.", "sito.partner.", "pt_tipi.", "sito.aziende.sedi_t"] as const;

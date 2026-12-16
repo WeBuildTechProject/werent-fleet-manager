@@ -6,7 +6,7 @@
 import { useRef } from "react";
 
 import { useLingua } from "@/i18n/contesto";
-import { dataLunga as dataLegale } from "@/lib/sito/formati";
+import { dataLunga as dataLegale, numero as migliaia } from "@/lib/sito/formati";
 import { vuote, type WRecensioni } from "@/lib/sito/recensioni";
 
 import { Icona } from "./icona";
@@ -69,7 +69,7 @@ export function Recensioni({ dati, branchId }: { dati: WRecensioni | null; branc
                   <span>
                     {t("sito.recensioni.riepilogo", {
                       voto,
-                      numero: new Intl.NumberFormat(info.locale).format(s.reviewCount),
+                      numero: migliaia(s.reviewCount, info.locale),
                       fonte: s.source,
                       data: dataLegale(s.readOn, info.locale),
                     })}
