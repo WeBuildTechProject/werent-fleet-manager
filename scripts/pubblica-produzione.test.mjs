@@ -33,6 +33,7 @@ else if (a.startsWith("cf deploy ")) {
   writeFileSync(".output/server/wrangler.json", JSON.stringify({ name: s.worker ?? "werent-fleet-manager", main: "index.mjs", keep_vars: true, observability: { enabled: true },
     routes: [{ pattern: "www.werentsrl.com/*" }, { pattern: "werentsrl.com/*" }], assets: { binding: "ASSETS" }, vars: { ALTRA: "x" } }));
 } else if (/prova-produzione\\.mjs http/.test(a)) process.exit(s.prove ?? 0);
+else if (a.includes("controlla-approvazioni")) process.exit(s.bozze ? 1 : 0);
 `;
 
 let server;
@@ -107,6 +108,24 @@ describe.skipIf(process.platform !== "win32")("pubblica-produzione.ps1", { timeo
     imposta({ worker: "werent-anteprima" });
     expect((await lancia()).rc).toBe(1);
     expect(comandi()).not.toContain("cf deploy ");
+  });
+
+  it("testi non approvati: non pubblica, nemmeno con le altre opzioni; -Prova controlla il resto e dà 1", async () => {
+    imposta({ bozze: true });
+    for (const opzioni of [[], ["-PrenotazioniSpente"]]) {
+      const r = await lancia(...opzioni);
+      expect(r.rc).toBe(1);
+      expect(r.out).toContain("TESTI NON APPROVATI");
+    }
+    expect(comandi()).not.toContain("npm ci");
+    const p = await lancia("-Prova");
+    expect(p.rc).toBe(1);
+    expect(p.out).toContain("tutto il resto e' a posto");
+    expect(comandi()).not.toContain("cf deploy ");
+    // Il ritorno indietro invece funziona sempre.
+    imposta({ bozze: true, online: NUOVA });
+    expect((await lancia("-TornaIndietro", "-Versione", VECCHIA)).rc).toBe(0);
+    expect(stato().online).toBe(VECCHIA);
   });
 
   it("pubblica, poi -TornaIndietro riporta la versione di prima", async () => {

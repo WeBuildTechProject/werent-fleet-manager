@@ -13,6 +13,8 @@
 # niente DNS da cambiare. Gestionale, anteprima e altri sottodomini non si toccano.
 # Cosa cambia nella configurazione pubblicata: SITE_URL, WERENT_API_URL, ANTEPRIMA=0, log delle richieste SPENTI (gli
 # indirizzi contengono codici personali, ?t= e ?h=). I segreti gia' sul Worker restano (la pubblicazione non li tocca).
+# Testi legali del sito: se in src/lib/sito/approvazioni.ts non sono tutti approvati NON si pubblica. Li approva solo il
+# responsabile; nessuna opzione salta questo fermo. Con -Prova il resto si controlla lo stesso e l'esito finale e' 1.
 # Prima del deploy: il segreto WERENT_API_KEY deve esserci (si legge solo il NOME; lo mette il responsabile con
 # deploy\imposta-segreto-produzione.ps1) e il gestionale deve rispondere. Dopo: scripts/prova-produzione.mjs sul sito vero.
 # Il ritorno indietro riporta codice, file e variabili; NON i log, che restano spenti.
@@ -126,6 +128,11 @@ if ($nuovi) { Esci 1 "file non committati in src o public (finirebbero nel sito)
 $commit = GitOk @("rev-parse", "HEAD")
 Annota "inizio $(if ($Prova) { 'PROVA' } else { 'pubblicazione' }) del sito NUOVO, commit $($commit.Substring(0, 7))"
 
+$ap = Passo "testi approvati dal responsabile" "node scripts/controlla-approvazioni.mjs"
+$testiOk = $ap.rc -eq 0
+$fermoTesti = "TESTI NON APPROVATI dal responsabile (src/lib/sito/approvazioni.ts): niente pubblicato.`n$($ap.out)"
+if (-not $testiOk) { if ($Prova) { Annota "PROVA: $fermoTesti" } else { Esci 1 $fermoTesti } }
+
 # Con node_modules collegata a un'altra cartella "npm ci" svuoterebbe quella: in prova si salta, per pubblicare ci si ferma.
 $nm = Get-Item "node_modules" -Force -ErrorAction SilentlyContinue
 if ($nm -and ($nm.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
@@ -188,6 +195,7 @@ if ($g -ne 200) { Esci 1 "GESTIONALE NON PRONTO: $Gestionale/api/health risponde
 # Sul sito di prima /prenota risponde 200 (RentHub); sul nuovo e' un 301.
 $vecchioOnline = (Stato "$Sito/prenota" $false) -eq 200
 if ($Prova) {
+  if (-not $testiOk) { Esci 1 "PROVA: tutto il resto e' a posto, ma $fermoTesti" }
   Esci 0 "PROVA riuscita: tutto pronto. Online ora: $prima ($(if ($vecchioOnline) { 'sito di prima, RentHub' } else { 'sito nuovo' })). Niente pubblicato. Chiave e interruttori del gestionale si verificano solo dopo la pubblicazione."
 }
 
