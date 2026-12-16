@@ -37,7 +37,11 @@ else if (a.startsWith("cf deploy ")) {
   writeFileSync(".output/server/wrangler.json", JSON.stringify({ name: s.worker ?? "werent-fleet-manager", main: "index.mjs", keep_vars: true, observability: { enabled: true },
     routes: [{ pattern: "www.werentsrl.com/*" }, { pattern: "werentsrl.com/*" }], assets: { binding: "ASSETS" }, vars: { ALTRA: "x" } }));
 } else if (/prova-produzione\\.mjs http/.test(a)) process.exit(s.prove ?? 0);
-else if (a.includes("controlla-approvazioni")) process.exit(s.bozze ? 1 : 0);
+else if (a.includes("controlla-approvazioni")) {
+  // Come cmd quando node non c'e': messaggio "non riconosciuto" e uscita 9009.
+  if (s.nodeAssente) { console.log("'node' non \u00e8 riconosciuto come comando interno o esterno"); process.exit(9009); }
+  process.exit(s.bozze ? 1 : 0);
+}
 else if (a.includes("controlla-id-pubblici")) { console.log(s.idDiversi ? "identificativi pubblici DIVERSI dal repository: Analytics G-ALTRO" : "identificativi pubblici: come nel repository"); process.exit(s.idDiversi ? 1 : 0); }
 else if (a.includes("conversione-ads")) console.log("conversione Ads: " + (s.ads ?? "spenta"));
 `;
@@ -95,6 +99,20 @@ beforeEach(() => {
 });
 afterEach(() => rmSync(dir, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 }));
 
+/** Ambiente di chi lancia con il PATH dato (una sola variabile, come la vede Windows). */
+const conPath = (cartelle) => {
+  const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => k.toUpperCase() !== "PATH"));
+  return { ...env, Path: cartelle.join(";") };
+};
+const lanciaCon = (env, ...opzioni) =>
+  new Promise((ok) =>
+    execFile(
+      "powershell",
+      ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", path.join(dir, "deploy/pubblica-produzione.ps1"), ...opzioni],
+      { cwd: dir, timeout: 90_000, env },
+      (err, out, errOut) => ok({ rc: err ? err.code : 0, out: out + errOut }),
+    ),
+  );
 const lancia = (...opzioni) =>
   new Promise((ok) =>
     execFile(
@@ -493,5 +511,37 @@ describe.skipIf(process.platform !== "win32")("pubblica-produzione.ps1", { timeo
     } finally {
       chi.kill();
     }
+  });
+  it("ambiente di chi lancia: il lavoro staccato trova un programma in una cartella speciale del PATH", async () => {
+    imposta();
+    const speciale = path.join(dir, "cartella speciale");
+    mkdirSync(speciale);
+    writeFileSync(path.join(speciale, "npx.cmd"), "@echo npx-finto-9.9.9\r\n");
+    const r = await lanciaCon(conPath([speciale, ...(process.env.Path ?? process.env.PATH ?? "").split(";")]), "-Prova");
+    expect(r.out).toContain("npx: npx-finto-9.9.9");
+    expect(r.out).toContain("node: v");
+    expect(r.rc).toBe(0);
+  });
+
+  it("node mancante nel lavoro: esito 1 con il nome di cio' che manca, prima di ogni passo", async () => {
+    imposta();
+    const windows = process.env.SystemRoot ?? "C:\\Windows";
+    const git = path.dirname(execFileSync("where", ["git"]).toString().split(/\r?\n/)[0].trim());
+    const r = await lanciaCon(conPath([path.join(windows, "System32"), path.join(windows, "System32", "WindowsPowerShell", "v1.0"), git]));
+    expect(r.rc).toBe(1);
+    expect(r.out).toContain("nel lavoro non rispondono: node, npm, npx");
+    expect(r.out).not.toContain("TESTI NON APPROVATI");
+    expect(comandi()).toBe("");
+  });
+
+  it("controllo dei testi con node che non parte: non dice TESTI NON APPROVATI", async () => {
+    imposta({ nodeAssente: true });
+    for (const opzioni of [[], ["-Prova"]]) {
+      const r = await lancia(...opzioni);
+      expect(r.rc).toBe(1);
+      expect(r.out).toContain("non e' un problema dei testi");
+      expect(r.out).not.toContain("TESTI NON APPROVATI");
+    }
+    expect(comandi()).not.toContain("cf deploy ");
   });
 });

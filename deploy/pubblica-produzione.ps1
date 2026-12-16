@@ -189,6 +189,56 @@ function Vivo($b) {
 }
 function BloccoValido { $b = LeggiBloccoGrezzo; if (Vivo $b) { return $b }; return $null }
 function ScriviBlocco($dati) { [IO.File]::WriteAllText($Blocco, ($dati | ConvertTo-Json -Compress -Depth 5), [Text.UTF8Encoding]::new($false)) }
+# (16/12/2026, dopo la prima -Prova vera) Il processo creato con Win32_Process.Create ha l'ambiente dell'utente, non quello
+# di chi lancia: mancavano node e npm. Al lavoro si passa l'ambiente di chi lancia, come elenco "NOME=valore" che resta
+# solo in memoria (mai stampato, ne' su file, ne' nella riga di comando). Si saltano le variabili che iniziano con "=" (le
+# cartelle per unita' di cmd); i doppioni che differiscono solo per maiuscole (Path e PATH da Git Bash) diventano uno solo,
+# con le cartelle di tutti senza ripetizioni; le cartelle di sistema mancanti o in forma Unix (/tmp) prendono il valore di
+# Windows; PSModulePath e' quello di Windows PowerShell (quello di PowerShell 7 rompe i moduli del 5.1).
+function AmbienteDiChiLancia {
+  $tutte = [Environment]::GetEnvironmentVariables([EnvironmentVariableTarget]::Process)
+  $nomi = [ordered]@{}
+  $valori = @{}
+  $cartellePath = New-Object System.Collections.Generic.List[string]
+  foreach ($k in @($tutte.Keys)) {
+    $nome = "$k"
+    if (-not $nome -or $nome.StartsWith("=")) { continue }
+    $chiave = $nome.ToUpperInvariant()
+    if ($chiave -eq "PATH") {
+      foreach ($c in ("$($tutte[$k])" -split ";")) {
+        $c = $c.Trim()
+        if ($c -and -not ($cartellePath | Where-Object { $_ -ieq $c })) { $cartellePath.Add($c) }
+      }
+      continue
+    }
+    if ($nomi.Contains($chiave)) { continue }
+    $nomi[$chiave] = $nome
+    $valori[$chiave] = "$($tutte[$k])"
+  }
+  $windows = [Environment]::GetFolderPath("Windows")
+  $temp = [IO.Path]::GetTempPath().TrimEnd("\")
+  $sistema = [ordered]@{
+    SYSTEMROOT = @("SystemRoot", $windows); WINDIR = @("windir", $windows); COMSPEC = @("ComSpec", (Join-Path $windows "System32\cmd.exe"))
+    USERPROFILE = @("USERPROFILE", [Environment]::GetFolderPath("UserProfile")); APPDATA = @("APPDATA", [Environment]::GetFolderPath("ApplicationData"))
+    LOCALAPPDATA = @("LOCALAPPDATA", [Environment]::GetFolderPath("LocalApplicationData")); TEMP = @("TEMP", $temp); TMP = @("TMP", $temp)
+  }
+  foreach ($chiave in $sistema.Keys) {
+    if ("$($valori[$chiave])" -notmatch '^([A-Za-z]:\\|\\\\)') {
+      if (-not $nomi.Contains($chiave)) { $nomi[$chiave] = $sistema[$chiave][0] }
+      $valori[$chiave] = $sistema[$chiave][1]
+    }
+  }
+  $moduli = [Environment]::GetEnvironmentVariable("PSModulePath", "Machine")
+  if ($moduli) { if (-not $nomi.Contains("PSMODULEPATH")) { $nomi["PSMODULEPATH"] = "PSModulePath" }; $valori["PSMODULEPATH"] = $moduli }
+  else { $nomi.Remove("PSMODULEPATH"); $valori.Remove("PSMODULEPATH") }
+  foreach ($c in @((Join-Path $windows "System32"), (Join-Path $windows "System32\WindowsPowerShell\v1.0"))) {
+    if (-not ($cartellePath | Where-Object { $_.TrimEnd("\") -ieq $c })) { $cartellePath.Add($c) }
+  }
+  $righe = New-Object System.Collections.Generic.List[string]
+  $righe.Add("Path=$($cartellePath -join ';')")
+  foreach ($chiave in $nomi.Keys) { $righe.Add("$($nomi[$chiave])=$($valori[$chiave])") }
+  return [string[]]$righe.ToArray()
+}
 function Processo([int]$id) { return [pscustomobject]@{ pid = $id; inizio = (Get-Process -Id $id).StartTime.Ticks } }
 function Tipo([string]$modo) { switch ($modo) { "prova" { "prova (-Prova)" } "ritorno" { "ritorno indietro" } default { "pubblicazione" } } }
 function Partito($b) { try { return ([datetime][long]$b.partito).ToString("dd/MM/yyyy HH:mm:ss") } catch { return "(ora non letta)" } }
@@ -286,7 +336,7 @@ if (-not $Lavoro) {
     }
     if ($preso) {
       $riga = "cmd.exe /d /s /c `"powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File `"$PSCommandPath`" $firma -Lavoro -RegistroLavoro `"$registroNuovo`" > `"$registroNuovo`" 2>&1`""
-      $avvio = New-CimInstance -CimClass (Get-CimClass -ClassName Win32_ProcessStartup) -Property @{ ShowWindow = [uint16]0 } -ClientOnly
+      $avvio = New-CimInstance -CimClass (Get-CimClass -ClassName Win32_ProcessStartup) -Property @{ ShowWindow = [uint16]0; EnvironmentVariables = (AmbienteDiChiLancia) } -ClientOnly
       $c = Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{ CommandLine = $riga; CurrentDirectory = (Get-Location).Path; ProcessStartupInformation = $avvio }
       $p = if ($c.ReturnValue -eq 0) { try { Processo ([int]$c.ProcessId) } catch { $null } } else { $null }
       if (-not $p) {
@@ -361,6 +411,17 @@ trap {
   Esci 4 "URGENTE: errore imprevisto ($errore) dopo aver toccato il sito e ritorno non riuscito o non possibile. Rilanciare con -TornaIndietro."
 }
 
+# Prima di ogni altro passo: i programmi che servono rispondono nel lavoro (stampa solo la versione, mai l'ambiente).
+$mancano = @()
+foreach ($programma in @("node", "npm", "npx", "git")) {
+  $ErrorActionPreference = "Continue"
+  $risposta = & cmd /c "$programma --version 2>&1"
+  $rcProgramma = $LASTEXITCODE
+  $ErrorActionPreference = "Stop"
+  if ($rcProgramma -ne 0) { $mancano += $programma } else { Write-Host "  ${programma}: $(@($risposta) | Select-Object -Last 1)" }
+}
+if ($mancano) { Esci 1 "nel lavoro non rispondono: $($mancano -join ', ') (PATH del lavoro senza quei programmi). Niente toccato." }
+
 # ---------------------------------------------------------------- ritorno indietro
 # Funziona da qualunque ramo e anche dopo la scadenza: serve nelle emergenze.
 if ($TornaIndietro) {
@@ -399,6 +460,10 @@ $commit = GitOk @("rev-parse", "HEAD")
 Annota "inizio $(if ($Prova) { 'PROVA' } else { 'pubblicazione' }) del sito NUOVO, commit $commit"
 
 $ap = Passo "testi approvati dal responsabile" "node scripts/controlla-approvazioni.mjs"
+# Programma che non parte (cmd da' 9009, "non e' riconosciuto"): non e' un problema dei testi, e non lo si dice tale.
+if ($ap.rc -eq 9009 -or $ap.out -match "riconosciuto come comando|not recognized as an internal") {
+  Esci 1 "il programma node non risponde nel lavoro: il controllo dei testi non e' stato fatto (non e' un problema dei testi). Niente pubblicato."
+}
 $testiOk = $ap.rc -eq 0
 $fermoTesti = "TESTI NON APPROVATI dal responsabile (src/lib/sito/approvazioni.ts): niente pubblicato.`n$($ap.out)"
 if (-not $testiOk) { if ($Prova) { Annota "PROVA: $fermoTesti" } else { Esci 1 $fermoTesti } }
