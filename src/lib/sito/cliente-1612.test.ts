@@ -7,6 +7,7 @@ import path from "node:path";
 
 import { describe, expect, it } from "vitest";
 
+import { indirizzoSede } from "@/components/sito/sedi";
 import { CHIAVI_ESITO, CHIAVI_PRENOTA } from "@/i18n/gruppi";
 import { CODICI_LINGUA } from "@/i18n/lingue";
 import { chiaveChiesta } from "@/i18n/risolvi";
@@ -131,5 +132,22 @@ describe("n. 7: icona degli extra", () => {
     expect(con("seggiolino")).toEqual(["SEGGIOLINO_NEONATI", "SEGGIOLINO_BAMBINI"]);
     expect(con("patente")).toEqual(["CONDUCENTE_AGGIUNTIVO"]);
     expect(con("neve")).toEqual(["CATENE_DA_NEVE"]);
+  });
+});
+
+describe("n. 6: indirizzo della sede con la città una volta sola", () => {
+  const ind = (address: string, city: string, postalCode: string | null = null, province: string | null = null) =>
+    indirizzoSede({ address, city, postalCode, province });
+  it("città già nell'indirizzo, anche con maiuscole diverse: resta l'indirizzo del gestionale", () => {
+    expect(ind("Via Ruanda 11, 07026 Olbia (SS)", "Olbia")).toBe("Via Ruanda 11, 07026 Olbia (SS)");
+    expect(ind("Via Ruanda 11, 07026 OLBIA (ss)", "Olbia", "07026", "SS")).toBe("Via Ruanda 11, 07026 OLBIA (ss)");
+    expect(ind("Via A. Grandi 21/A, Peschiera Borromeo (MI)", "Peschiera  Borromeo")).toBe("Via A. Grandi 21/A, Peschiera Borromeo (MI)");
+    expect(ind("Via Ruanda 11 07026 Olbia", "olbia")).toBe("Via Ruanda 11 07026 Olbia");
+  });
+  it("città assente o solo nel nome della via: si aggiunge, con CAP e provincia se ci sono", () => {
+    expect(ind("Via Ruanda 11", "Olbia", "07026", "SS")).toBe("Via Ruanda 11, 07026 Olbia (SS)");
+    expect(ind("Via Olbia 3", "Olbia")).toBe("Via Olbia 3, Olbia");
+    expect(ind("Via Bacco 11, 09067 Elmas (CA)", "Cagliari")).toBe("Via Bacco 11, 09067 Elmas (CA), Cagliari");
+    expect(ind("", "Olbia")).toBe("Olbia");
   });
 });

@@ -1751,6 +1751,7 @@
     align-items: center;
   }
   .blocco__testa .carta__ic {
+    flex: none; /* con un testo lungo accanto, a 390 px il quadrato diventava un ovale */
     margin: 0;
   }
   .blocco__testa h2 {
@@ -1777,6 +1778,7 @@
   .campo {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
+    align-content: start; /* accanto a un campo con l'aiuto sotto non si allunga */
     gap: 4px;
   }
   .campo label {

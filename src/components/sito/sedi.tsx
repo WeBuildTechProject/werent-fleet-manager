@@ -91,7 +91,14 @@ export function RecapitiSedi() {
   );
 }
 
-export function indirizzoSede(s: WBranch): string {
+/**
+ * Indirizzo con la città una volta sola. (prova da cliente del 16/12/2026, n. 6) Nel gestionale l'indirizzo di alcune sedi ha già
+ * CAP e città («Via Ruanda 11, 07026 Olbia (SS)») e la pagina scriveva «…, Olbia (SS), Olbia». La città conta solo se sta al suo
+ * posto, dopo una virgola o il CAP: «Via Olbia 3» è una via.
+ */
+export function indirizzoSede(s: Pick<WBranch, "address" | "city" | "postalCode" | "province">): string {
+  const nome = s.city?.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\s+/g, "\\s+");
+  if (nome && new RegExp(`(?:,|\\b\\d{5})\\s*(?:\\d{5}\\s+)?${nome}\\s*(?:\\([a-z]{2}\\)\\s*)?(?:,|$)`, "i").test(s.address)) return s.address;
   const citta = [s.postalCode, s.city, s.province ? `(${s.province})` : null].filter(Boolean).join(" ");
   return [s.address, citta].filter(Boolean).join(", ");
 }
