@@ -163,6 +163,11 @@ describe("controlli della ricerca con le regole di /config", () => {
     expect(orariDivisi(sede({ pickupHours: ore }), "2027-03-05", "pickup")).toBeNull();
     expect(orariDivisi(sede({ afterHoursAvailable: true }), "2027-03-05", "pickup")).toBeNull();
   });
+  it("n. 24: indirizzo senza date = «scegli le date», non «scegli dove ritiri»", () => {
+    const c = config([sede({})]);
+    expect(controllaRicerca({ da: "CAG" }, c, adesso, romeToIso)).toEqual({ codice: "date" });
+    expect(controllaRicerca({ dal: "2027-03-05", al: "2027-03-06" }, c, adesso, romeToIso)).toEqual({ codice: "sede" });
+  });
   it("n. 11: noleggio in giornata ammesso se l'ora di riconsegna è dopo quella di ritiro", () => {
     const c = config([sede({})]);
     const r = { da: "CAG", dal: "2027-03-05", oraDal: "09:00", al: "2027-03-05" };

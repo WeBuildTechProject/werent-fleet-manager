@@ -12,7 +12,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 
 import { CaricaDocumento, LETTURA, mandaFile, useErroreArea, useUltimoValido } from "@/components/sito/area";
 import { AiutoBox } from "@/components/sito/blocchi";
@@ -42,6 +42,7 @@ import {
 } from "@/lib/sito/checkin";
 import { codiceEccezione } from "@/lib/sito/chiamate";
 import { dataLunga, istante } from "@/lib/sito/formati";
+import { paesi } from "@/lib/sito/paesi";
 import { datiPagina, paginaPrivata } from "@/lib/sito/pagina";
 
 export const Route = createFileRoute("/{-$lang}/checkin/$code")({
@@ -397,7 +398,7 @@ function ModuloConducente({
   fatto: (s: CheckinStato) => void;
   annulla: (() => void) | undefined;
 }) {
-  const { t } = useLingua();
+  const { t, info } = useLingua();
   const id = useId();
   const salva = useServerFn(checkinSalvaConducente);
   const testoErrore = useErroreArea("checkin");
@@ -406,6 +407,7 @@ function ModuloConducente({
   const [occupato, setOccupato] = useState(false);
   const [errore, setErrore] = useState<string | null>(null);
   const sbagliati = campiConducenteSbagliati(v);
+  const elencoPaesi = useMemo(() => paesi(info.locale), [info.locale]);
 
   const invia = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -439,13 +441,12 @@ function ModuloConducente({
     // formati li spiega l'aiuto del campo.
     const tipoErrore = !(prova && sbagliati.includes(c)) ? null : !v[c].trim() ? "vuoto" : c === "email" ? "email" : null;
     // Dei facoltativi già salvati il gestionale dice solo il nome: un vuoto non li cancella, e qui si dice.
+    // (controllo di qualità del 16/12/2026, n. 27) I paesi si scelgono da un elenco: niente più aiuto sulla sigla.
     const aiuto = giaSalvato(iniziale, v, c)
       ? t("sito.checkin.gia_salvato")
-      : c === "licenseCountry" || c === "residenceCountry"
-        ? t("sito.checkin.aiuto_paese")
-        : (c === "licenseNumber" || c === "idDocumentNumber") && iniziale
-          ? t("sito.checkin.riscrivi_numero")
-          : null;
+      : (c === "licenseNumber" || c === "idDocumentNumber") && iniziale
+        ? t("sito.checkin.riscrivi_numero")
+        : null;
     const comuni = {
       id: fid,
       value: v[c],
@@ -469,14 +470,26 @@ function ModuloConducente({
               </option>
             ))}
           </select>
+        ) : c === "licenseCountry" || c === "residenceCountry" ? (
+          // (controllo di qualità del 16/12/2026, n. 27) Elenco dei paesi nella lingua della pagina; il valore resta la
+          // sigla di due lettere. Un valore già salvato che non è una sigla dell'elenco resta scelto com'era.
+          <select {...comuni} autoComplete={c === "residenceCountry" ? "country" : "off"}>
+            <option value="">{t("sito.richiesta.scegli")}</option>
+            {v[c] && !elencoPaesi.some((p) => p.codice === v[c]) ? <option value={v[c]}>{v[c]}</option> : null}
+            {elencoPaesi.map((p) => (
+              <option key={p.codice} value={p.codice}>
+                {p.nome}
+              </option>
+            ))}
+          </select>
         ) : (
           <input
             {...comuni}
             type={DATE.includes(c) ? "date" : c === "email" ? "email" : c === "phone" ? "tel" : "text"}
-            maxLength={c === "licenseCountry" ? 2 : c === "residenceAddress" ? 200 : 80}
+            maxLength={c === "residenceAddress" ? 200 : 80}
             autoComplete={AUTO[c] ?? "off"}
             dir={SINISTRA.includes(c) || DATE.includes(c) ? "ltr" : undefined}
-            autoCapitalize={c === "licenseCountry" || c === "licenseNumber" || c === "idDocumentNumber" ? "characters" : undefined}
+            autoCapitalize={c === "licenseNumber" || c === "idDocumentNumber" ? "characters" : undefined}
             spellCheck={false}
           />
         )}

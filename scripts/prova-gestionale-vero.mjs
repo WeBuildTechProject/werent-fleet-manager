@@ -287,7 +287,8 @@ async function prova() {
       const persona = (k) => ({ firstName: k === 1 ? "Persona" : "Seconda", lastName: "Di Prova", birthDate: `199${k}-01-01`, licenseNumber: `PROVA${giro}X${k}`, licenseCountry: "IT", licenseIssuedBy: "Ufficio di prova", licenseExpiresOn: "2031-01-01", idDocumentNumber: `AA000${giro}${k}`, idDocumentExpiresOn: "2032-01-01" });
       const aggiungi = page.locator('section[aria-labelledby="t-conducenti"] > div > button');
       const riempi = async (dati) => {
-        for (const [k, v] of Object.entries(dati)) await modulo.locator(`input[id$="-${k}"]`).fill(v);
+        // (controllo di qualità del 16/12/2026, n. 27) Il paese della patente è un elenco: si sceglie, non si scrive.
+        for (const [k, v] of Object.entries(dati)) await modulo.locator(`${k === "licenseCountry" ? "select" : "input"}[id$="-${k}"]`)[k === "licenseCountry" ? "selectOption" : "fill"](v);
         await modulo.locator('select[id$="-idDocumentType"]').selectOption({ index: 3 });
         await modulo.locator("button[type=submit]").click();
       };

@@ -469,8 +469,10 @@ for (const larghezza of process.env.SOLO_ANTEPRIMA ? [] : LARGHEZZE) {
     await mod.locator("button[type=submit]").click();
     atteso((await mod.locator("[aria-invalid=true]").count()) === 10, `${n("checkin")}: obbligatori segnalati ${await mod.locator("[aria-invalid=true]").count()}`);
     await foto(page, n("p11-checkin-dati"));
-    const dati = { firstName: "Persona", lastName: "Di Prova", birthDate: "2015-01-01", licenseNumber: "PROVA12345", licenseCountry: "IT", licenseIssuedBy: "Ufficio di prova", licenseExpiresOn: "2031-01-01", idDocumentNumber: "AA00000", idDocumentExpiresOn: "2031-01-01" };
+    const dati = { firstName: "Persona", lastName: "Di Prova", birthDate: "2015-01-01", licenseNumber: "PROVA12345", licenseIssuedBy: "Ufficio di prova", licenseExpiresOn: "2031-01-01", idDocumentNumber: "AA00000", idDocumentExpiresOn: "2031-01-01" };
     for (const [k, v] of Object.entries(dati)) await mod.locator(`input[id$="-${k}"]`).fill(v);
+    // (controllo di qualità del 16/12/2026, n. 27) Il paese della patente si sceglie da un elenco; il valore resta «IT».
+    await mod.locator('select[id$="-licenseCountry"]').selectOption("IT");
     await mod.locator('select[id$="-idDocumentType"]').selectOption({ index: 1 });
     await mod.locator("button[type=submit]").click();
     await mod.locator(".campo__errore").waitFor({ timeout: 20_000 });

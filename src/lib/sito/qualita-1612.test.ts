@@ -185,3 +185,46 @@ describe("gruppi di chiavi delle pagine toccate", () => {
       expect(nelGruppo(CHIAVI_PRENOTA, k), k).toBe(true);
   });
 });
+
+describe("priorità bassa (n. 23-30)", () => {
+  it("n. 23: «Mandami un nuovo codice» anche nel recupero password e nella registrazione", () => {
+    const accedi = leggi("routes/{-$lang}/accedi.tsx");
+    const recupero = accedi.slice(accedi.indexOf("function Recupero"));
+    expect(recupero).toMatch(/rc\.manda\(email\)[\s\S]{0,120}sito\.accedi\.rimanda/);
+    expect(recupero).toMatch(/\{rc\.ts\.riquadro\}[\s\S]*\{rc\.ts\.riquadro\}/);
+    const registrati = leggi("routes/{-$lang}/registrati.tsx");
+    expect(registrati).toMatch(/onClick=\{\(\) => void manda\(\)\}[\s\S]{0,80}sito\.accedi\.rimanda/);
+  });
+  it("n. 24: link incompleto, il motivo giusto (date mancanti, non la sede)", () => {
+    expect(PRENOTA).toMatch(/const problema = controllaRicerca\(r, config, Date\.now\(\), romeToIso\) \?\? \(viaggio \? null/);
+  });
+  it("n. 25: titolo e sagome per i furgoni", () => {
+    expect(PRENOTA).toMatch(/tipo === "furgone" \? t\("sito\.ricerca\.etichetta"\) : t\("sito\.prenota\.cerca_t"\)/);
+    expect(PRENOTA).toMatch(/<Sagome tipo=\{tipo\} \/>/);
+  });
+  it("n. 26: niente foto di ripiego nella pagina della prenotazione", async () => {
+    const { fotoCategoriaNota } = await import("./prenotazione");
+    expect(fotoCategoriaNota("economy")).toBe("mese-panda");
+    expect(fotoCategoriaNota("FURGONE_NUOVO")).toBeNull();
+    expect(PRENOTAZIONE).not.toMatch(/isCommercial: false/);
+  });
+  it("n. 27: paesi da un elenco nel check-in", () => {
+    const k = leggi("routes/{-$lang}/checkin/$code.tsx");
+    expect(k).toMatch(/c === "licenseCountry" \|\| c === "residenceCountry" \? \(/);
+    expect(k).toMatch(/paesi\(info\.locale\)/);
+    expect(k).not.toMatch(/sito\.checkin\.aiuto_paese/);
+  });
+  it("n. 28: francese, un nome solo per la cauzione fuori dai testi legali", () => {
+    const fr = Object.entries(diz.fr).filter(([k]) => !k.startsWith("sito.legale."));
+    expect(fr.filter(([, v]) => /\bcaution\b/i.test(v)).map(([k]) => k)).toEqual([]);
+    expect(diz.fr["sito.prenota.cauzione"]).toBe("Dépôt de garantie (bloqué sur la carte à la prise en charge)");
+  });
+  it("n. 29: russo, «prima del ritiro» nel preavviso", () => {
+    expect(diz.ru["sito.ricerca.preavviso"]).toContain("до получения");
+    expect(diz.ru["sito.errori.too_soon"]).toContain("до получения");
+  });
+  it("n. 30: comune vero nei dati per Google", async () => {
+    const { buildAutoRentalJsonLd } = await import("@/lib/seo");
+    expect(buildAutoRentalJsonLd().map((x) => x.address.addressLocality)).toEqual(["Elmas", "Olbia", "Segrate"]);
+  });
+});

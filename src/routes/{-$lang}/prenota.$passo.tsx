@@ -125,13 +125,15 @@ function Pagina() {
 
 function InAttesa() {
   const { t } = useLingua();
+  // (controllo di qualità del 16/12/2026, n. 25) Chi cerca un furgone non legge «Cerca un'auto».
+  const tipo = leggiRicerca(Route.useSearch()).tipo ?? "auto";
   return (
     <Guscio>
       <div className="contenitore pagina">
         <div className="pagina__titolo">
-          <h1>{t("sito.prenota.cerca_t")}</h1>
+          <h1>{tipo === "furgone" ? t("sito.ricerca.etichetta") : t("sito.prenota.cerca_t")}</h1>
         </div>
-        <Sagome />
+        <Sagome tipo={tipo} />
       </div>
     </Guscio>
   );
@@ -207,15 +209,15 @@ function Percorso({ config, prezzi }: { config: WConfig | null; prezzi: PrezziPa
         </div>
       </Guscio>
     );
-  const problema = viaggio
-    ? controllaRicerca(r, config, Date.now(), romeToIso)
-    : ({ codice: "sede" } as const);
+  // (controllo di qualità del 16/12/2026, n. 24) Indirizzo incompleto: `controllaRicerca` distingue la sede mancante dalle
+  // date mancanti; prima diceva sempre «Scegli dove ritiri».
+  const problema = controllaRicerca(r, config, Date.now(), romeToIso) ?? (viaggio ? null : ({ codice: "sede" } as const));
   if (!viaggio || problema)
     return (
       <Guscio prova={config.siteTest}>
         <div className="contenitore pagina">
           <div className="pagina__titolo">
-            <h1>{t("sito.prenota.cerca_t")}</h1>
+            <h1>{tipo === "furgone" ? t("sito.ricerca.etichetta") : t("sito.prenota.cerca_t")}</h1>
             {problema ? <p role="alert">{testoProblema(problema, t, info.locale)}</p> : null}
           </div>
           <Ricerca config={config} tipo={tipo} iniziale={r} />
@@ -686,7 +688,7 @@ function PassoAuto({
           })}
         </Errore>
       ) : ricerca.isLoading ? (
-        <Sagome />
+        <Sagome tipo={tipo} />
       ) : disponibili.length === 0 ? (
         <div className="vuoto">
           <h2>

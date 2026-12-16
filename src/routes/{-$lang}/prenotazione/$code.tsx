@@ -29,7 +29,7 @@ import { euro } from "@/lib/sito/formati";
 import { useFuocoTra } from "@/lib/sito/fuoco";
 import { useLinguaDelPercorso } from "@/lib/sito/lingua-esito";
 import { datiPagina } from "@/lib/sito/pagina";
-import { eCodiceProva, fotoCategoria, hrefTelefono, nomeModelli, percheNonAnnulla } from "@/lib/sito/prenotazione";
+import { eCodiceProva, fotoCategoriaNota, hrefTelefono, nomeModelli, percheNonAnnulla } from "@/lib/sito/prenotazione";
 import { scaricaCalendario } from "@/lib/sito/calendario";
 import { nomeRiga } from "@/lib/sito/righe";
 import { safeCheckoutUrl } from "@/lib/werent-ui";
@@ -296,11 +296,9 @@ function Prenotazione() {
             <strong>{nomeModelli(b.category.exampleModels, t("o_simile")) ?? b.category.name}</strong>
             <span>{b.category.name}</span>
           </div>
-          <FotoAuto
-            nome={fotoCategoria({ code: b.category.code, isCommercial: false })}
-            alt=""
-            pigra={false}
-          />
+          {fotoCategoriaNota(b.category.code) ? (
+            <FotoAuto nome={fotoCategoriaNota(b.category.code)!} alt="" pigra={false} />
+          ) : null}
         </div>
         <div className="riepilogo__corpo">
           {b.customer.firstName ? (

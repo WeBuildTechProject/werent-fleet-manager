@@ -23,6 +23,11 @@ export type Branch = {
   breve: string;
   name: string;
   address: string;
+  /**
+   * (controllo di qualità del 16/12/2026, n. 30) Comune dell'indirizzo, per i dati strutturati di Google: «city» è
+   * un'etichetta («Olbia Aeroporto»), non un comune. Il valore è quello già scritto in `address`.
+   */
+  comune: string;
   area: { it: string; en: string };
   /** Telefono e WhatsApp della sede (Linate ha un numero proprio). */
   phone: string;
@@ -51,6 +56,7 @@ export const branches: Branch[] = [
     breve: "Cagliari",
     name: "Cagliari Aeroporto (Elmas)",
     address: "Via Bacco 11, Z.I. Aeroporto, Elmas (CA)",
+    comune: "Elmas",
     area: { it: "Sede principale · Sud Sardegna", en: "Main branch · South Sardinia" },
     ...GENERAL_PHONE,
     mapQuery: "Via Bacco 11 Elmas Cagliari",
@@ -62,6 +68,7 @@ export const branches: Branch[] = [
     breve: "Olbia",
     name: "Olbia Costa Smeralda",
     address: "Via Ruanda 11, Olbia (SS)",
+    comune: "Olbia",
     area: { it: "Nord Sardegna", en: "North Sardinia" },
     ...GENERAL_PHONE,
     mapQuery: "Via Ruanda 11 Olbia",
@@ -73,6 +80,7 @@ export const branches: Branch[] = [
     breve: "Milano Linate",
     name: "Milano Linate Aeroporto",
     address: "Aeroporto di Milano Linate, Segrate (MI)",
+    comune: "Segrate",
     area: { it: "Nord Italia", en: "Northern Italy" },
     phone: "+39 392 899 3220",
     phoneHref: "tel:+393928993220",

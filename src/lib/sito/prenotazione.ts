@@ -274,6 +274,14 @@ const FOTO_CATEGORIA: Record<string, string> = {
   FURGONE_COMPATTO: "mese-ducato",
   CASSONE: "mese-cassone",
 };
+/**
+ * (controllo di qualità del 16/12/2026, n. 26) Foto solo per una categoria della tabella, o null. Per la pagina della
+ * prenotazione: il gestionale lì non dice se la categoria è un furgone, e la foto di ripiego di un'auto su un furgone
+ * nuovo sarebbe sbagliata. Meglio nessuna foto.
+ */
+export function fotoCategoriaNota(code: string): string | null {
+  return FOTO_CATEGORIA[code.toUpperCase()] ?? null;
+}
 export function fotoCategoria(c: Pick<WCategory, "code" | "isCommercial">): string {
   return FOTO_CATEGORIA[c.code.toUpperCase()] ?? (c.isCommercial ? "mese-ducato" : "mese-c3");
 }

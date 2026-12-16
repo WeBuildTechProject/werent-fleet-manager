@@ -79,7 +79,7 @@ export function buildAutoRentalJsonLd() {
       address: {
         "@type": "PostalAddress",
         streetAddress: b.address,
-        addressLocality: b.city,
+        addressLocality: b.comune,
         addressCountry: "IT",
       },
       ...(geo
