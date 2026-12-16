@@ -110,13 +110,13 @@ Le foto della demo restano. Dalla foto del SUV è stato cancellato il marchio.
 - **Pagine legali** in 9 lingue, stessi indirizzi di prima: `/privacy-policy`, `/cookie-policy`,
   `/termini-e-condizioni`, `/condizioni-generali`, più `/accessibilita`. In italiano il testo integrale arriva da
   `GET /api/public/v1/testi-legali/:tipo` (Markdown semplice, `src/lib/sito/markdown.ts`). Se il gestionale non
-  risponde: privacy dai testi di prima (`lib/privacy.ts`), termini e condizioni dall'archivio dei documenti di prima,
-  cookie e accessibilità dalla sintesi. Nelle altre lingue una sintesi e il riquadro «In caso di dubbio vale il testo
+  risponde (16/12/2026): sintesi scritte nel sito per tutti, mai l'archivio esterno di prima. Nelle altre lingue una sintesi e il riquadro «In caso di dubbio vale il testo
   italiano». Riquadro «Bozza da approvare» solo nell'anteprima. Privacy e cookie restano `noindex` come prima.
 - **Banner dei cookie** nelle 9 lingue (arabo da destra a sinistra), «Solo necessari» con lo stesso peso di «Accetta
   tutto»; «Preferenze cookie» nel piè di ogni pagina nuova e nella cookie policy. La cookie policy elenca solo i cookie e
   le memorie veri: `werent.consent`, `__Host-anteprima`, memorie della scheda (`werent.lingua`, `wr_avviso_lingua`,
-  `werent.attribution`, `werent.utm`, `werent.conversions`), `werent.lang`, Turnstile, GA4 e Google Ads con consenso.
+  e solo con il consenso `werent.attribution`, `werent.utm`, `werent.conversions`), `werent.lang`, Turnstile, GA4 e Google
+  Ads con consenso.
 - **Gestisci prenotazione** `/{lingua}/gestisci` (`noindex`): numero ed email, Turnstile con la chiave di `/config`,
   campo trappola, risposta sempre uguale («se i dati sono giusti ti abbiamo mandato il link»). Chiama
   `POST /api/public/v1/prenotazioni/cerca`. Testata, cassetto e piè portano qui (non più «In arrivo»).
@@ -166,10 +166,11 @@ Restano come nella demo: categoria garantita, conducente aggiuntivo, viaggi all'
    `{ok:true}` e il link dell'email è `<site_url>/prenotazione/<code>?t=<token>` (la rotta c'è; link scaduto → 410
    `link_expired` con rimando a Gestisci); `GET /testi-legali/:tipo` con `privacy`, `cookie`, `condizioni`, `termini`,
    risposta `{…, version, effectiveFrom, status, body}`. **Accessibilità non c'è nel gestionale**: resta il testo del sito.
-2. **Consent Mode v2**: decisione del responsabile del 14/12/2026 (conferma di quella del 06/11): tag caricato con
-   consenso negato di default, nessun cookie senza consenso. Descritto in cookie policy e privacy nelle 9 lingue;
+2. **Google solo con il consenso**: decisione del responsabile del 16/12/2026 (sostituisce quella del 14/12): senza consenso
+   il tag non si carica e a Google non arriva nulla; Analytics e Ads seguono ciascuno la propria scelta. Descritto in cookie policy e privacy nelle 9 lingue;
    nell'anteprima l'avviso «da validare col consulente privacy».
-3. **gclid e UTM**: stessa decisione; restano nella memoria della scheda e partono con la prenotazione. Descritti nelle
+3. **gclid, gbraid, wbraid e UTM**: stessa decisione; si salvano e partono con la prenotazione solo con il consenso alla
+   pubblicità (gbraid e wbraid dal gestionale 1.0.272). Descritti nelle
    informative, testi da validare col consulente privacy.
 4. **Turnstile**: quali dati tratta Cloudflare, da scrivere nell'informativa.
 5. ~~Sede legale~~: Via Stamira 10, 09134 Cagliari (responsabile, 15/12/2026).
@@ -189,8 +190,7 @@ Restano come nella demo: categoria garantita, conducente aggiuntivo, viaggi all'
 
 ### Pagine fatte
 - **Informative**: cookie policy e sintesi della privacy, nelle 9 lingue, hanno la sezione «Misurazione e annunci»
-  (`#t-misurazione`): tag di Google con Consent Mode v2 avanzato e consenso negato di default, nessun cookie senza
-  consenso; gclid e UTM nella memoria della scheda (`sessionStorage`) inviati con la prenotazione. Nell'anteprima il
+  (`#t-misurazione`): dal 16/12/2026 niente a Google e niente provenienza salvata senza consenso. Nell'anteprima il
   riquadro «Bozza da approvare» di privacy e cookie dice in più «da validare col consulente privacy».
 - **Accedi** `/{lingua}/accedi` (dal 15/12/2026, gestionale 1.0.259): codice di 6 cifre via email (vale 10 minuti),
   password, «password dimenticata» con il codice, passkey. La risposta alla richiesta del codice è sempre uguale. Turnstile
@@ -237,7 +237,7 @@ Restano come nella demo: categoria garantita, conducente aggiuntivo, viaggi all'
 Manca ancora: `POST /member/google` (`{idToken}` → `{session}`).
 
 ### Da verificare (P8–P13)
-1. **Testi su Consent Mode, gclid e UTM** nelle informative: da validare col consulente privacy.
+1. **Testi su Google, gclid e UTM** nelle informative: da validare col consulente privacy.
 2. ~~**`AggregateRating` con recensioni prese da Google**~~: deciso, tolto (vedi «Recensioni senza dati strutturati»).
 3. **Fasce dei noleggi al mese** nel modulo aziende (1-5, 6-10, 11-20, 21-50, 50+): scelte dal sito.
 4. ~~Lingua del link di accesso~~: si entra con il codice, non più con il link.

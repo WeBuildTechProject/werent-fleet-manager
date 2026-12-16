@@ -226,6 +226,36 @@ describe("pagine legali e cookie", () => {
     }
   });
 
+  it("niente a Google senza consenso: nessuna lingua descrive ancora il comportamento di prima (16/12/2026)", () => {
+    const PRIMA: Record<string, RegExp> = {
+      it: /segnali senza cookie|anche se non dai il consenso|anche senza consenso|«avanzata»/i,
+      en: /cookieless|even if you do not give consent|even without consent|“advanced”/i,
+      de: /Signale ohne Cookies|auch wenn Sie nicht einwilligen|auch ohne Einwilligung|«erweiterten»/i,
+      es: /señales sin cookies|aunque no des tu consentimiento|incluso sin consentimiento|«avanzado»/i,
+      fr: /signaux sans cookies|même si vous ne donnez pas|même sans consentement|« avancé »/i,
+      pt: /sinais sem cookies|mesmo que não dê o consentimento|mesmo sem consentimento|«avançado»/i,
+      ru: /сигналы без cookie|даже если вы не даёте согласия|даже без согласия|«расширенном»/i,
+      ar: /إشارات دون ملفات|حتى إذا لم تعطِ موافقتك|حتى دون موافقة|«المتقدم»/,
+      zh: /不含 Cookie 的信号|即使您未同意|即使未经同意|“高级”/,
+    };
+    for (const l of CODICI_LINGUA) {
+      for (const [k, v] of Object.entries(diz[l])) if (/^sito\.(cookie|legale)\.|^privacy\./.test(k)) expect(v, `${l} ${k}`).not.toMatch(PRIMA[l]!);
+      const d = diz[l];
+      const base = JSON.parse(fs.readFileSync(`src/i18n/${l}.json`, "utf8")) as Record<string, string>;
+      for (const k of ["annunci_t", "annunci_1"]) expect(d[`sito.legale.misura.${k}`], l).toMatch(/gclid.*gbraid.*wbraid/);
+      expect(d["sito.cookie.r_sessione"], l).not.toMatch(/gclid|UTM/);
+      expect(d["sito.cookie.r_provenienza"], l).toMatch(/gclid.*gbraid.*wbraid.*UTM/);
+      expect(d["sito.cookie.r_conversioni"], l).toBeTruthy();
+      // Fornitori, Polizia (CaRGOS) e contatto unico nella sintesi della privacy.
+      for (const nome of ["Stripe", "Aruba", "Cloudflare", "Google", "CaRGOS"]) expect(base["privacy.03.01.00"], l).toContain(nome);
+      expect(base["privacy.04.00"], l).toContain("GPS");
+      expect(base["privacy.06.01.00"], l).toContain("{email}");
+    }
+    // Memorie che dipendono dal consenso: mai «tecniche» nella tabella.
+    const tabella = fs.readFileSync("src/components/sito/legale.tsx", "utf8");
+    for (const m of ["werent.attribution · werent.utm", "werent.conversions"]) expect(tabella).toMatch(new RegExp(`nome: "${m}", tipo: "(misurazione|marketing)"`));
+  });
+
   it("sitemap: centro aiuto e legali in 9 lingue; privacy e cookie fuori (noindex)", () => {
     const x = creaSitemap("https://www.werentsrl.com");
     expect(x).toContain("<loc>https://www.werentsrl.com/aiuto</loc>");
