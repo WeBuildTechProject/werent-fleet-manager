@@ -358,6 +358,9 @@ for (const scelta of [null, "necessari"]) {
   const SPENTE = /prenotazione online non è ancora attiva/g;
   for (const online of [false, true]) {
     await finto({ online });
+    // Il Worker tiene /config in memoria per 60 secondi (CONFIG_MS in werent-booking.functions.ts): si aspetta che scada,
+    // altrimenti la pagina mostra ancora lo stato di prima (prova del 16/12/2026).
+    await new Promise((r) => setTimeout(r, 61_000));
     const v = await nuovaVisita({ fermaPagamento: true });
     for (const passo of ["auto", "extra", "dati"]) {
       await v.apri(`/prenota/${passo}?${ricerca}`);
