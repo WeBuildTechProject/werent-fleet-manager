@@ -208,6 +208,8 @@
   "sito.gestisci.no_annullo.stato": "Diese Buchung kann nicht mehr online storniert werden: Bitte rufen Sie die Station an.",
   "sito.gestisci.annullo_in_corso": "Wir stornieren die Buchung bereits: In wenigen Sekunden sehen Sie hier das Ergebnis.",
   "sito.gestisci.rimborso_in_arrivo": "Erstattung von {importo} auf die Karte unterwegs: Die Dauer hängt von Ihrer Bank ab.",
+  "sito.gestisci.totale_annullata": "Gesamt vor der Stornierung",
+  "sito.gestisci.pagato_netto": "Bezahlt, abzüglich bereits erfolgter Erstattungen",
   "sito.gestisci.stato.in_attesa_pagamento": "Zahlung ausstehend",
   "sito.gestisci.stato.confermata": "Bestätigt",
   "sito.gestisci.stato.richiesta": "Angefragt",

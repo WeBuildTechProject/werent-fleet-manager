@@ -208,6 +208,8 @@
   "sito.gestisci.no_annullo.stato": "Cette réservation ne peut plus être annulée en ligne : appelez l'agence.",
   "sito.gestisci.annullo_in_corso": "Nous annulons déjà la réservation : le résultat s'affichera ici dans quelques secondes.",
   "sito.gestisci.rimborso_in_arrivo": "Remboursement de {importo} en cours sur la carte : les délais dépendent de votre banque.",
+  "sito.gestisci.totale_annullata": "Total avant l'annulation",
+  "sito.gestisci.pagato_netto": "Payé, moins les remboursements déjà effectués",
   "sito.gestisci.stato.in_attesa_pagamento": "En attente de paiement",
   "sito.gestisci.stato.confermata": "Confirmée",
   "sito.gestisci.stato.richiesta": "Demandée",

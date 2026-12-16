@@ -208,6 +208,8 @@
   "sito.gestisci.no_annullo.stato": "此预订已无法在线取消：请致电门店。",
   "sito.gestisci.annullo_in_corso": "我们正在取消预订：几秒钟后您将在此处看到结果。",
   "sito.gestisci.rimborso_in_arrivo": "{importo} 的退款正在退回您的卡，到账时间取决于银行。",
+  "sito.gestisci.totale_annullata": "取消前总计",
+  "sito.gestisci.pagato_netto": "已支付（已扣除退款）",
   "sito.gestisci.stato.in_attesa_pagamento": "待付款",
   "sito.gestisci.stato.confermata": "已确认",
   "sito.gestisci.stato.richiesta": "已申请",

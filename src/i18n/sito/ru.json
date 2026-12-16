@@ -208,6 +208,8 @@
   "sito.gestisci.no_annullo.stato": "Это бронирование больше нельзя отменить онлайн: позвоните в офис.",
   "sito.gestisci.annullo_in_corso": "Мы уже отменяем бронирование: через несколько секунд здесь появится результат.",
   "sito.gestisci.rimborso_in_arrivo": "Возврат {importo} на карту в пути: сроки зависят от банка.",
+  "sito.gestisci.totale_annullata": "Итого до отмены",
+  "sito.gestisci.pagato_netto": "Оплачено за вычетом уже сделанных возвратов",
   "sito.gestisci.stato.in_attesa_pagamento": "Ожидает оплаты",
   "sito.gestisci.stato.confermata": "Подтверждено",
   "sito.gestisci.stato.richiesta": "Запрошено",

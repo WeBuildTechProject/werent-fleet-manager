@@ -208,6 +208,8 @@
   "sito.gestisci.no_annullo.stato": "Esta reserva já não pode ser cancelada online: ligue para a agência.",
   "sito.gestisci.annullo_in_corso": "Já estamos a cancelar a reserva: dentro de alguns segundos verá aqui o resultado.",
   "sito.gestisci.rimborso_in_arrivo": "Reembolso de {importo} a caminho do cartão: os prazos dependem do banco.",
+  "sito.gestisci.totale_annullata": "Total antes do cancelamento",
+  "sito.gestisci.pagato_netto": "Pago, menos os reembolsos já feitos",
   "sito.gestisci.stato.in_attesa_pagamento": "A aguardar pagamento",
   "sito.gestisci.stato.confermata": "Confirmada",
   "sito.gestisci.stato.richiesta": "Pedida",

@@ -208,6 +208,8 @@
   "sito.gestisci.no_annullo.stato": "Questa prenotazione non si può più annullare online: chiama la sede.",
   "sito.gestisci.annullo_in_corso": "Stiamo già annullando la prenotazione: tra qualche secondo vedi qui l'esito.",
   "sito.gestisci.rimborso_in_arrivo": "Rimborso di {importo} in arrivo sulla carta: i tempi dipendono dalla banca.",
+  "sito.gestisci.totale_annullata": "Totale prima dell'annullo",
+  "sito.gestisci.pagato_netto": "Pagato, meno i rimborsi già fatti",
   "sito.gestisci.stato.in_attesa_pagamento": "In attesa di pagamento",
   "sito.gestisci.stato.confermata": "Confermata",
   "sito.gestisci.stato.richiesta": "Richiesta",

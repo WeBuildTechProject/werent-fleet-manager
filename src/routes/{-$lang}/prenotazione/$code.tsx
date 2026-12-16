@@ -338,27 +338,31 @@ function Prenotazione() {
             franchigia={inCatalogo ? franchigiaPerCliente(inCatalogo) : null}
           />
           <div className="totale">
-            <span>{t("riepilogoHTML.totale")}</span>
+            <span>{t(annullata ? "sito.gestisci.totale_annullata" : "riepilogoHTML.totale")}</span>
             <strong>{euro(b.totalCents, info.locale)}</strong>
           </div>
-          <div className="pagamenti">
-            <div>
-              <span>{t("sito.esito.pagato")}</span>
-              <strong>{euro(b.paidCents, info.locale)}</strong>
+          {/* (prova da cliente del 16/12/2026, n. 11) Dopo l'annullo `paidCents` è al netto dei rimborsi: «Pagato 0,00 €» accanto al
+              totale sembrava un errore. Si scrive solo se resta qualcosa, e si dice che cos'è. */}
+          {annullata && b.paidCents <= 0 ? null : (
+            <div className="pagamenti">
+              <div>
+                <span>{t(annullata ? "sito.gestisci.pagato_netto" : "sito.esito.pagato")}</span>
+                <strong>{euro(b.paidCents, info.locale)}</strong>
+              </div>
+              {!annullata && b.payAtPickupCents > 0 ? (
+                <div>
+                  <span>{t("sito.prenota.al_ritiro")}</span>
+                  <strong>{euro(b.payAtPickupCents, info.locale)}</strong>
+                </div>
+              ) : null}
+              {!annullata && b.depositCents != null ? (
+                <div>
+                  <span>{t("sito.prenota.cauzione")}</span>
+                  <strong>{euro(b.depositCents, info.locale)}</strong>
+                </div>
+              ) : null}
             </div>
-            {!annullata && b.payAtPickupCents > 0 ? (
-              <div>
-                <span>{t("sito.prenota.al_ritiro")}</span>
-                <strong>{euro(b.payAtPickupCents, info.locale)}</strong>
-              </div>
-            ) : null}
-            {!annullata && b.depositCents != null ? (
-              <div>
-                <span>{t("sito.prenota.cauzione")}</span>
-                <strong>{euro(b.depositCents, info.locale)}</strong>
-              </div>
-            ) : null}
-          </div>
+          )}
           {attesa && b.payment ? (
             <button
               type="button"
@@ -439,22 +443,25 @@ function Prenotazione() {
 
       <section className="blocco" aria-labelledby="t-ritiro">
         <h2 id="t-ritiro" style={{ margin: 0, fontSize: 21 }}>
-          {t("paginaConferma.cosa_portare")}
+          {t(annullata ? "sito.prenota.serve_aiuto" : "paginaConferma.cosa_portare")}
         </h2>
-        <ul className="elenco-spunte">
-          <li>
-            <Icona nome="patente" />
-            <span>{t("paginaConferma.patente_valida")}</span>
-          </li>
-          <li>
-            <Icona nome="doc" />
-            <span>{t("paginaConferma.carta_d_identita_o_passaporto")}</span>
-          </li>
-          <li>
-            <Icona nome="carta" />
-            <span>{t("sito.gestisci.carta")}</span>
-          </li>
-        </ul>
+        {/* (n. 11) Annullata: niente «Cosa portare», restano i contatti. */}
+        {annullata ? null : (
+          <ul className="elenco-spunte">
+            <li>
+              <Icona nome="patente" />
+              <span>{t("paginaConferma.patente_valida")}</span>
+            </li>
+            <li>
+              <Icona nome="doc" />
+              <span>{t("paginaConferma.carta_d_identita_o_passaporto")}</span>
+            </li>
+            <li>
+              <Icona nome="carta" />
+              <span>{t("sito.gestisci.carta")}</span>
+            </li>
+          </ul>
+        )}
         <div className="testa-pagina__azioni" style={{ marginTop: 0 }}>
           <a
             className="btn btn--contorno"

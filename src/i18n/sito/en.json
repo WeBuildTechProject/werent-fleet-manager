@@ -208,6 +208,8 @@
   "sito.gestisci.no_annullo.stato": "This booking can no longer be cancelled online: please call the branch.",
   "sito.gestisci.annullo_in_corso": "We are already cancelling the booking: you will see the result here in a few seconds.",
   "sito.gestisci.rimborso_in_arrivo": "Refund of {importo} on its way to your card: timing depends on your bank.",
+  "sito.gestisci.totale_annullata": "Total before cancellation",
+  "sito.gestisci.pagato_netto": "Paid, less refunds already made",
   "sito.gestisci.stato.in_attesa_pagamento": "Awaiting payment",
   "sito.gestisci.stato.confermata": "Confirmed",
   "sito.gestisci.stato.richiesta": "Requested",

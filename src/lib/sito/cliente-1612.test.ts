@@ -160,3 +160,15 @@ describe("n. 9: supplemento fuori orario già nel prezzo dell'elenco", () => {
     expect(scheda).toContain('t("sito.prenota.gia_compreso"');
   });
 });
+
+describe("n. 11: prenotazione annullata", () => {
+  it("niente «Cosa portare» né «Pagato 0,00 €»; totale e pagato dicono che cosa sono", () => {
+    expect(PRENOTAZIONE).toContain('t(annullata ? "sito.prenota.serve_aiuto" : "paginaConferma.cosa_portare")');
+    expect(PRENOTAZIONE).toMatch(/\{annullata \? null : \(\s*<ul className="elenco-spunte">/);
+    expect(PRENOTAZIONE).toMatch(/annullata && b\.paidCents <= 0 \? null : \(\s*<div className="pagamenti">/);
+    expect(PRENOTAZIONE).toContain('t(annullata ? "sito.gestisci.totale_annullata" : "riepilogoHTML.totale")');
+    expect(PRENOTAZIONE).toContain('t(annullata ? "sito.gestisci.pagato_netto" : "sito.esito.pagato")');
+    for (const l of CODICI_LINGUA)
+      for (const k of ["sito.gestisci.totale_annullata", "sito.gestisci.pagato_netto", "sito.prenota.serve_aiuto"]) expect(diz[l][k], `${l} ${k}`).toBeTruthy();
+  });
+});

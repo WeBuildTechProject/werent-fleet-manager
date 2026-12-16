@@ -208,6 +208,8 @@
   "sito.gestisci.no_annullo.stato": "لم يعد بالإمكان إلغاء هذا الحجز عبر الإنترنت: اتصل بالفرع.",
   "sito.gestisci.annullo_in_corso": "نقوم بالفعل بإلغاء الحجز: سترى النتيجة هنا خلال ثوانٍ.",
   "sito.gestisci.rimborso_in_arrivo": "استرداد {importo} في طريقه إلى البطاقة: تعتمد المدة على البنك.",
+  "sito.gestisci.totale_annullata": "الإجمالي قبل الإلغاء",
+  "sito.gestisci.pagato_netto": "المدفوع بعد خصم المبالغ المستردة",
   "sito.gestisci.stato.in_attesa_pagamento": "بانتظار الدفع",
   "sito.gestisci.stato.confermata": "مؤكد",
   "sito.gestisci.stato.richiesta": "مطلوب",
