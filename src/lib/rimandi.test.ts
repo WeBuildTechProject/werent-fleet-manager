@@ -117,3 +117,25 @@ describe("sito pubblico: robots, sitemap, canonical e hreflang", () => {
     expect(r.headers.get("x-robots-tag")).toContain("noindex");
   });
 });
+
+describe("insieme al limite delle richieste (src/lib/limite-corpo.ts)", () => {
+  const grande = { method: "POST", body: "a".repeat(64 * 1024 + 1) };
+
+  it("corpo troppo grande: 413 con le intestazioni di sicurezza, anche sulle pagine di prima", async () => {
+    for (const p of ["/flotta", "/auth", "/gestionale", "/_serverFn/x"]) {
+      const r = await chiedi(p, grande);
+      expect([p, r.status, r.headers.get("location")]).toEqual([p, 413, null]);
+      expect(r.headers.get("content-security-policy")).toContain("default-src 'self'");
+      expect(r.headers.get("strict-transport-security")).toBeTruthy();
+      expect(r.headers.get("cache-control")).toContain("no-store");
+    }
+    expect((await chiedi("https://prova.workers.dev/flotta", grande)).headers.get("x-robots-tag")).toContain("noindex");
+  });
+
+  it("l'indirizzo canonico viene prima del limite; HEAD si rimanda come GET", async () => {
+    const r = await chiedi("http://werentsrl.com/flotta", grande);
+    expect([r.status, r.headers.get("location")]).toEqual([301, `${SITO}/flotta`]);
+    const h = await chiedi("/flotta?gclid=1", { method: "HEAD" });
+    expect([h.status, h.headers.get("location")]).toEqual([301, "/?gclid=1"]);
+  });
+});
