@@ -71,7 +71,13 @@ Si pubblica solo con `deploy/pubblica-produzione.ps1`, dalla cartella del gestio
 1. Il responsabile inserisce la chiave con `deploy/imposta-segreto-produzione.ps1` (una volta, prima di pubblicare).
 2. `pubblica-produzione.ps1 -Prova`: controlli, compilazione e prove, senza pubblicare.
 3. `pubblica-produzione.ps1`: pubblica, prova il sito vero e torna indietro da solo se una prova fallisce.
-4. `pubblica-produzione.ps1 -TornaIndietro`: riporta la versione di prima.
+4. `pubblica-produzione.ps1 -TornaIndietro`: riporta la versione di prima. **Prima** spegnere le prenotazioni online nel
+   gestionale e aspettare circa 15 minuti: chi sta pagando troverebbe il sito di prima, senza pagina di esito. Il ritorno
+   automatico dopo una pubblicazione andata male parte invece subito. Dopo un esito 4 (ritorno non riuscito) lo script non
+   pubblica più finché un `-TornaIndietro` non riesce.
+
+Chiave sbagliata già salvata: si rilancia `imposta-segreto-produzione.ps1` con quella giusta, poi si pubblica di nuovo. Vale
+anche dopo un ritorno indietro (errore 10215 di Cloudflare): la chiave si salva senza toccare il sito online.
 
 Variabili del Worker (le mette lo script): `SITE_URL`, `WERENT_API_URL`, `ANTEPRIMA=0`. Segreto necessario: solo `WERENT_API_KEY`.
 Turnstile lo verifica il gestionale: sul sito non serve nessuna chiave. I rimandi delle pagine di prima stanno in

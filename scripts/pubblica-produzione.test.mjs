@@ -26,7 +26,7 @@ else if (a.startsWith("cf deploy ")) {
   s.online = "${NUOVA}"; salva();
   console.log("Current Version ID: ${NUOVA}");
 } else if (a.startsWith("cf rollback ")) {
-  if (s.ritornoRotto) process.exit(1);
+  if (s.ritornoRotto > 0) { s.ritornoRotto--; salva(); process.exit(1); }
   s.online = a.split(" ")[2]; salva();
 } else if (a === "npm run build:produzione") {
   mkdirSync(".output/server", { recursive: true });
@@ -45,6 +45,13 @@ const imposta = (x) => writeFileSync(path.join(dir, "stato.json"), JSON.stringif
 
 beforeAll(async () => {
   server = http.createServer((req, res) => {
+    if (req.url === "/api/health")
+      return res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify({ ok: true, version: stato().gestionale ?? "1.0.271" }));
+    const strane = stato().prenota ?? [];
+    if (req.url === "/prenota" && strane.length) {
+      imposta({ ...stato(), prenota: strane.slice(1) });
+      return res.writeHead(strane[0]).end();
+    }
     if (req.url === "/prenota" && stato().online === NUOVA) return res.writeHead(301, { location: "/" }).end();
     res.writeHead(200).end("ok");
   });
@@ -134,7 +141,7 @@ describe.skipIf(process.platform !== "win32")("pubblica-produzione.ps1", { timeo
     expect(r.out).toContain("sito NUOVO pubblicato e provato");
     expect(r.rc).toBe(0);
     expect(stato().online).toBe(NUOVA);
-    expect((await lancia("-TornaIndietro", "-Prova")).out).toContain(VECCHIA);
+    expect((await lancia("-TornaIndietro", "-Prova")).out).toMatch(new RegExp(`${VECCHIA}[^]*circa 15 minuti`));
     expect(stato().online).toBe(NUOVA);
     expect((await lancia("-TornaIndietro")).rc).toBe(0);
     expect(stato().online).toBe(VECCHIA);
@@ -154,9 +161,65 @@ describe.skipIf(process.platform !== "win32")("pubblica-produzione.ps1", { timeo
   it("deploy non riuscito: 2; ritorno non riuscito: 4", async () => {
     imposta({ deployRotto: true });
     expect((await lancia()).rc).toBe(2);
-    imposta({ prove: 1, ritornoRotto: true });
+    imposta({ prove: 1, ritornoRotto: 3 });
     const r = await lancia();
     expect(r.rc).toBe(4);
     expect(r.out).toContain("URGENTE");
+    expect(comandi().match(/cf rollback/g)).toHaveLength(3);
+    // Dopo un esito 4 non si pubblica finché un ritorno non riesce.
+    imposta({ online: NUOVA });
+    const fermo = await lancia();
+    expect(fermo.rc).toBe(1);
+    expect(fermo.out).toContain("FERMO");
+    expect((await lancia("-TornaIndietro")).rc).toBe(0);
+    expect((await lancia()).rc).toBe(0);
+  });
+
+  it("ritorno riuscito al terzo tentativo: 3", async () => {
+    imposta({ prove: 1, ritornoRotto: 2 });
+    expect((await lancia()).rc).toBe(3);
+    expect(stato().online).toBe(VECCHIA);
+  });
+
+  it("le prove dopo la pubblicazione hanno al massimo 5 minuti", async () => {
+    imposta();
+    await lancia();
+    const entro = Number(/prova-produzione\.mjs http\S+ --entro=(\d+)/.exec(comandi())?.[1]);
+    expect(entro).toBeGreaterThan(200);
+    expect(entro).toBeLessThanOrEqual(300);
+  });
+
+  it.each([
+    ["1.0.270", 1],
+    ["1.0.99", 1],
+    ["boh", 1],
+    ["1.0.271", 0],
+    ["1.1.0", 0],
+  ])("gestionale %s: esito %i", async (gestionale, rc) => {
+    imposta({ gestionale });
+    const r = await lancia("-Prova");
+    expect(r.rc).toBe(rc);
+    if (rc) expect(r.out).toContain("GESTIONALE NON PRONTO");
+  });
+
+  it("/prenota che non dice quale sito c'è: si riprova, poi ci si ferma prima di pubblicare", async () => {
+    imposta({ prenota: [503, 500] });
+    const r = await lancia("-Prova");
+    expect(r.rc).toBe(0);
+    expect(r.out).toContain("sito di prima, RentHub");
+    imposta({ prenota: [503, 503, 503, 503, 503] });
+    expect((await lancia()).rc).toBe(1);
+    expect(comandi()).not.toContain("cf deploy ");
+  });
+
+  it("ultima versione con RentHub sconosciuta: si ferma, oppure si dà con -Versione", async () => {
+    imposta({ online: NUOVA });
+    const r = await lancia();
+    expect(r.rc).toBe(1);
+    expect(r.out).toContain("ultima versione con RentHub");
+    expect(comandi()).not.toContain("cf deploy ");
+    expect((await lancia("-Versione", VECCHIA)).rc).toBe(0);
+    expect((await lancia("-TornaIndietro", "-SitoVecchio")).rc).toBe(0);
+    expect(stato().online).toBe(VECCHIA);
   });
 });

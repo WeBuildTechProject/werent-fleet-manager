@@ -9,6 +9,10 @@
 #   -TornaIndietro -Prova          dice solo a quale versione tornerebbe
 #   -PrenotazioniSpente            pubblica anche se nel gestionale le prenotazioni online o i pagamenti veri sono spenti:
 #                                  senza, e' un motivo di ritorno indietro (nessuno potrebbe prenotare online)
+#   -Versione <id>                 (pubblicando) ultima versione con RentHub, se lo script non la conosce gia'
+# PRIMA di un ritorno chiesto a mano: nel gestionale spegnere le prenotazioni online e aspettare circa 15 minuti. Chi sta
+# pagando tornerebbe sul sito di prima, che non ha la pagina di esito. Il ritorno automatico dopo una pubblicazione andata
+# male parte invece subito.
 # Destinazione FISSA: lo stesso Worker del sito di prima (werent-fleet-manager) con gli stessi indirizzi (www e senza www):
 # niente DNS da cambiare. Gestionale, anteprima e altri sottodomini non si toccano.
 # Cosa cambia nella configurazione pubblicata: SITE_URL, WERENT_API_URL, ANTEPRIMA=0, log delle richieste SPENTI (gli
@@ -19,7 +23,8 @@
 # deploy\imposta-segreto-produzione.ps1) e il gestionale deve rispondere. Dopo: scripts/prova-produzione.mjs sul sito vero.
 # Il ritorno indietro riporta codice, file e variabili; NON i log, che restano spenti.
 # Esito: 0 pubblicato e provato (o prova / ritorno riusciti); 1 fermo prima di toccare il sito; 2 deploy non riuscito;
-# 3 prove fallite e TORNATO INDIETRO (STOP); 4 prove fallite e ritorno non riuscito (URGENTE).
+# 3 prove fallite e TORNATO INDIETRO (STOP); 4 prove fallite e ritorno non riuscito (URGENTE). Dopo un esito 4 non si
+# pubblica piu' finche' un -TornaIndietro non riesce (segno in deploy\fermo-produzione.log).
 param(
   [switch]$Prova,
   [switch]$TornaIndietro,
@@ -32,11 +37,15 @@ $Scadenza = [DateTimeOffset]::Parse("2027-01-31T23:59:00+01:00")
 $Nome = "werent-fleet-manager"
 $Sito = "https://www.werentsrl.com"
 $Gestionale = "https://gestionale.werentsrl.com"
+$VersioneMinima = [version]"1.0.271"  # versione del gestionale che apre il sito nuovo (revisione del 16/12/2026)
 $FormaId = '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$'
 Set-Location (Split-Path -Parent $PSScriptRoot)
 $Registro = Join-Path (Get-Location) "deploy\rilasci-sito.log"
 # Versioni a cui tornare (fuori da git come i .log): {"precedente": id, "vecchio": id}.
 $Ritorno = Join-Path (Get-Location) "deploy\ritorno-produzione.log"
+# C'e' dopo un esito 4: online potrebbe esserci una versione rotta.
+$Fermo = Join-Path (Get-Location) "deploy\fermo-produzione.log"
+$Avviso = "PRIMA del ritorno: spegnere le prenotazioni online nel gestionale e aspettare circa 15 minuti (chi sta pagando troverebbe il sito di prima, senza pagina di esito)."
 
 function Annota([string]$riga) {
   $r = "$(Get-Date -Format 'dd/MM/yyyy HH:mm:ss')  $riga"
@@ -44,6 +53,7 @@ function Annota([string]$riga) {
   Write-Host $r
 }
 function Esci([int]$codice, [string]$motivo) {
+  if ($codice -eq 4) { [IO.File]::WriteAllText($Fermo, "$(Get-Date -Format 'dd/MM/yyyy HH:mm:ss')  $motivo", [Text.UTF8Encoding]::new($false)) }
   Annota "ESITO $codice : $motivo"
   Write-Host "ESITO $codice : $motivo" -ForegroundColor $(if ($codice -eq 0) { "Green" } else { "Red" })
   exit $codice
@@ -91,13 +101,18 @@ function LeggiRitorno {
   if (-not (Test-Path $Ritorno)) { return $null }
   try { return ([IO.File]::ReadAllText($Ritorno) | ConvertFrom-Json) } catch { return $null }
 }
-# Torna alla versione data e controlla che home e prenotazione rispondano (seguendo i rimandi: vale per i due siti).
+# Home e prenotazione rispondono, seguendo i rimandi: vale per i due siti.
+function SitoRisponde { return ((Stato "$Sito/" $true) -eq 200 -and (Stato "$Sito/prenota" $true) -eq 200) }
+# Torna alla versione data e controlla che il sito risponda; fino a 3 tentativi.
 function Torna([string]$id) {
-  $rb = Passo "ritorno alla versione $id" "npx wrangler rollback $id --name $Nome --message `"ritorno indietro del sito`" --yes"
-  if ($rb.rc -ne 0) { return $false }
-  for ($i = 1; $i -le 6; $i++) {
-    Start-Sleep -Seconds 10
-    if ((VersioneOnline) -eq $id -and (Stato "$Sito/" $true) -eq 200 -and (Stato "$Sito/prenota" $true) -eq 200) { return $true }
+  for ($t = 1; $t -le 3; $t++) {
+    $rb = Passo "ritorno alla versione $id (tentativo $t di 3)" "npx wrangler rollback $id --name $Nome --message `"ritorno indietro del sito`" --yes"
+    for ($i = 1; $i -le 3; $i++) {
+      Start-Sleep -Seconds 10
+      # Si guarda che cosa c'e' online anche se il comando ha dato errore: puo' essere riuscito lo stesso.
+      if ((VersioneOnline) -eq $id -and (SitoRisponde)) { return $true }
+      if ($rb.rc -ne 0) { break }
+    }
   }
   return $false
 }
@@ -109,15 +124,25 @@ if ($TornaIndietro) {
   $meta = if ($Versione) { $Versione } elseif ($SitoVecchio) { "$($mete.vecchio)" } else { "$($mete.precedente)" }
   if ($meta -notmatch $FormaId) { Esci 1 "non so a quale versione tornare: rilancia con -Versione <id> (ID in deploy\rilasci-sito.log)." }
   $ora = VersioneOnline
-  if ($Prova) { Esci 0 "PROVA: online c'e' $(if ($ora) { $ora } else { '(non letta)' }); il ritorno porterebbe alla $meta. Niente toccato." }
-  if ($ora -eq $meta) { Esci 0 "online c'e' gia' la versione ${meta}: niente da fare." }
+  if ($Prova) { Esci 0 "PROVA: online c'e' $(if ($ora) { $ora } else { '(non letta)' }); il ritorno porterebbe alla $meta. Niente toccato. $Avviso" }
+  if ($ora -eq $meta -and (SitoRisponde)) {
+    Remove-Item -Force -ErrorAction SilentlyContinue $Fermo
+    Esci 0 "online c'e' gia' la versione ${meta} e risponde: niente da fare."
+  }
+  Write-Host $Avviso -ForegroundColor Yellow
   Annota "ritorno indietro chiesto: da $ora a $meta"
-  if (Torna $meta) { Esci 0 "TORNATO alla versione $meta (prima c'era $ora); home e /prenota rispondono." }
+  if (Torna $meta) {
+    Remove-Item -Force -ErrorAction SilentlyContinue $Fermo
+    Esci 0 "TORNATO alla versione $meta (prima c'era $ora); home e /prenota rispondono. Se non l'hai gia' fatto, spegni le prenotazioni online nel gestionale."
+  }
   Esci 4 "URGENTE: ritorno alla $meta non riuscito o sito che non risponde. Rilanciare, oppure dal pannello di Cloudflare: Workers > $Nome > Deployments."
 }
 
 # ---------------------------------------------------------------- controlli e compilazione
 if ([DateTimeOffset]::Now -ge $Scadenza) { Esci 1 "la pubblicazione automatica del sito e' scaduta il 31/01/2027." }
+if (Test-Path $Fermo) {
+  Esci 1 "FERMO: l'ultima volta il ritorno indietro non e' riuscito ($([IO.File]::ReadAllText($Fermo))). Prima deve riuscire un -TornaIndietro."
+}
 $ramo = GitOk @("rev-parse", "--abbrev-ref", "HEAD")
 $ammessi = @("prenotazione-nativa", "main") + $(if ($Prova) { @("pubblicazione-produzione") } else { @() })
 if ($ammessi -notcontains $ramo) { Esci 1 "sei sul ramo '$ramo': il sito nuovo si pubblica da prenotazione-nativa (o da main, dopo l'unione)." }
@@ -190,18 +215,30 @@ Annota "segreti sul Worker (nomi): $(if ($segreti) { $segreti -join ', ' } else 
 if ($segreti -notcontains "WERENT_API_KEY") {
   Esci 1 "GESTIONALE NON PRONTO: sul Worker manca il segreto WERENT_API_KEY. Lo mette il responsabile con deploy\imposta-segreto-produzione.ps1. Niente pubblicato."
 }
-$g = Stato "$Gestionale/api/health" $false
-if ($g -ne 200) { Esci 1 "GESTIONALE NON PRONTO: $Gestionale/api/health risponde $g. Niente pubblicato." }
-# Sul sito di prima /prenota risponde 200 (RentHub); sul nuovo e' un 301.
-$vecchioOnline = (Stato "$Sito/prenota" $false) -eq 200
+$vg = $null
+try { $vg = [version]"$((Invoke-RestMethod -Uri "$Gestionale/api/health" -TimeoutSec 30).version)" } catch { }
+if (-not $vg) { Esci 1 "GESTIONALE NON PRONTO: $Gestionale/api/health non risponde o non dice la versione. Niente pubblicato." }
+if ($vg -lt $VersioneMinima) { Esci 1 "GESTIONALE NON PRONTO: online c'e' la $vg, serve almeno la $VersioneMinima. Niente pubblicato." }
+Annota "gestionale online: $vg"
+# Sul sito di prima /prenota risponde 200 (RentHub); sul nuovo e' un 301. Ogni altra risposta non dice quale sito c'e'.
+$sp = 0
+for ($i = 1; $i -le 5; $i++) {
+  if ($i -gt 1) { Start-Sleep -Seconds 5 }
+  $sp = Stato "$Sito/prenota" $false
+  if ($sp -eq 200 -or $sp -eq 301) { break }
+}
+if ($sp -ne 200 -and $sp -ne 301) { Esci 1 "$Sito/prenota risponde ${sp}: non so se online c'e' il sito di prima o quello nuovo. Niente pubblicato." }
+$vecchioOnline = $sp -eq 200
+$vecchio = if ($vecchioOnline) { $prima } elseif ($Versione) { $Versione } else { "$((LeggiRitorno).vecchio)" }
+if ($vecchio -notmatch $FormaId) {
+  Esci 1 "non so qual e' l'ultima versione con RentHub: rilancia aggiungendo -Versione <id> (ID in deploy\rilasci-sito.log). Niente pubblicato."
+}
 if ($Prova) {
   if (-not $testiOk) { Esci 1 "PROVA: tutto il resto e' a posto, ma $fermoTesti" }
   Esci 0 "PROVA riuscita: tutto pronto. Online ora: $prima ($(if ($vecchioOnline) { 'sito di prima, RentHub' } else { 'sito nuovo' })). Niente pubblicato. Chiave e interruttori del gestionale si verificano solo dopo la pubblicazione."
 }
 
 # ---------------------------------------------------------------- pubblicazione
-$mete = LeggiRitorno
-$vecchio = if ($vecchioOnline) { $prima } else { "$($mete.vecchio)" }
 [IO.File]::WriteAllText($Ritorno, (@{ precedente = $prima; vecchio = $vecchio } | ConvertTo-Json -Compress), [Text.UTF8Encoding]::new($false))
 Annota "per tornare indietro: deploy\pubblica-produzione.ps1 -TornaIndietro (versione $prima; ultima con RentHub: $vecchio)"
 $r = Passo "deploy su Cloudflare" "npx wrangler deploy --config .output/server/wrangler.json"
@@ -217,10 +254,14 @@ $nuova = if ($r.out -match "Current Version ID:\s*([0-9a-f-]{36})") { $Matches[1
 Annota "versione NUOVA: $nuova (commit $($commit.Substring(0, 7))); precedente: $prima"
 
 $comando = "node scripts/prova-produzione.mjs $Sito" + $(if ($PrenotazioniSpente) { " --prenotazioni-spente-ok" } else { "" })
-$esito = $null
+# In tutto al massimo 5 minuti, poi si torna indietro.
+$esito = @{ rc = 1; out = "prove mai finite" }
+$fine = (Get-Date).AddMinutes(5)
 for ($i = 1; $i -le 4; $i++) {
   Start-Sleep -Seconds 20
-  $esito = Passo "prove sul sito vero (tentativo $i di 4)" $comando 40
+  $resta = [int]($fine - (Get-Date)).TotalSeconds
+  if ($resta -lt 10) { break }
+  $esito = Passo "prove sul sito vero (tentativo $i di 4)" "$comando --entro=$resta" 40
   if ($esito.rc -eq 0) { break }
 }
 if ($esito.rc -eq 0) {

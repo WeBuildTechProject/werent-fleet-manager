@@ -2,6 +2,7 @@
 //   node scripts/prova-produzione.mjs .output                    prima di pubblicare: il Worker compilato, gestionale finto
 //   node scripts/prova-produzione.mjs https://www.werentsrl.com  dopo: il sito online, con il gestionale vero (solo GET)
 //   … --prenotazioni-spente-ok                                   accetta «chiamaci o scrivici» al posto del pagamento
+//   … --entro=300                                                secondi in tutto: oltre, SITO ROTTO (esce con 1)
 // Esce con 0 tutto a posto, 1 SITO ROTTO, 2 GESTIONALE NON PRONTO (il sito va, ma non si può cercare o prenotare).
 // La lancia deploy/pubblica-produzione.ps1, che con 1 o 2 torna da sola alla versione di prima.
 import { spawn } from "node:child_process";
@@ -164,6 +165,12 @@ if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.ar
   const scelta = process.argv[2] ?? ".output";
   const online = scelta === SITO;
   if (!online && /^https?:/.test(scelta)) throw new Error(`si prova solo ${SITO} o una cartella compilata`);
+  const entro = Number(process.argv.find((x) => x.startsWith("--entro="))?.slice(8));
+  if (entro > 0)
+    setTimeout(() => {
+      console.log(`NO    sito: prove non finite in ${entro} secondi (sito o gestionale troppo lenti)\nSITO ROTTO.`);
+      process.exit(1);
+    }, entro * 1000).unref();
   const primo = (c, re) => `/${c}/${readdirSync(path.resolve(".output/public", c)).find((n) => re.test(n))}`;
   const { sito, gestionale, note } = online
     ? await controlla((u) => fetch(u, { redirect: "manual", headers: { "cache-control": "no-cache" }, signal: AbortSignal.timeout(30_000) }), {
