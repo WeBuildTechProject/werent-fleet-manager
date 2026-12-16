@@ -65,7 +65,7 @@ function ProblemaChiave([string]$chiave) {
   if ($c.PSObject.Properties["protections"] -and @($c.protections).Count -eq 0) {
     $script:Avviso = "AVVISO: adesso il gestionale non ha nessuna protezione da vendere online" + $(
       if ($c.rules.protectionRequired -eq $true) { ", e la protezione e' obbligatoria: nessuno potrebbe prenotare dal sito." } else { "." }
-    ) + " La chiave va bene lo stesso; prima di pubblicare il sito vanno compilate le franchigie delle protezioni nel gestionale."
+    ) + " La chiave va bene lo stesso; prima di pubblicare il sito vanno compilate le franchigie nel gestionale (Tariffe > Protezioni)."
   }
   return ""
 }
