@@ -56,6 +56,7 @@ import {
   type Passo,
   type Ricerca as StatoRicerca,
   hrefTelefono,
+  franchigiaPerCliente,
 } from "@/lib/sito/prenotazione";
 import { chiavePreventivo, chiaveRicerca, partenza, protezioneScelta, type PrezziPagina } from "@/lib/sito/prezzi";
 import { attribuzionePrenotazione, trackAddToCart, trackBeginCheckout } from "@/lib/tracking";
@@ -768,9 +769,9 @@ function PassoProtezione({
                   </p>
                 ) : null}
                 {/* (decisione del responsabile del 16/12/2026) Né gli importi per categoria né la nota del tariffario, che è interna
-                    («fascia 2»): finché il gestionale non manda un testo scritto per il cliente, si dice in sede. */}
+                    («fascia 2»): solo il testo scritto per il cliente (gestionale 1.0.271); se non c'è, si dice in sede. */}
                 <p className="prot__franchigia">
-                  <strong>{t("sito.prenota.franchigia")}:</strong> {t("sito.prenota.franchigia_in_sede")}
+                  <strong>{t("sito.prenota.franchigia")}:</strong> {franchigiaPerCliente(p) ?? t("sito.prenota.franchigia_in_sede")}
                 </p>
               </span>
             </label>

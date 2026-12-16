@@ -35,6 +35,8 @@
 //                                                giorni minimi degli extra, conducente doppio spostato senza errore
 //        {"annulloBlocco": "broker"}             annullo rifiutato: cancellation.reason e 409 not_cancellable (1.0.269);
 //                                                iniziata | consegnata | broker | stato
+//        {"franchigie271": true}                 franchigie per il cliente e prenotazione rifiutata senza protezione (1.0.271); con
+//                                              {"senzaProtezioni": true} l'elenco è vuoto, come con le caselle non compilate
 //        {"annulloInCorso": 2}                  409 cancel_in_progress all'annullo; dopo n letture risulta annullata (1.0.270)
 //        {"etaCategoria": 23}                    età minima della categoria nel check-in: 422 driver_age_category (1.0.269)
 //        {"righeConCodice": true}                GET /bookings/:code manda il code delle righe (gestionale dalla 1.0.267)
@@ -135,7 +137,7 @@ const areaIniziale = () => ({
   checkin: new Map(),
 });
 
-const iniziale = () => ({ funzioni: null, soccorso: null, segnalazioni: [], cambi: new Map(), cambioProblema: null, cambioPieno: false, ritardo: {}, motivo: "Esaurita per queste date", motivoCodice: null, motivoTutte: false, prima269: false, annulloBlocco: null, annulloInCorso: 0, inAnnullo: new Set(), annullate: new Set(), etaCategoria: null, righeConCodice: false, passkey: false, condizioni: true, versioneCondizioni: "0.9-prova", caricamentiMax: 20, caricati: [], codiciMandati: [], online: true, esito: "confermata", siteTest: false, turnstile: null, errori: {}, anteprimaAttivo: true, legali: true, recensioni: { summaries: [], reviews: [] }, richiesteGiu: false, linkScaduto: false, bookings: [], calls: [], ricerche: [], richieste: [], accessi: [], counter: 0, contaRichieste: 0 });
+const iniziale = () => ({ funzioni: null, soccorso: null, segnalazioni: [], cambi: new Map(), cambioProblema: null, cambioPieno: false, ritardo: {}, motivo: "Esaurita per queste date", motivoCodice: null, motivoTutte: false, prima269: false, annulloBlocco: null, franchigie271: false, senzaProtezioni: false, annulloInCorso: 0, inAnnullo: new Set(), annullate: new Set(), etaCategoria: null, righeConCodice: false, passkey: false, condizioni: true, versioneCondizioni: "0.9-prova", caricamentiMax: 20, caricati: [], codiciMandati: [], online: true, esito: "confermata", siteTest: false, turnstile: null, errori: {}, anteprimaAttivo: true, legali: true, recensioni: { summaries: [], reviews: [] }, richiesteGiu: false, linkScaduto: false, bookings: [], calls: [], ricerche: [], richieste: [], accessi: [], counter: 0, contaRichieste: 0 });
 
 // (P8) Area riservata di prova: un solo cliente inventato, con due noleggi e una fattura inventati.
 const CLIENTE_AREA = { email: "cliente.prova@example.test", name: "Cliente Di Prova" };
@@ -623,7 +625,7 @@ createServer(async (req, res) => {
   }
 
   if (path === "/config")
-    return send(res, 200, { branches, categories, extras: state.prima269 ? extras.map(({ minChargeDays: _min, maxChargeDays: _max, ...x }) => x) : extras, protections, oneWay: [], rules: { ...rules, onlineBooking: { enabled: state.online, live: false, mode: "test" } }, turnstileSiteKey: state.turnstile, siteTest: state.siteTest, ...(state.funzioni ? { features: { reports: state.funzioni.reports === true, monthlyPrices: state.funzioni.monthlyPrices === true } } : {}), lang: url.searchParams.get("lang") ?? "it" });
+    return send(res, 200, { branches, categories, extras: state.prima269 ? extras.map(({ minChargeDays: _min, maxChargeDays: _max, ...x }) => x) : extras, protections: state.senzaProtezioni ? [] : state.franchigie271 ? protections.map((p) => ({ ...p, deductibleNote: p.deductibleNote && `Testo per il cliente (${url.searchParams.get("lang") ?? "it"})`, byCategory: p.byCategory.map((c) => ({ ...c, damageVehicleValue: false, theftVehicleValue: false })) })) : protections, oneWay: [], rules: { ...rules, onlineBooking: { enabled: state.online, live: false, mode: "test" } }, turnstileSiteKey: state.turnstile, siteTest: state.siteTest, ...(state.funzioni ? { features: { reports: state.funzioni.reports === true, monthlyPrices: state.funzioni.monthlyPrices === true } } : {}), lang: url.searchParams.get("lang") ?? "it" });
   // (1.0.264, §3sexies) Canoni del mensile: importi inventati; la seconda categoria senza i dati facoltativi, OLB senza listino.
   if (path === "/mensile" && state.funzioni) {
     const sede = branches.find((x) => x.id === url.searchParams.get("branchId"));
@@ -642,6 +644,7 @@ createServer(async (req, res) => {
   if (path === "/search")
     return send(res, 200, { results: categoriesFull.map((c) => (c.id === NON_DISPONIBILE || state.motivoTutte ? { categoryId: c.id, code: c.code, available: false, reason: state.motivo, ...(state.motivoCodice ? { reasonCode: state.motivoCodice[0], reasonValue: state.motivoCodice[1] ?? null, ...(state.motivoCodice[2] ? { reasonLeg: state.motivoCodice[2] } : {}) } : {}), quote: null, depositCents: c.depositCents } : { categoryId: c.id, code: c.code, available: true, reason: null, quote: quoteFor({ ...body, categoryId: c.id }), depositCents: c.depositCents })) });
   if ((path === "/quote" || path === "/bookings") && body?.couponCode && body.couponCode.toUpperCase() !== "PROVA10") return fail(res, 422, "invalid_coupon", `Coupon ${body.couponCode} non valido o scaduto`);
+  if (path === "/bookings" && state.franchigie271 && !body?.insurancePackageId) return fail(res, 422, "protection_required", "Per prenotare online scegli una protezione");
   // Nel vero solo la prenotazione risponde 409: il preventivo di un'auto esaurita ha il prezzo e `available: false`.
   if (path === "/bookings" && body?.categoryId === NON_DISPONIBILE) return fail(res, 409, "not_available", "Nessun veicolo disponibile");
   if (path === "/quote") {

@@ -150,6 +150,8 @@
   "sito.errori.not_configured": "La reserva online no está disponible en este momento. Llámanos o escríbenos.",
   "sito.errori.unreachable": "No conseguimos conectar con el sistema de reservas. Inténtalo de nuevo en un momento o llámanos.",
   "sito.errori.invalid_category": "Este coche ya no está disponible. Elige otro.",
+  "sito.errori.invalid_insurance": "Esta protección ya no está disponible: vuelve al paso Protección y elige otra.",
+  "sito.errori.protection_required": "En línea solo se reserva con una protección. Si no ves ninguna, llámanos o escríbenos: completamos nosotros la reserva.",
   "sito.errori.hold_expired": "El tiempo para el pago ha terminado: vuelve a hacer la reserva.",
   "sito.esito.titolo": "Resultado de la reserva",
   "sito.esito.link_non_valido": "Enlace no válido",

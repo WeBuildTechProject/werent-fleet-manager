@@ -150,6 +150,8 @@
   "sito.errori.not_configured": "La réservation en ligne n'est pas disponible pour le moment. Appelez-nous ou écrivez-nous.",
   "sito.errori.unreachable": "Nous n'arrivons pas à joindre le système de réservation. Réessayez dans un instant ou appelez-nous.",
   "sito.errori.invalid_category": "Cette voiture n'est plus disponible. Choisissez-en une autre.",
+  "sito.errori.invalid_insurance": "Cette protection n'est plus disponible : revenez à l'étape Protection et choisissez-en une autre.",
+  "sito.errori.protection_required": "En ligne, la réservation nécessite une protection. Si vous n'en voyez aucune, appelez-nous ou écrivez-nous : nous finalisons la réservation pour vous.",
   "sito.errori.hold_expired": "Le délai de paiement est dépassé : refaites la réservation.",
   "sito.esito.titolo": "Résultat de la réservation",
   "sito.esito.link_non_valido": "Lien non valide",

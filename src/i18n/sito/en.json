@@ -150,6 +150,8 @@
   "sito.errori.not_configured": "Online booking is not available right now. Call us or write to us.",
   "sito.errori.unreachable": "We can't reach the booking system. Try again shortly or call us.",
   "sito.errori.invalid_category": "This car is no longer available. Choose another one.",
+  "sito.errori.invalid_insurance": "This protection is no longer available: go back to the Protection step and choose another.",
+  "sito.errori.protection_required": "Online bookings need a protection. If you don't see any, call or write to us: we'll complete the booking for you.",
   "sito.errori.hold_expired": "The time for payment has run out: please book again.",
   "sito.esito.titolo": "Booking result",
   "sito.esito.link_non_valido": "Invalid link",
