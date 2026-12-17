@@ -100,6 +100,51 @@
 }
 
 /*
+ * (17/12/2026, velocità) Ripiego con le misure dei caratteri veri: il testo si legge subito e, quando arriva il file, le righe
+ * restano dove sono (misure lette dai file con fontTools; ripiego Arial, su Android Roboto).
+ */
+@font-face {
+  font-family: "Inter ripiego";
+  src: local("Arial"), local("Roboto");
+  font-weight: 400 800;
+  size-adjust: 106.87%;
+  ascent-override: 90.65%;
+  descent-override: 22.57%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Archivo ripiego";
+  /* Solo latino: i titoli in russo passano a Inter, non ad Arial. */
+  unicode-range: U+0000-02FF, U+2000-206F, U+20AC, U+2122;
+  src: local("Arial Bold"), local("Arial-BoldMT"), local("Roboto Bold");
+  font-weight: 600;
+  size-adjust: 96.4%;
+  ascent-override: 91.08%;
+  descent-override: 21.78%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Archivo ripiego";
+  unicode-range: U+0000-02FF, U+2000-206F, U+20AC, U+2122;
+  src: local("Arial Bold"), local("Arial-BoldMT"), local("Roboto Bold");
+  font-weight: 700;
+  size-adjust: 99.2%;
+  ascent-override: 88.51%;
+  descent-override: 21.17%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Archivo ripiego";
+  unicode-range: U+0000-02FF, U+2000-206F, U+20AC, U+2122;
+  src: local("Arial Bold"), local("Arial-BoldMT"), local("Roboto Bold");
+  font-weight: 800;
+  size-adjust: 103.2%;
+  ascent-override: 85.08%;
+  descent-override: 20.35%;
+  line-gap-override: 0%;
+}
+
+/*
  * Arabo e cinese: solo caratteri del sistema, anche per cifre e lettere latine. (15/12/2026) Con Inter in testa, per pochi
  * numeri e nomi si scaricavano 73 KB proprio mentre arrivava la foto grande.
  */

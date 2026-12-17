@@ -12,6 +12,7 @@ import { Suspense, lazy, useEffect, type ReactNode } from "react";
 import { JsonLd } from "@/components/json-ld";
 import { NastroAnteprima } from "@/components/sito/nastro";
 import { PaginaErrore } from "@/components/sito/pagina-errore";
+import { Stili } from "@/components/stili";
 import { infoLingua, linguaDaPercorso, percorsoSenzaLingua } from "@/i18n/lingue";
 import { ambienteSito } from "@/lib/ambiente";
 import { ePaginaMultilingua } from "@/lib/sitemap";
@@ -19,7 +20,6 @@ import { I18nProvider } from "@/lib/i18n";
 import { absoluteUrl, buildAutoRentalJsonLd, buildOrganizationJsonLd } from "@/lib/seo";
 import { ConsentProvider, SCRIPT_CONSENSO } from "@/lib/tracking";
 
-import appCss from "../styles.css?url";
 import ogDefaultImage from "../assets/og-default.jpg";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 
@@ -75,7 +75,6 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { name: "apple-mobile-web-app-title", content: "We Rent" },
     ],
     links: [
-      { rel: "stylesheet", href: appCss },
       // Icone del logo «scritta in due toni» (proposta D), le stesse del gestionale.
       { rel: "icon", href: "/favicon.svg", type: "image/svg+xml" },
       { rel: "icon", href: "/favicon-32.png", type: "image/png", sizes: "32x32" },
@@ -129,6 +128,7 @@ function RootShell({ children }: { children: ReactNode }) {
       <head>
         <ScriptAmbiente />
         <AnticipoCarattere lingua={lingua.codice} />
+        <Stili nuova={eNuovaGrafica(pathname)} />
         <HeadContent />
       </head>
       <body>

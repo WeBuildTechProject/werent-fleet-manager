@@ -1,0 +1,13 @@
+/*
+ * (17/12/2026, velocità) Foglio delle sole pagine nuove, senza le utility delle pagine di prima: pesa circa la metà e il server lo
+ * scrive dentro la pagina (src/components/stili.tsx), così la prima schermata non aspetta un secondo viaggio in rete.
+ * Le classi nuove del sito vanno in src/styles/sito*.css, importati anche da styles.css.
+ */
+@import "tailwindcss" source(none);
+@import "./styles/comune.css";
+@import "./styles/caratteri.css";
+@import "./styles/sito.css";
+@import "./styles/sito-pagine.css";
+@import "./styles/sito-vetrine.css";
+@import "./styles/sito-aiuto.css";
+@import "./styles/sito-area.css";

@@ -2,9 +2,12 @@
 // locale con il gestionale finto e fa N giri per pagina, tenendo la mediana. Salva anche due schermate (telefono e computer).
 //   PLAYWRIGHT=<cartella> LIGHTHOUSE=<cartella del pacchetto lighthouse> node scripts/misura-lighthouse.mjs <.output> <cartella esiti> [giri]
 // I numeri sono del PC, non di Cloudflare: valgono per il confronto prima/dopo sullo stesso PC.
-import { spawn } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
-import http from "node:http";
+// Il server locale parla HTTP/2 come Cloudflare (certificato finto, creato al momento con openssl): con HTTP/1.1 la stima di Lighthouse
+// mette in fila i file e gonfia l'LCP. «lcp» è la stima di Lighthouse; «lcpVero» e «fcpVero» si misurano con rete e processore rallentati davvero.
+import { execFileSync, spawn } from "node:child_process";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import http2 from "node:http2";
+import os from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { brotliCompressSync, constants } from "node:zlib";
@@ -13,7 +16,7 @@ const cartella = path.resolve(process.argv[2] ?? ".output");
 const esiti = path.resolve(process.argv[3] ?? "prove-locali/lighthouse");
 const GIRI = Number(process.argv[4] ?? 3);
 mkdirSync(esiti, { recursive: true });
-const PORTA = 3095, FINTO = 8094, SITO = `http://localhost:${PORTA}`;
+const PORTA = 3095, FINTO = 8094, SITO = `https://localhost:${PORTA}`;
 const importa = (d, f) => import(pathToFileURL(path.join(d, f)).href);
 const { chromium } = await importa(process.env.PLAYWRIGHT, "index.mjs");
 const lighthouse = (await importa(process.env.LIGHTHOUSE, "core/index.js")).default;
@@ -48,15 +51,18 @@ const manda = (res, stato, h, corpo, chiave) => {
   res.writeHead(stato, h);
   res.end(b);
 };
-const server = http.createServer(async (req, res) => {
+const chiavi = mkdtempSync(path.join(os.tmpdir(), "werent-misura-"));
+execFileSync("openssl", ["req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "2", "-subj", "/CN=localhost", "-keyout", "chiave.pem", "-out", "cert.pem"], { cwd: chiavi, stdio: "ignore", env: { ...process.env, MSYS_NO_PATHCONV: "1" } });
+const server = http2.createSecureServer({ key: readFileSync(path.join(chiavi, "chiave.pem")), cert: readFileSync(path.join(chiavi, "cert.pem")), allowHTTP1: true }, async (req, res) => {
   const u = SITO + req.url;
   const f = statico(u);
   if (f) return manda(res, 200, { "content-type": tipoFile(f), "cache-control": "public, max-age=31536000, immutable" }, readFileSync(f), f);
   const corpo = req.method === "GET" || req.method === "HEAD" ? undefined : await new Promise((ok) => { const p = []; req.on("data", (d) => p.push(d)); req.on("end", () => ok(Buffer.concat(p))); });
-  const r = await worker.fetch(new Request(u, { method: req.method, headers: req.headers, body: corpo }), env, { waitUntil() {}, passThroughOnException() {} });
+  const r = await worker.fetch(new Request(u, { method: req.method, headers: Object.fromEntries(Object.entries(req.headers).filter(([k]) => !k.startsWith(":"))), body: corpo }), env, { waitUntil() {}, passThroughOnException() {} });
   const h = Object.fromEntries(r.headers);
   delete h["content-encoding"];
   delete h["content-length"];
+  for (const k of ["connection", "keep-alive", "transfer-encoding"]) delete h[k];
   manda(res, r.status, h, Buffer.from(await r.arrayBuffer()));
 });
 await new Promise((ok) => server.listen(PORTA, ok));
@@ -64,9 +70,9 @@ await new Promise((ok) => server.listen(PORTA, ok));
 const giorno = (n) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10);
 const q = `da=LIN&dal=${giorno(20)}&oraDal=10:00&al=${giorno(23)}&oraAl=10:00`;
 const PORTA_CDP = 9333;
-const browser = await chromium.launch({ args: [`--remote-debugging-port=${PORTA_CDP}`] });
+const browser = await chromium.launch({ args: [`--remote-debugging-port=${PORTA_CDP}`, "--ignore-certificate-errors"] });
 const scatta = async (nome, u, opzioni) => {
-  const c = await browser.newContext({ locale: "it-IT", ...opzioni });
+  const c = await browser.newContext({ locale: "it-IT", ignoreHTTPSErrors: true, ...opzioni });
   const p = await c.newPage();
   await p.goto(SITO + u, { waitUntil: "networkidle" });
   // Banner dei cookie: «Solo necessari» (il primo pulsante apre solo le scelte).
@@ -99,14 +105,25 @@ for (const [nome, u] of PAGINE) {
   for (let i = 0; i < GIRI; i++) {
     const r = await lighthouse(SITO + u, { port: PORTA_CDP, output: "json", logLevel: "error", onlyCategories: ["performance", "accessibility", "best-practices", "seo"] });
     const a = r.lhr.audits;
-    g.push({ prestazioni: Math.round(r.lhr.categories.performance.score * 100), accessibilita: Math.round(r.lhr.categories.accessibility.score * 100), pratiche: Math.round(r.lhr.categories["best-practices"].score * 100), seo: Math.round(r.lhr.categories.seo.score * 100), lcp: Math.round(a["largest-contentful-paint"].numericValue), cls: Number(a["cumulative-layout-shift"].numericValue.toFixed(3)), tbt: Math.round(a["total-blocking-time"].numericValue), kb: Math.round(a["total-byte-weight"].numericValue / 1024) });
+    const v = (await lighthouse(SITO + u, { port: PORTA_CDP, output: "json", logLevel: "error", onlyCategories: ["performance"], throttlingMethod: "devtools" })).lhr;
+    g.push({ prestazioni: Math.round(r.lhr.categories.performance.score * 100), accessibilita: Math.round(r.lhr.categories.accessibility.score * 100), pratiche: Math.round(r.lhr.categories["best-practices"].score * 100), seo: Math.round(r.lhr.categories.seo.score * 100), lcp: Math.round(a["largest-contentful-paint"].numericValue), cls: Number(a["cumulative-layout-shift"].numericValue.toFixed(3)), lcpVero: Math.round(v.audits["largest-contentful-paint"].numericValue), fcpVero: Math.round(v.audits["first-contentful-paint"].numericValue), prestazioniVere: Math.round(v.categories.performance.score * 100), tbt: Math.round(a["total-blocking-time"].numericValue), js: Math.round(a["network-requests"].details.items.filter((x) => x.resourceType === "Script").reduce((n, x) => n + x.transferSize, 0) / 1024), kb: Math.round(a["total-byte-weight"].numericValue / 1024) });
+    if (i === 0) writeFileSync(path.join(esiti, `${nome}-lhr.json`), JSON.stringify(r.lhr));
     if (i === 0) console.log(nome, "da guardare:", Object.values(a).filter((x) => x.score !== null && x.score < 1 && ["accessibility", "best-practices", "seo"].some((c) => r.lhr.categories[c].auditRefs.some((y) => y.id === x.id && y.weight > 0))).map((x) => x.id).join(", ") || "niente");
   }
   tutti[nome] = Object.fromEntries(Object.keys(g[0]).map((k) => [k, mediana(g.map((x) => x[k]))]));
   console.log(nome, JSON.stringify(tutti[nome]));
 }
 writeFileSync(path.join(esiti, "lighthouse.json"), JSON.stringify(tutti, null, 1));
+// Limiti dello studio di design (punto 5), approvati il 17/12/2026: se uno è superato lo script esce con 1 e non si pubblica.
+// Le pagine della prenotazione sono escluse apposta dai motori di ricerca: lì il voto SEO non si guarda. L'INP si legge dai visitatori veri.
+const fuori = Object.entries(tutti).flatMap(([nome, v]) => [
+  ...["prestazioni", "accessibilita", "pratiche", ...(nome === "home" ? ["seo"] : [])].filter((k) => v[k] < 95).map((k) => `${nome}: ${k} ${v[k]}, almeno 95`),
+  ...(v.lcpVero >= 2000 ? [`${nome}: contenuto visibile in ${v.lcpVero} ms, meno di 2000`] : []),
+  ...(v.cls >= 0.05 ? [`${nome}: spostamenti ${v.cls}, meno di 0,05`] : []),
+  ...(v.js >= 200 ? [`${nome}: ${v.js} KB di JavaScript, meno di 200`] : []),
+]);
+console.log(fuori.length ? `LIMITI SUPERATI\n${fuori.join("\n")}` : "Tutti i limiti rispettati");
 await browser.close();
 server.close();
 finto.kill();
-process.exit(0);
+process.exit(fuori.length ? 1 : 0);
