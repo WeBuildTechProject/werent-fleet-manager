@@ -855,6 +855,8 @@
   "sito.riga.extra.INFORTUNI_CONDUCENTE_E_PASSEGGERI": "Infortuni conducente e passeggeri",
   "sito.riga.extra.OMBRELLONE_DA_SPIAGGIA": "Ombrellone da spiaggia",
   "sito.prenota.dettagli": "Dettagli",
+  "sito.prenota.eta_riga": "Età {min}–{max} anni · possibile supplemento",
+  "sito.prenota.eta_riga_senza": "Età ammessa e possibile supplemento",
   "sito.prenota.eta_min": "Conducente da {n} anni",
   "sito.ricerca.apri_calendario": "Apri il calendario",
   "sito.area.scheda.segnalazioni": "Segnalazioni",

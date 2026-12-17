@@ -115,6 +115,42 @@ if (SEZIONI.includes("eta"))
       await ctx.close();
     }
 
+/* ------------------------------------------------------------------ 1b. pulsante WhatsApp, filtro e riga dell'età (17/12/2026) */
+if (SEZIONI.includes("eta"))
+  for (const w of [1440, 390, 320]) {
+    const ctx = await contesto(w);
+    const page = await ctx.newPage();
+    const wa = page.getByRole("link", { name: /^WhatsApp / }).and(page.locator(".wa-fisso"));
+    const href = async (u) => {
+      await page.goto(`${SITE}${u}`, { waitUntil: "networkidle" });
+      const b = page.locator(".banner-cookie .btn--primario").first();
+      if (await b.isVisible().catch(() => false)) await b.click();
+      await page.waitForTimeout(400);
+      return (await wa.count()) ? await wa.getAttribute("href") : null;
+    };
+    const lin = await href(`/prenota/auto?${ricerca.replace(/da=[A-Z]{3}/, "da=LIN")}`);
+    const cag = await href(`/prenota/auto?${ricerca.replace(/da=[A-Z]{3}/, "da=CAG")}`);
+    atteso(Boolean(lin) && Boolean(cag) && lin !== cag, `WhatsApp ${w}: nome letto «WhatsApp …» e numero diverso per Linate ed Elmas`);
+    atteso(await wa.isVisible(), `WhatsApp ${w}: visibile sull'elenco`);
+    const righe = await page.evaluate(() => [...document.querySelectorAll(".filtri > *")].filter((e) => e.offsetParent).map((e) => Math.round(e.getBoundingClientRect().top + e.getBoundingClientRect().height / 2)));
+    atteso(Math.max(...righe) - Math.min(...righe) < 12, `filtri ${w}: una riga sola`);
+    if (w < 600) atteso(/\d+–\d+/.test(await page.locator(".nota-eta--stretta summary").innerText()), `età ${w}: limiti scritti nella riga chiusa`);
+    const n = await page.locator(".elenco-auto .auto").count();
+    const auto = page.locator(".filtri .chip");
+    if (await auto.count()) {
+      await auto.click();
+      const meno = await page.locator(".elenco-auto .auto").count();
+      await auto.click();
+      atteso(meno < n && (await page.locator(".elenco-auto .auto").count()) === n, `filtro ${w}: «Automatico» si accende e si spegne`);
+    }
+    await page.locator(".piede").scrollIntoViewIfNeeded();
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    await page.waitForTimeout(600);
+    atteso(!(await wa.isVisible()), `WhatsApp ${w}: via sul piè`);
+    atteso((await href("/gestisci")) === null, `WhatsApp ${w}: assente in «Gestisci prenotazione»`);
+    await ctx.close();
+  }
+
 /* ------------------------------------------------------------------ 2. percorso in de, fr, es, pt, ru */
 if (SEZIONI.includes("percorso"))
   for (const l of ["de", "fr", "es", "pt", "ru"])

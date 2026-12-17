@@ -855,6 +855,8 @@
   "sito.riga.extra.INFORTUNI_CONDUCENTE_E_PASSEGGERI": "Несчастные случаи: водитель и пассажиры",
   "sito.riga.extra.OMBRELLONE_DA_SPIAGGIA": "Пляжный зонт",
   "sito.prenota.dettagli": "Подробнее",
+  "sito.prenota.eta_riga": "Возраст {min}–{max} лет · возможна доплата",
+  "sito.prenota.eta_riga_senza": "Допустимый возраст и возможная доплата",
   "sito.prenota.eta_min": "Водитель от {n} лет",
   "sito.ricerca.apri_calendario": "Открыть календарь",
   "sito.area.scheda.segnalazioni": "Сообщения о происшествиях",

@@ -1,9 +1,9 @@
 /**
  * Pulsante WhatsApp fisso in basso (studio di design del 17/12/2026, punto 1: c'era nel sito di prima). Scrive alla sede della
  * ricerca o della pagina aperta (Sardegna o Linate); senza una sede vale il primo gruppo di recapiti, come nel sito di prima.
- * - Si dissolve quando si vede il piè, che ha già i recapiti di tutte le sedi; nascosto con il banner dei cookie aperto (CSS).
+ * - Si dissolve quando si vede il piè, che ha già i recapiti di tutte le sedi. Nascosto (CSS) con il banner dei cookie aperto e,
+ *   su telefono e tablet, mentre si scrive in un campo.
  * - Non c'è dove si scrivono i dati o si paga, nel check-in e nell'area clienti: lì non deve coprire né distrarre.
- * È un link normale: funziona anche prima che il JavaScript finisca di caricare.
  */
 import { useRouterState } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
@@ -36,10 +36,9 @@ export function WhatsappFisso() {
   if (!g?.whatsapp) return null;
   const nomi = new Intl.ListFormat(info.locale, { type: "conjunction" }).format(g.nomi);
   return (
-    <a className={`wa-fisso${via ? " wa-fisso--via" : ""}`} href={`https://wa.me/${g.whatsapp}`} target="_blank" rel="noreferrer" title={nomi}>
+    <a className={`wa-fisso${via ? " wa-fisso--via" : ""}`} href={`https://wa.me/${g.whatsapp}`} target="_blank" rel="noreferrer" aria-label={`WhatsApp ${nomi}`} title={`WhatsApp ${nomi}`}>
       <Icona nome="wa" />
       <span className="wa-fisso__testo">WhatsApp</span>
-      <span className="sr"> {nomi}</span>
     </a>
   );
 }

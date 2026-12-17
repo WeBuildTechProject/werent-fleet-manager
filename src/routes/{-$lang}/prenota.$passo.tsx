@@ -656,10 +656,10 @@ function PassoAuto({
       </ul>
       {/* (controllo di qualità del 16/12/2026, n. 5) Età e supplemento detti prima di scegliere, non all'ultimo passo. */}
       <p className="nota-piccola nota-eta">{eta}</p>
-      {/* (studio di design del 17/12/2026) Sul telefono erano quattro righe sopra le auto: una riga sola, che si apre. */}
+      {/* (studio di design del 17/12/2026) Sul telefono erano quattro righe sopra le auto: una riga sola, con i limiti già scritti, che si apre. */}
       <details className="nota-piccola nota-eta nota-eta--stretta">
         <summary>
-          {t("sito.aiuto_art.eta.titolo")}
+          {t(valoriRegole.min !== undefined && valoriRegole.max !== undefined ? "sito.prenota.eta_riga" : "sito.prenota.eta_riga_senza", valoriTesto(valoriRegole))}
           <Icona nome="giu" />
         </summary>
         <p>{eta}</p>

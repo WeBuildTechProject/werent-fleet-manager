@@ -855,6 +855,8 @@
   "sito.riga.extra.INFORTUNI_CONDUCENTE_E_PASSEGGERI": "Unfallschutz für Fahrer und Mitfahrer",
   "sito.riga.extra.OMBRELLONE_DA_SPIAGGIA": "Sonnenschirm für den Strand",
   "sito.prenota.dettagli": "Details",
+  "sito.prenota.eta_riga": "Alter {min}–{max} Jahre · Zuschlag möglich",
+  "sito.prenota.eta_riga_senza": "Zulässiges Alter und möglicher Zuschlag",
   "sito.prenota.eta_min": "Fahrer ab {n} Jahren",
   "sito.ricerca.apri_calendario": "Kalender öffnen",
   "sito.area.scheda.segnalazioni": "Meldungen",

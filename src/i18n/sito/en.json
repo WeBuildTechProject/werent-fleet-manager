@@ -855,6 +855,8 @@
   "sito.riga.extra.INFORTUNI_CONDUCENTE_E_PASSEGGERI": "Driver and passenger accident cover",
   "sito.riga.extra.OMBRELLONE_DA_SPIAGGIA": "Beach umbrella",
   "sito.prenota.dettagli": "Details",
+  "sito.prenota.eta_riga": "Age {min}–{max} · surcharge may apply",
+  "sito.prenota.eta_riga_senza": "Permitted age and possible surcharge",
   "sito.prenota.eta_min": "Driver aged {n} or over",
   "sito.ricerca.apri_calendario": "Open the calendar",
   "sito.area.scheda.segnalazioni": "Reports",

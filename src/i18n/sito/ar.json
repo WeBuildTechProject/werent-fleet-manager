@@ -855,6 +855,8 @@
   "sito.riga.extra.INFORTUNI_CONDUCENTE_E_PASSEGGERI": "حوادث السائق والركاب",
   "sito.riga.extra.OMBRELLONE_DA_SPIAGGIA": "مظلة شاطئ",
   "sito.prenota.dettagli": "التفاصيل",
+  "sito.prenota.eta_riga": "العمر من {min} إلى {max} سنة · قد تُطبَّق رسوم إضافية",
+  "sito.prenota.eta_riga_senza": "العمر المسموح به والرسوم الإضافية المحتملة",
   "sito.prenota.eta_min": "عمر السائق {n} سنة فأكثر",
   "sito.ricerca.apri_calendario": "افتح التقويم",
   "sito.area.scheda.segnalazioni": "البلاغات",

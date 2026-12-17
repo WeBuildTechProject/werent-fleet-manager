@@ -855,6 +855,8 @@
   "sito.riga.extra.INFORTUNI_CONDUCENTE_E_PASSEGGERI": "Accidents du conducteur et des passagers",
   "sito.riga.extra.OMBRELLONE_DA_SPIAGGIA": "Parasol de plage",
   "sito.prenota.dettagli": "Détails",
+  "sito.prenota.eta_riga": "Âge {min}–{max} ans · supplément possible",
+  "sito.prenota.eta_riga_senza": "Âge autorisé et supplément éventuel",
   "sito.prenota.eta_min": "Conducteur à partir de {n} ans",
   "sito.ricerca.apri_calendario": "Ouvrir le calendrier",
   "sito.area.scheda.segnalazioni": "Signalements",

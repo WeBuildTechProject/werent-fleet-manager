@@ -855,6 +855,8 @@
   "sito.riga.extra.INFORTUNI_CONDUCENTE_E_PASSEGGERI": "驾驶人和乘客意外保障",
   "sito.riga.extra.OMBRELLONE_DA_SPIAGGIA": "沙滩遮阳伞",
   "sito.prenota.dettagli": "详情",
+  "sito.prenota.eta_riga": "年龄 {min}–{max} 岁 · 可能有附加费",
+  "sito.prenota.eta_riga_senza": "允许年龄及可能的附加费",
   "sito.prenota.eta_min": "驾驶人须年满 {n} 岁",
   "sito.ricerca.apri_calendario": "打开日历",
   "sito.area.scheda.segnalazioni": "报告",

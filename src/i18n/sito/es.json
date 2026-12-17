@@ -855,6 +855,8 @@
   "sito.riga.extra.INFORTUNI_CONDUCENTE_E_PASSEGGERI": "Accidentes del conductor y los pasajeros",
   "sito.riga.extra.OMBRELLONE_DA_SPIAGGIA": "Sombrilla de playa",
   "sito.prenota.dettagli": "Detalles",
+  "sito.prenota.eta_riga": "Edad {min}–{max} años · posible suplemento",
+  "sito.prenota.eta_riga_senza": "Edad permitida y posible suplemento",
   "sito.prenota.eta_min": "Conductor desde {n} años",
   "sito.ricerca.apri_calendario": "Abrir el calendario",
   "sito.area.scheda.segnalazioni": "Avisos",

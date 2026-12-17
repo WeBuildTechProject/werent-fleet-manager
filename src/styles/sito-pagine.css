@@ -1285,7 +1285,7 @@
       font-size: 14px;
       gap: 4px 16px;
     }
-    .filtri {
+    .sito .filtri {
       flex-wrap: nowrap;
       justify-content: space-between;
       margin-bottom: 12px;
@@ -2148,11 +2148,19 @@
   .wa-fisso__testo {
     display: none;
   }
-  /* Via sul piè, che ha già i recapiti, e con il banner dei cookie o un menu aperti. */
+  /* Via sul piè, che ha già i recapiti, e con il banner dei cookie aperto (scritto dal server anche a chi ha già scelto: lì non
+     si vede, e il pulsante resta). */
   .wa-fisso--via,
-  .sito:has(.banner-cookie) .wa-fisso {
+  .sito:has(.banner-cookie:not(.banner-cookie--prima)) .wa-fisso,
+  :root:not([data-consenso]) .sito:has(.banner-cookie--prima) .wa-fisso {
     opacity: 0;
     visibility: hidden;
+  }
+  @media (max-width: 1023px) {
+    .sito:has(:is(input:not([type="checkbox"], [type="radio"]), textarea):focus) .wa-fisso {
+      opacity: 0;
+      visibility: hidden;
+    }
   }
   @media (min-width: 600px) {
     .wa-fisso {
