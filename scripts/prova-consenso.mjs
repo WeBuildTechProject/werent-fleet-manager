@@ -13,7 +13,7 @@ const SITO = "https://www.werentsrl.com";
 // Conversione Ads della compilazione: 0 eventi se spenta, 1 se accesa.
 const { CONVERSIONE } = await import(pathToFileURL(path.resolve(import.meta.dirname, "../src/lib/sito/conversione-ads.ts")).href);
 const CONVERSIONI = CONVERSIONE ? 1 : 0;
-const PORTA = 8098;
+const PORTA = Number(process.env.PORTA_FINTO ?? 8098);
 const FINTO = `http://localhost:${PORTA}`;
 const cartella = path.resolve(process.argv[2] ?? ".output");
 const { chromium } = process.env.PLAYWRIGHT
