@@ -610,9 +610,13 @@ function PassoAuto({
   });
   const righe = new Map((ricerca.data ?? []).map((x) => [x.categoryId, x]));
   const automatico = (c: WCategory) => Boolean(c.transmission?.toLowerCase().startsWith("auto"));
-  const elenco = categorie
-    .filter((c) => righe.has(c.id))
-    .filter((c) => !soloAutomatico || automatico(c))
+  const conRisposta = categorie.filter((c) => righe.has(c.id));
+  const conAutomatico = conRisposta.filter(automatico).length;
+  // (studio di design del 17/12/2026) «Tutte» da solo non serviva: il filtro c'è solo se divide davvero l'elenco, e si
+  // toglie premendolo di nuovo.
+  const filtroUtile = conAutomatico > 0 && conAutomatico < conRisposta.length;
+  const elenco = conRisposta
+    .filter((c) => !(soloAutomatico && filtroUtile) || automatico(c))
     .sort((a, b) => {
       const ra = righe.get(a.id)!;
       const rb = righe.get(b.id)!;
@@ -626,8 +630,10 @@ function PassoAuto({
   const disponibili = categorie.filter((c) => righe.get(c.id)?.available);
   // Sede chiusa, fuori orario, durata minima: si dice il perché, non solo «prova con date vicine».
   const comune = disponibili.length ? null : motivoComune(categorie.flatMap((c) => righe.get(c.id) ?? []));
-  const conAutomatico = categorie.filter((c) => automatico(c) && righe.has(c.id)).length;
   const errore = ricerca.error ? erroreChiamata(ricerca.error) : null;
+  const eta = frasiEta(valoriRegole)
+    .map((k) => t(k, valoriTesto(valoriRegole)))
+    .join(" ");
 
   return (
     <>
@@ -649,11 +655,15 @@ function PassoAuto({
         </li>
       </ul>
       {/* (controllo di qualità del 16/12/2026, n. 5) Età e supplemento detti prima di scegliere, non all'ultimo passo. */}
-      <p className="nota-piccola nota-eta">
-        {frasiEta(valoriRegole)
-          .map((k) => t(k, valoriTesto(valoriRegole)))
-          .join(" ")}
-      </p>
+      <p className="nota-piccola nota-eta">{eta}</p>
+      {/* (studio di design del 17/12/2026) Sul telefono erano quattro righe sopra le auto: una riga sola, che si apre. */}
+      <details className="nota-piccola nota-eta nota-eta--stretta">
+        <summary>
+          {t("sito.aiuto_art.eta.titolo")}
+          <Icona nome="giu" />
+        </summary>
+        <p>{eta}</p>
+      </details>
       {errore && ricerca.data ? (
         // Ricontrollo non riuscito: l'elenco resta da guardare, ma non si sceglie su prezzi non verificati.
         <Errore
@@ -708,26 +718,18 @@ function PassoAuto({
       ) : (
         <>
           <div className="filtri" role="group" aria-label={t("paginaAuto.filtri")}>
-            <button
-              type="button"
-              className="chip"
-              aria-pressed={!soloAutomatico}
-              onClick={() => setSoloAutomatico(false)}
-            >
-              {t("paginaAuto.tutte")}
-            </button>
-            {conAutomatico > 0 ? (
+            {filtroUtile ? (
               <button
                 type="button"
                 className="chip"
                 aria-pressed={soloAutomatico}
-                onClick={() => setSoloAutomatico(true)}
+                onClick={() => setSoloAutomatico((v) => !v)}
               >
                 {t("paginaAuto.automatico")} <span className="conta">{conAutomatico}</span>
               </button>
             ) : null}
             <label className="filtri__ordina">
-              {t("paginaAuto.ordina_per")}
+              <span>{t("paginaAuto.ordina_per")}</span>
               <select value={ordine} onChange={(e) => setOrdine(e.target.value as Ordine)}>
                 <option value="prezzo">{t("paginaAuto.prezzo_piu_basso")}</option>
                 <option value="prezzo_alto">{t("paginaAuto.prezzo_piu_alto")}</option>

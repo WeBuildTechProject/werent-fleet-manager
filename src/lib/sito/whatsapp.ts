@@ -1,0 +1,15 @@
+/** Regole del pulsante WhatsApp fisso (src/components/sito/whatsapp.tsx): dove non c'è e a quale sede scrive. */
+
+/** Dati del conducente e pagamento, esito e gestione della prenotazione, check-in, accesso e area clienti. */
+const SENZA = /^\/(prenota\/dati|prenotazione|gestisci|checkin|accedi|registrati|area|area-riservata)(\/|$)/;
+
+/** `pagina`: percorso senza la lingua. */
+export function senzaWhatsapp(pagina: string): boolean {
+  return SENZA.test(pagina);
+}
+
+/** Sede cercata (`?da=LIN`), poi quella della pagina (`/sedi/lin`), altrimenti il primo gruppo. */
+export function recapitoDellaPagina<G extends { codici: string[] }>(gruppi: readonly G[], pagina: string, cercata: unknown): G | undefined {
+  const codice = typeof cercata === "string" && cercata ? cercata : /^\/sedi\/([a-z]{3})\/?$/i.exec(pagina)?.[1];
+  return gruppi.find((g) => codice && g.codici.includes(codice.toUpperCase())) ?? gruppi[0];
+}

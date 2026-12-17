@@ -53,7 +53,7 @@ export function gruppiRecapiti(sedi: readonly WBranch[] | null | undefined): { c
 }
 
 /** Sedi del catalogo già caricato dalla pagina aperta, se c'è: nessuna chiamata in più per piè e riquadro d'aiuto. */
-function useSediPagina(): WBranch[] | null {
+export function useSediPagina(): WBranch[] | null {
   return useMatches({
     select: (m) => {
       for (const x of m) {

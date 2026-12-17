@@ -108,9 +108,9 @@ if (SEZIONI.includes("eta"))
       const page = await ctx.newPage();
       await page.goto(`${SITE}${pref(l)}/prenota/auto?${ricerca}`, { waitUntil: "networkidle" });
       await page.locator(".elenco-auto li").first().waitFor({ timeout: 30_000 });
-      const spazio = await page.evaluate(() => document.querySelector(".filtri").getBoundingClientRect().top - document.querySelector(".nota-eta").getBoundingClientRect().bottom);
-      atteso(spazio >= 16, `età ${l} ${w}: ${Math.round(spazio)} px tra la frase e i filtri`);
-      await page.locator(".nota-eta").scrollIntoViewIfNeeded();
+      const spazio = await page.evaluate(() => document.querySelector(".filtri").getBoundingClientRect().top - [...document.querySelectorAll(".nota-eta")].find((e) => e.offsetParent).getBoundingClientRect().bottom);
+      atteso(spazio >= (w < 600 ? 4 : 16), `età ${l} ${w}: ${Math.round(spazio)} px tra la frase e i filtri`);
+      await page.locator(".nota-eta:visible").scrollIntoViewIfNeeded();
       await page.screenshot({ path: path.join(out, `eta-${l}-${w}.png`) });
       await ctx.close();
     }

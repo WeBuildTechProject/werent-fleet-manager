@@ -14,6 +14,7 @@ import { NastroAnteprima } from "@/components/sito/nastro";
 import { PaginaErrore } from "@/components/sito/pagina-errore";
 import { Piede } from "@/components/sito/piede";
 import { Testata } from "@/components/sito/testata";
+import { WhatsappFisso } from "@/components/sito/whatsapp";
 import { LinguaProvider, useLingua } from "@/i18n/contesto";
 import { CHIAVI_COMUNI } from "@/i18n/gruppi";
 import { eLingua, infoLingua, linguaDaParametro, percorsoSenzaLingua } from "@/i18n/lingue";
@@ -75,6 +76,7 @@ function Guscio() {
       <NastroAnteprima />
       <Testata />
       <Outlet />
+      <WhatsappFisso />
       <Piede />
     </div>
   );
