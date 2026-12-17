@@ -96,7 +96,7 @@ for (const l of LINGUE)
     const page = await ctx.newPage();
     await page.goto(`${SITE}${pref(l)}/prenota/auto?${ricerca}`, { waitUntil: "networkidle" });
     await page.locator(".elenco-auto li").first().waitFor({ timeout: 20_000 });
-    atteso((await page.locator(".nota-eta").innerText()).length > 20, `${l} ${w}: età e supplemento sopra le auto`);
+    atteso((await page.locator(".nota-eta").first().innerText()).length > 20, `${l} ${w}: età e supplemento sopra le auto`);
     await page.screenshot({ path: path.join(out, `auto-${l}-${w}.png`) });
     await page.goto(`${SITE}${pref(l)}/prenota/dati?${ricerca}&cat=${CAT}`, { waitUntil: "networkidle" });
     await page.locator("form .pagamenti").waitFor({ timeout: 20_000 });

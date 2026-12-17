@@ -106,7 +106,7 @@ function ScriptAmbiente() {
  */
 function AnticipoCarattere({ lingua }: { lingua: string }) {
   if (lingua === "ar" || lingua === "zh") return null;
-  return <link rel="preload" href={`/font/inter-${lingua === "ru" ? "cyrillic" : "latin"}.woff2`} as="font" type="font/woff2" crossOrigin="anonymous" />;
+  return <link rel="preload" href={`/font/inter-2-${lingua === "ru" ? "cyrillic" : "latin"}.woff2`} as="font" type="font/woff2" crossOrigin="anonymous" />;
 }
 
 /** (P2, 14/12/2026) Pagine rifatte con le 9 lingue: hanno testata e piè nuovi (src/routes/{-$lang}/route.tsx). */

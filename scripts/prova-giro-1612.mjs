@@ -62,6 +62,8 @@ async function difetti(page, nome) {
     const tagliati = conTesto.filter((el) => {
       // Il nome della sede nella barra del percorso si accorcia apposta (c'è per intero nel riepilogo): da guardare.
       if (el.matches(".riass-ricerca strong")) return false;
+      // Testo solo per i lettori di schermo (riquadro di 1 px, come «Ordina per» sul telefono): non è tagliato.
+      if (el.clientWidth <= 1) return false;
       const s = getComputedStyle(el);
       const taglia = ["hidden", "clip"].includes(s.overflowX) || s.textOverflow === "ellipsis";
       return taglia && el.scrollWidth > el.clientWidth + 1;

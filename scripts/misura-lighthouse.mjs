@@ -122,6 +122,9 @@ const fuori = Object.entries(tutti).flatMap(([nome, v]) => [
   ...(v.cls >= 0.05 ? [`${nome}: spostamenti ${v.cls}, meno di 0,05`] : []),
   ...(v.js >= 200 ? [`${nome}: ${v.js} KB di JavaScript, meno di 200`] : []),
 ]);
+// Il limite di 95 è sul voto normale di Lighthouse (rete lenta simulata); con rete e processore rallentati davvero il voto è più severo: si
+// scrive sempre, così il confronto è completo.
+for (const [nome, v] of Object.entries(tutti)) console.log(`${nome}: voto ${v.prestazioni} (rallentato davvero ${v.prestazioniVere}), contenuto visibile ${v.lcpVero} ms (stima di Lighthouse ${v.lcp} ms)`);
 console.log(fuori.length ? `LIMITI SUPERATI\n${fuori.join("\n")}` : "Tutti i limiti rispettati");
 await browser.close();
 server.close();
