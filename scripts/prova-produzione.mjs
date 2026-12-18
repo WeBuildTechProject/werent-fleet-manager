@@ -13,19 +13,29 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 
 const SITO = "https://www.werentsrl.com";
-export const PAGINE = ["/", "/furgoni", "/sedi", "/aziende", "/contatti", "/aiuto", "/condizioni-generali", "/en", "/ar/sedi/cag"];
+// (18/12/2026, regola B2 di Alessio Biddiri) Dentro ci sono le pagine a cui puntano gli annunci: sempre 200.
+export const PAGINE = ["/", "/furgoni", "/mensile", "/sedi", "/sedi/cag", "/sedi/lin", "/aziende", "/contatti", "/aiuto", "/condizioni-generali", "/en", "/en/furgoni", "/en/sedi/cag", "/en/sedi/lin", "/ar/sedi/cag"];
 
 /** [chiesto, atteso]: 301 con i parametri della pubblicità conservati. La tabella intera è provata in rimandi.test.ts. */
 export const RIMANDI = [
   ["/flotta?gclid=prova&utm_source=google", "/?gclid=prova&utm_source=google"],
   ["/flotta?class=van&gclid=prova", "/furgoni?class=van&gclid=prova"],
-  ["/prenota?from=CAG&gclid=prova", "/?da=CAG&gclid=prova"],
+  // (18/12/2026, tabella A4 di Alessio Biddiri) Gli annunci in corso: sede già scelta, inglese, furgoni.
+  ["/prenota?from=CAG&gclid=prova", "/sedi/cag?da=CAG&gclid=prova"],
+  ["/prenota?from=LIN&gclid=TEST", "/sedi/lin?da=LIN&gclid=TEST"],
+  ["/prenota?from=LIN&utm_content=lin_eng&gclid=TEST", "/en/sedi/lin?da=LIN&utm_content=lin_eng&gclid=TEST"],
+  ["/prenota?from=CAG&class=business&gclid=TEST", "/furgoni?da=CAG&class=business&gclid=TEST"],
+  ["/prenota?gclid=prova", "/?gclid=prova"],
+  ["/milano/linate", "/sedi/lin"],
+  ["/milan/linate?gclid=TEST", "/en/sedi/lin?gclid=TEST"],
+  ["/furgoni/linate?gclid=TEST", "/furgoni?da=LIN&gclid=TEST"],
+  ["/veicoli-commerciali?ref=mensile", "/mensile?ref=mensile"],
   ["/noleggio-auto?gclid=prova", "/?gclid=prova"],
   ["/noleggio-van?gclid=prova", "/furgoni?gclid=prova"],
   ["/noleggio-veicoli-commerciali?gclid=prova", "/furgoni?gclid=prova"],
   ["/veicoli-commerciali", "/furgoni"],
   ["/business?gclid=prova", "/aziende?gclid=prova"],
-  ["/dove-siamo", "/sedi"],
+  ["/dove-siamo", "/"],
   // Pagine di prima dello staff e dell'area clienti: chiuse, alla home.
   ["/auth", "/"],
   ["/gestionale", "/"],
