@@ -59,6 +59,7 @@ import {
   limitiExtra,
   massimoExtra,
   mostraAnnulloGratis,
+  scelteDiPagamento,
   motivoComune,
   prezzoExtra,
   type Passo,
@@ -382,6 +383,7 @@ function Contenuto({
     nascita: nascitaValida,
     codice: r.codice,
     lingua,
+    paga: r.paga,
   });
   const preventivo = useQuery({
     queryKey: chiave,
@@ -395,6 +397,7 @@ function Contenuto({
         insurancePackageId: protezione?.id ?? null,
         extras: extra,
         driverBirthDate: nascitaValida,
+        ...(r.paga === "ora" ? { payMode: "ora" as const } : {}),
       };
       if (r.codice) {
         const q = await quoteFn({ data: { ...dati, couponCode: r.codice } });
@@ -546,6 +549,7 @@ function Contenuto({
               }}
               valoriErrore={valoriErrore}
               hrefAuto={href("auto")}
+              onPaga={(m) => vai("dati", { paga: m === "ora" ? "ora" : undefined }, true)}
             />
             <aside>{riepilogo}</aside>
           </div>
@@ -1050,7 +1054,10 @@ function PassoDati({
   onCodice,
   valoriErrore,
   hrefAuto,
+  onPaga,
 }: {
+  /** (gestionale 1.0.285) Scelta fra «paga tutto ora» e acconto: cambia l'indirizzo e quindi il preventivo. */
+  onPaga: (modo: "ora" | "acconto") => void;
   config: WConfig;
   viaggio: Viaggio & { trip: Trip };
   categoria: WCategory;
@@ -1138,6 +1145,7 @@ function PassoDati({
   const campoSbagliato = Object.entries(errori).some(([k, v]) => k !== "turnstile" && v);
   const mostra = (k: keyof typeof errori) => prova && errori[k];
 
+  const scelte = scelteDiPagamento(preventivo);
   const invia = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     // Il bottone della barra in basso (telefono) non si spegne durante l'invio: un secondo tocco non fa niente.
@@ -1162,6 +1170,8 @@ function PassoDati({
       insurancePackageId: protezione?.id ?? null,
       extras: extra,
       couponCode: r.codice ?? null,
+      // (gestionale 1.0.285) «Paga tutto ora» solo se il preventivo mostrato era davvero in quel modo.
+      ...(preventivo?.payMode === "ora" && r.paga === "ora" ? { payMode: "ora" as const } : {}),
       driverBirthDate: nascita,
       customer: {
         firstName: cliente.firstName.trim(),
@@ -1405,6 +1415,39 @@ function PassoDati({
             {erroreCodice ?? (r.codice ? t("sito.prenota.codice_ok", { codice: r.codice }) : "")}
           </span>
         </div>
+        {/* (gestionale 1.0.285, come il modello) La scelta c'è solo se il gestionale ha lo sconto acceso, se si può ancora
+            pagare l'acconto e se lo sconto è davvero il più conveniente: altrimenti le due cifre sarebbero uguali. */}
+        {scelte ? (
+          <fieldset className="modi-pagamento">
+            <legend>{t("sito.prenota.paga_titolo")}</legend>
+            <label className="modo">
+              <input type="radio" name="modo-pagamento" checked={preventivo?.payMode === "ora"} onChange={() => onPaga("ora")} />
+              <span className="modo__testa">
+                <strong>{t("sito.prenota.paga_ora_t")}</strong>
+                <strong>{euro(scelte.ora.totalCents, info.locale)}</strong>
+              </span>
+              <small>
+                {t("sito.prenota.paga_ora_p", {
+                  pct: scelte.ora.discountPct.toLocaleString(info.locale),
+                  risparmio: euro(scelte.ora.discountCents, info.locale),
+                })}
+              </small>
+            </label>
+            <label className="modo">
+              <input type="radio" name="modo-pagamento" checked={preventivo?.payMode !== "ora"} onChange={() => onPaga("acconto")} />
+              <span className="modo__testa">
+                <strong>{t("sito.prenota.paga_acconto_t")}</strong>
+                <strong>{euro(scelte.acconto.totalCents, info.locale)}</strong>
+              </span>
+              <small>
+                {t("sito.prenota.paga_acconto_p", {
+                  ora: euro(scelte.acconto.payNowCents, info.locale),
+                  ritiro: euro(scelte.acconto.payAtPickupCents, info.locale),
+                })}
+              </small>
+            </label>
+          </fieldset>
+        ) : null}
         {preventivo ? (
           <div className="pagamenti">
             <div>

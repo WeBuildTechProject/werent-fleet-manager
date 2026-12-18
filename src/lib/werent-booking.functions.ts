@@ -139,6 +139,8 @@ export type WRules = {
   holdMinutes: number;
   advancePct: number;
   fullPaymentWithinDays: number;
+  /** (gestionale 1.0.285) Sconto «Paga ora» in percento; 0 o assente = spento. */
+  payNowDiscountPct?: number;
   cancellationNoticeHours: number;
   cancellationMinPenaltyCents: number;
   /** (1.0.271) Senza protezione non si prenota online. Manca nei gestionali più vecchi: allora si può. */
@@ -189,6 +191,8 @@ export type WSearchRow = {
   reasonValue?: number | null;
   /** Se il motivo della sede riguarda il ritiro o la riconsegna (1.0.268). */
   reasonLeg?: string | null;
+  /** (gestionale 1.0.285) Totale pagando tutto ora, accanto al prezzo normale; assente a sconto spento. */
+  payNowOption?: WPagaOra;
   quote: WQuote | null;
   depositCents: number | null;
 };
@@ -198,7 +202,11 @@ export type WFullQuote = {
   payNow: { amountCents: number; full: boolean };
   payAtPickupCents: number;
   depositCents: number | null;
+  /** (gestionale 1.0.285) Solo con lo sconto «Paga ora» acceso: modo che vale e le due scelte con le loro cifre. */
+  payMode?: "ora" | "acconto";
+  payModes?: { acconto?: { totalCents: number; payNowCents: number; payAtPickupCents: number }; ora: WPagaOra };
 };
+export type WPagaOra = { discountPct: number; totalCents: number; discountCents: number; applied: boolean };
 /**
  * Risposta di POST /bookings: nessun numero di prenotazione finché il cliente non paga. C'è solo il blocco temporaneo
  * dell'auto (hold), che si segue con GET /holds/:id sulla pagina /prenotazione/esito.
@@ -308,6 +316,8 @@ const choiceInput = tripInput.extend({
   insurancePackageId: z.string().uuid().nullish(),
   /** Codice promo: lo valuta il gestionale (vale solo se è lo sconto più conveniente). */
   couponCode: z.string().trim().max(40).nullish(),
+  /** (gestionale 1.0.285) «ora» = paga tutto subito con lo sconto «Paga ora», se il gestionale lo ha acceso. */
+  payMode: z.enum(["ora", "acconto"]).optional(),
 });
 
 function trip(t: z.infer<typeof tripInput>) {
@@ -386,6 +396,7 @@ export async function preventivoDalGestionale(input: unknown, attesaMs?: number)
       extras: data.extras,
       insurancePackageId: data.insurancePackageId ?? null,
       ...(data.couponCode ? { couponCode: data.couponCode } : {}),
+      ...(data.payMode === "ora" ? { payMode: "ora" } : {}),
     },
     {},
     undefined,

@@ -1496,6 +1496,58 @@
     color: rgba(255, 255, 255, 0.66);
     font-size: 13px;
   }
+  .auto__totale small.auto__paga-ora {
+    color: #b8e0c4;
+    font-weight: 600;
+  }
+  .modi-pagamento {
+    border: 0;
+    padding: 0;
+    margin: 18px 0 14px;
+    display: grid;
+    gap: 10px;
+  }
+  .modi-pagamento legend {
+    font-weight: 700;
+    margin-bottom: 8px;
+    padding: 0;
+  }
+  .modo {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    column-gap: 12px;
+    row-gap: 4px;
+    align-items: center;
+    border: 1.5px solid var(--linea);
+    border-radius: 14px;
+    padding: 14px 16px;
+    background: #fff;
+    cursor: pointer;
+  }
+  .modo:has(input:checked) {
+    border-color: var(--verde, #4a6b53);
+    box-shadow: 0 0 0 1px var(--verde, #4a6b53);
+  }
+  .modo:has(input:focus-visible) {
+    outline: 2px solid var(--inchiostro);
+    outline-offset: 2px;
+  }
+  .modo input {
+    width: 20px;
+    height: 20px;
+    accent-color: var(--verde, #4a6b53);
+  }
+  .modo__testa {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    align-items: baseline;
+  }
+  .modo small {
+    grid-column: 2;
+    color: var(--salvia);
+    font-size: 14px;
+  }
   .auto__giorno {
     display: block;
     color: rgba(255, 255, 255, 0.62);

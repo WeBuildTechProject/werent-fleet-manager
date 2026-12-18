@@ -28,7 +28,9 @@ export const chiavePreventivo = (x: {
   nascita: string | null;
   codice: string | undefined;
   lingua: Lingua;
-}) => ["sito-quote", x.trip, x.categoria, x.protezione, x.extra, x.nascita, x.codice, x.lingua] as const;
+  /** (gestionale 1.0.285) Modo di pagamento scelto: cambia il preventivo. Assente = come sempre (stessa chiave di prima). */
+  paga?: "ora" | undefined;
+}) => (x.paga ? (["sito-quote", x.trip, x.categoria, x.protezione, x.extra, x.nascita, x.codice, x.lingua, x.paga] as const) : (["sito-quote", x.trip, x.categoria, x.protezione, x.extra, x.nascita, x.codice, x.lingua] as const));
 
 /** (gestionale 1.0.271) Senza protezione non si prenota online. Campo assente = gestionale più vecchio, come prima. */
 export const protezioneObbligatoria = (config: WConfig): boolean => config.rules.protectionRequired === true;

@@ -51,6 +51,8 @@ export const schemaRicerca = z.object({
     .optional()
     .catch(undefined),
   codice: z.string().trim().max(40).optional().catch(undefined),
+  /** (gestionale 1.0.285) «Paga tutto ora» scelto: vale solo se il gestionale ha lo sconto acceso. */
+  paga: z.enum(["ora"]).optional().catch(undefined),
 });
 export type Ricerca = z.infer<typeof schemaRicerca>;
 
@@ -595,4 +597,17 @@ export function prezzoAlGiorno(totalCents: number, days: number): number | null 
 /** «Cancellazione gratuita fino a N ore prima»: solo se il gestionale dà le ore e per questa ricerca il termine non è già passato. */
 export function mostraAnnulloGratis(ore: number, termineScaduto: boolean): boolean {
   return Number.isFinite(ore) && ore > 0 && !termineScaduto;
+}
+
+/**
+ * (gestionale 1.0.285) Le due scelte di pagamento si mostrano solo se il gestionale ha lo sconto «Paga ora» acceso, se
+ * l'acconto è ancora possibile (ritiro non vicino) e se lo sconto è davvero il più conveniente e vale qualcosa:
+ * altrimenti le due cifre sarebbero uguali e la scelta confonderebbe.
+ */
+export function scelteDiPagamento<A extends { totalCents: number }, O extends { totalCents: number; discountCents: number; applied: boolean }>(
+  p: { payModes?: { acconto?: A; ora: O } | undefined } | null | undefined,
+): { acconto: A; ora: O } | null {
+  const m = p?.payModes;
+  if (!m?.acconto || !m.ora.applied || m.ora.discountCents <= 0 || m.ora.totalCents >= m.acconto.totalCents) return null;
+  return { acconto: m.acconto, ora: m.ora };
 }

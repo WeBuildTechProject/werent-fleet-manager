@@ -664,6 +664,24 @@ createServer(async (req, res) => {
   if (path === "/bookings" && state.franchigie271 && !body?.insurancePackageId) return fail(res, 422, "protection_required", "Per prenotare online scegli una protezione");
   // Nel vero solo la prenotazione risponde 409: il preventivo di un'auto esaurita ha il prezzo e `available: false`.
   if (path === "/bookings" && body?.categoryId === NON_DISPONIBILE) return fail(res, 409, "not_available", "Nessun veicolo disponibile");
+  // (gestionale 1.0.285) {"pagaOra": 5} con /__prova/config = sconto «Paga ora» acceso al 5% sul solo noleggio.
+  if (path === "/quote" && state.pagaOra) {
+    const q = quoteFor(body);
+    const noleggio = q.lines.filter((l) => l.kind === "noleggio").reduce((x, l) => x + l.totalCents, 0);
+    const sconto = Math.round((noleggio * state.pagaOra) / 100);
+    const ora = body.payMode === "ora";
+    const acconto = Math.round((q.totalCents * rules.advancePct) / 100);
+    const scontato = { ...q, lines: [...q.lines, { kind: "sconto", code: "sconto_paga_ora", label: `Paga ora (${state.pagaOra} %)`, quantity: 1, unitCents: -sconto, totalCents: -sconto }], totalCents: q.totalCents - sconto };
+    return send(res, 200, {
+      available: body.categoryId !== NON_DISPONIBILE && !occupata(body.categoryId),
+      quote: ora ? scontato : q,
+      payNow: ora ? { amountCents: scontato.totalCents, full: true } : { amountCents: acconto, full: false },
+      payAtPickupCents: ora ? 0 : q.totalCents - acconto,
+      depositCents: deposito(body),
+      payMode: ora ? "ora" : "acconto",
+      payModes: { acconto: { totalCents: q.totalCents, payNowCents: acconto, payAtPickupCents: q.totalCents - acconto }, ora: { discountPct: state.pagaOra, totalCents: scontato.totalCents, discountCents: sconto, applied: true } },
+    });
+  }
   if (path === "/quote") {
     const q = quoteFor(body);
     const pay = Math.round((q.totalCents * rules.advancePct) / 100);

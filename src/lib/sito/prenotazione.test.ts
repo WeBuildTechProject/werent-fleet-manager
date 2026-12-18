@@ -10,6 +10,7 @@ import {
   chiusaQuelGiorno,
   controllaRicerca,
   mostraAnnulloGratis,
+  scelteDiPagamento,
   prezzoAlGiorno,
   orariDivisi,
   dopoIlRitorno,
@@ -320,5 +321,21 @@ describe("scheda dell'auto come il modello (18/12/2026)", () => {
     expect(mostraAnnulloGratis(48, true)).toBe(false);
     expect(mostraAnnulloGratis(0, false)).toBe(false);
     expect(mostraAnnulloGratis(Number.NaN, false)).toBe(false);
+  });
+});
+
+describe("scelta fra «paga tutto ora» e acconto (gestionale 1.0.285)", () => {
+  const acconto = { totalCents: 22000, payNowCents: 4400, payAtPickupCents: 17600 };
+  const ora = { discountPct: 5, totalCents: 21200, discountCents: 800, applied: true };
+  it("si mostra solo quando le due cifre sono davvero diverse e l'acconto è possibile", () => {
+    expect(scelteDiPagamento({ payModes: { acconto, ora } })).toEqual({ acconto, ora });
+    // Gestionale più vecchio o sconto spento: nessun campo.
+    expect(scelteDiPagamento({})).toBeNull();
+    expect(scelteDiPagamento(undefined)).toBeNull();
+    // Ritiro vicino: si paga comunque tutto, lo sconto è già nel prezzo.
+    expect(scelteDiPagamento({ payModes: { ora } })).toBeNull();
+    // Un altro sconto è più conveniente: stesso totale nei due modi.
+    expect(scelteDiPagamento({ payModes: { acconto, ora: { ...ora, applied: false, discountCents: 0, totalCents: 22000 } } })).toBeNull();
+    expect(scelteDiPagamento({ payModes: { acconto, ora: { ...ora, discountCents: 0, totalCents: 22000 } } })).toBeNull();
   });
 });

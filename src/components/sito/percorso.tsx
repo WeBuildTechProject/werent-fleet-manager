@@ -276,6 +276,10 @@ export function SchedaAuto({
               </small>
               <strong>{euro(riga.quote.totalCents, info.locale)}</strong>
               {/* (18/12/2026, come il modello) Prezzo al giorno: media del totale mostrato (src/lib/sito/prenotazione.ts). */}
+              {/* (gestionale 1.0.285) Con lo sconto «Paga ora» acceso: la cifra di chi paga tutto subito, se è più bassa. */}
+              {riga.payNowOption?.applied && riga.payNowOption.totalCents < riga.quote.totalCents ? (
+                <small className="auto__paga-ora">{t("sito.prenota.paga_ora_scheda", { importo: euro(riga.payNowOption.totalCents, info.locale) })}</small>
+              ) : null}
               {alGiorno != null ? (
                 <span className="auto__giorno">
                   <strong>{euro(alGiorno, info.locale)}</strong> {t("unitaTesto.al_giorno")}
