@@ -669,7 +669,7 @@ function PassoAuto({
   const searchFn = useServerFn(werentSearch);
   const giornoBreve = (iso: string) => new Intl.DateTimeFormat(info.locale, { day: "numeric", month: "long", timeZone: "UTC" }).format(new Date(`${iso}T12:00:00Z`));
   // Stessa ricerca, ma tra le auto: per chi cercava un furgone che non c'è.
-  const hrefAuto = `${percorso("/prenota/auto")}?${new URLSearchParams({ da: viaggio.ritiro.code, ...(viaggio.riconsegna.code !== viaggio.ritiro.code ? { a: viaggio.riconsegna.code } : {}), dal: viaggio.trip.dateFrom, oraDal: viaggio.trip.timeFrom, al: viaggio.trip.dateTo, oraAl: viaggio.trip.timeTo, ...(codice ? { codice } : {}) }).toString()}`;
+  const hrefAuto = `${percorso("/prenota/auto")}?${new URLSearchParams({ da: viaggio.ritiro.code, ...(viaggio.riconsegna.code !== viaggio.ritiro.code ? { a: viaggio.riconsegna.code } : {}), dal: viaggio.trip.dateFrom, oraDal: viaggio.trip.timeFrom, al: viaggio.trip.dateTo, oraAl: viaggio.trip.timeTo, ...(codice ? { codice } : {}), ...("driverAge" in viaggio.trip ? { eta: String(viaggio.trip.driverAge) } : {}) }).toString()}`;
   const valoriRegole = useMemo(() => valoriAiuto(config, info.locale), [config, info.locale]);
   const [soloAutomatico, setSoloAutomatico] = useState(false);
   const [ordine, setOrdine] = useState<Ordine>("prezzo");

@@ -14,6 +14,7 @@ import {
   scelteDiPagamento,
   totaleExtraDaRighe,
   fasceEta,
+  fasciaScelta,
   prezzoAlGiorno,
   orariDivisi,
   dopoIlRitorno,
@@ -414,5 +415,26 @@ describe("fasceEta (18/12/2026): età nella ricerca, dal gestionale", () => {
     expect(viaggioDa({ ...base, eta: 19 }, config)!.trip).toMatchObject({ driverAge: 19 });
     expect(viaggioDa({ ...base, eta: 30 }, config)!.trip).not.toHaveProperty("driverAge");
     expect(viaggioDa(base, config)!.trip).not.toHaveProperty("driverAge");
+  });
+});
+
+describe("fasciaScelta (revisione del 18/12/2026): due fasce senza supplemento", () => {
+  const fasce = fasceEta({
+    rules: { driverAgeMin: 19, driverAgeMax: 86 } as WConfig["rules"],
+    ageSurcharges: [{ minAge: 21, maxAge: 24, dailyCents: 1000, maxPerRentalCents: null }],
+  });
+  it("le tre fasce hanno età minime diverse, e senza scelta vale la più ampia senza supplemento", () => {
+    expect(fasce.map((f) => [f.min, f.max, f.valore])).toEqual([[19, 20, null], [21, 24, 21], [25, 86, null]]);
+    expect(fasciaScelta(fasce, "")).toMatchObject({ min: 25, valore: null });
+    expect(fasciaScelta(fasce, "abc")).toMatchObject({ min: 25 });
+  });
+  it("chi sceglie una fascia la ritrova: anche la prima senza supplemento", () => {
+    expect(fasciaScelta(fasce, "19")).toMatchObject({ min: 19, max: 20, valore: null });
+    expect(fasciaScelta(fasce, "21")).toMatchObject({ min: 21, valore: 21 });
+    expect(fasciaScelta(fasce, "25")).toMatchObject({ min: 25, valore: null });
+  });
+  it("senza fasce non c'è niente da scegliere; `eta=` vuoto nell'indirizzo non diventa zero", () => {
+    expect(fasciaScelta([], "19")).toBeNull();
+    expect(leggiRicerca({ eta: "" }).eta).toBeUndefined();
   });
 });

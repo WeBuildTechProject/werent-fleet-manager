@@ -464,6 +464,8 @@ export const werentBook = createServerFn({ method: "POST" })
       timeFrom: _b,
       dateTo: _c,
       timeTo: _d,
+      // (revisione del 18/12/2026) L'età della ricerca non serve alla prenotazione: lì c'è la data di nascita.
+      driverAge: _eta,
       ...rest
     } = data;
     return wrap(async () => {

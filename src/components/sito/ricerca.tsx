@@ -15,6 +15,7 @@ import {
   chiusaQuelGiorno,
   controllaRicerca,
   fasceEta,
+  fasciaScelta,
   giornoDellAnno,
   oggiRoma,
   orariDelGiorno,
@@ -68,6 +69,8 @@ export function Ricerca({
   // (18/12/2026, come il modello) Età del conducente: fasce dal gestionale. Vuoto = fascia senza supplemento.
   const [eta, setEta] = useState(iniziale?.eta != null ? String(iniziale.eta) : "");
   const fasce = useMemo(() => fasceEta(config), [config]);
+  // (revisione del 18/12/2026) La fascia si riconosce dall'età minima: con due fasce senza supplemento la tendina non salta.
+  const fascia = fasciaScelta(fasce, eta);
   const [problema, setProblema] = useState<ProblemaRicerca | null>(null);
   const [calendario, setCalendario] = useState<"dal" | "al" | null>(null);
 
@@ -148,7 +151,7 @@ export function Ricerca({
       oraAl,
       ...(tipo === "furgone" ? { tipo } : {}),
       ...(conCodice && codice.trim() ? { codice: codice.trim() } : {}),
-      ...(fasce.some((f) => f.valore != null && String(f.valore) === eta) ? { eta: Number(eta) } : {}),
+      ...(fascia?.valore != null ? { eta: fascia.valore } : {}),
     };
     const p = controllaRicerca(r, config, Date.now(), romeToIso, altra);
     setProblema(p);
@@ -291,11 +294,11 @@ export function Ricerca({
             <select
               id={`${id}-eta`}
               name="eta"
-              value={fasce.some((f) => f.valore != null && String(f.valore) === eta) ? eta : ""}
+              value={fascia ? String(fascia.min) : ""}
               onChange={(e) => setEta(e.target.value)}
             >
               {fasce.map((f) => (
-                <option key={f.min} value={f.valore ?? ""}>
+                <option key={f.min} value={f.min}>
                   {t("sito.ricerca.eta_fascia", { min: f.min, max: f.max })}
                 </option>
               ))}

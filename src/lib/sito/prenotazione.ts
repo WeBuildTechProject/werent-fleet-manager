@@ -54,7 +54,7 @@ export const schemaRicerca = z.object({
   /** (gestionale 1.0.285) «Paga tutto ora» scelto: vale solo se il gestionale ha lo sconto acceso. */
   paga: z.enum(["ora"]).optional().catch(undefined),
   /** (18/12/2026, come il modello) Età dichiarata nella ricerca: la fascia con supplemento. Assente = fascia senza supplemento. */
-  eta: z.coerce.number().int().min(0).max(120).optional().catch(undefined),
+  eta: z.preprocess((v) => (v === "" || v == null ? undefined : v), z.coerce.number().int().min(0).max(120).optional()).catch(undefined),
 });
 export type Ricerca = z.infer<typeof schemaRicerca>;
 
@@ -665,4 +665,15 @@ export function fasceEta(config: Pick<WConfig, "rules" | "ageSurcharges"> | null
   if (da <= max) fasce.push({ min: da, max, valore: null });
   // Tutte con supplemento, o tutte senza: la tendina non aiuterebbe.
   return fasce.some((f) => f.valore == null) ? fasce : [];
+}
+
+/**
+ * (revisione del 18/12/2026) Fascia scelta nella tendina: quella che comincia dall'età scritta, altrimenti la più ampia
+ * senza supplemento. Le fasce si riconoscono dall'età minima, che è unica anche con due fasce senza supplemento.
+ */
+export function fasciaScelta<F extends { min: number; max: number; valore: number | null }>(fasce: readonly F[], eta: string): F | null {
+  const scritta = fasce.find((f) => String(f.min) === eta);
+  if (scritta) return scritta;
+  const senza = fasce.filter((f) => f.valore == null).sort((a, b) => b.max - b.min - (a.max - a.min));
+  return senza[0] ?? null;
 }
