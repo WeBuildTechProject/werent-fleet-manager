@@ -647,6 +647,14 @@
     color: var(--primario);
     margin-top: 2px;
   }
+  /* (18/12/2026, come il modello) Voci escluse dalla protezione: croce grigia, testo più chiaro. */
+  .elenco-spunte--no {
+    margin-top: 10px;
+    color: var(--salvia);
+  }
+  .elenco-spunte--no .ic {
+    color: var(--salvia);
+  }
   .foto-riquadro {
     border-radius: var(--r-grande);
     overflow: hidden;

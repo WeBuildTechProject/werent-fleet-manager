@@ -987,10 +987,19 @@ function PassoProtezione({
                     ))}
                   </ul>
                 ) : null}
+                {/* (18/12/2026, come il modello) Gli esclusi in elenco con la croce, sotto i coperti: le schede si confrontano. */}
                 {p.excludedDamages?.length ? (
-                  <p className="nota-piccola">
-                    {t("sito.prenota.esclusi")}: {p.excludedDamages.join(", ")}
-                  </p>
+                  <ul className="elenco-spunte elenco-spunte--no" data-testid="prot-esclusi">
+                    {p.excludedDamages.map((d) => (
+                      <li key={d}>
+                        <Icona nome="x" />
+                        <span>
+                          <span className="sr">{t("sito.prenota.esclusi")}: </span>
+                          {d}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
                 ) : null}
                 {/* (decisione del responsabile del 16/12/2026) Né gli importi per categoria né la nota del tariffario, che è interna
                     («fascia 2»): solo il testo scritto per il cliente (gestionale 1.0.271); se non c'è, si dice in sede. */}
