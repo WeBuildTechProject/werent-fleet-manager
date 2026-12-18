@@ -403,7 +403,7 @@
   "paginaAuto.cambia_date": "Изменить даты",
   "paginaAuto.guarda_le_auto": "Смотреть автомобили",
   "paginaAuto.prezzo_totale_prima_di_confermare": "Итоговая цена до подтверждения",
-  "paginaAuto.cancellazione_gratuita_fino_a": "Бесплатная отмена за {ore} часов",
+  "paginaAuto.cancellazione_gratuita_fino_a": "Бесплатная отмена не позднее чем за {ore} ч до получения",
   "paginaAuto.pacchetto": "Пакет {kmTesto}",
   "paginaAuto.km_illimitati": "Неограниченный пробег",
   "paginaAuto.incluso": "Включено",

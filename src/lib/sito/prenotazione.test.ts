@@ -9,6 +9,8 @@ import {
   chiaveErrore,
   chiusaQuelGiorno,
   controllaRicerca,
+  mostraAnnulloGratis,
+  prezzoAlGiorno,
   orariDivisi,
   dopoIlRitorno,
   dopoLaChiusura,
@@ -298,5 +300,25 @@ describe("acquisto da contare all'esito (GA4 e Google Ads)", () => {
     expect(acquistoDaContare(h("confermata", { booking: { code: "PROVA-123456" } }))).toBeNull();
     expect(acquistoDaContare(h("confermata", { totalCents: 0 }))).toBeNull();
     expect(acquistoDaContare(null)).toBeNull();
+  });
+});
+
+describe("scheda dell'auto come il modello (18/12/2026)", () => {
+  it("prezzo al giorno: media del totale, al centesimo in su, mai per un giorno solo", () => {
+    expect(prezzoAlGiorno(10000, 3)).toBe(3334);
+    expect(prezzoAlGiorno(9000, 3)).toBe(3000);
+    expect(prezzoAlGiorno(9000, 1)).toBeNull();
+    expect(prezzoAlGiorno(0, 3)).toBeNull();
+    expect(prezzoAlGiorno(9000, 0)).toBeNull();
+    expect(prezzoAlGiorno(Number.NaN, 3)).toBeNull();
+    // Mai meno del vero: la cifra per i giorni copre sempre il totale.
+    for (const [tot, g] of [[10001, 7], [33333, 4], [1, 2]] as const) expect(prezzoAlGiorno(tot, g)! * g).toBeGreaterThanOrEqual(tot);
+  });
+
+  it("cancellazione gratuita: solo con le ore del gestionale e se il termine non è già passato", () => {
+    expect(mostraAnnulloGratis(48, false)).toBe(true);
+    expect(mostraAnnulloGratis(48, true)).toBe(false);
+    expect(mostraAnnulloGratis(0, false)).toBe(false);
+    expect(mostraAnnulloGratis(Number.NaN, false)).toBe(false);
   });
 });

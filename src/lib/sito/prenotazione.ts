@@ -581,3 +581,18 @@ export function acquistoDaContare(
   if (!Number.isFinite(h.totalCents) || h.totalCents <= 0) return null;
   return { reservationCode: h.booking.code, value: h.totalCents / 100, currency: "EUR" };
 }
+
+/**
+ * (18/12/2026, come il modello) Prezzo «al giorno» nella scheda dell'auto: il totale mostrato diviso per i giorni,
+ * arrotondato al centesimo in su, così non si mostra mai meno del vero. È una media: comprende i supplementi già nel
+ * totale. Per un giorno solo non serve (è il totale).
+ */
+export function prezzoAlGiorno(totalCents: number, days: number): number | null {
+  if (!Number.isFinite(totalCents) || !Number.isInteger(days) || days <= 1 || totalCents <= 0) return null;
+  return Math.ceil(totalCents / days);
+}
+
+/** «Cancellazione gratuita fino a N ore prima»: solo se il gestionale dà le ore e per questa ricerca il termine non è già passato. */
+export function mostraAnnulloGratis(ore: number, termineScaduto: boolean): boolean {
+  return Number.isFinite(ore) && ore > 0 && !termineScaduto;
+}

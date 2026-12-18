@@ -9,7 +9,7 @@ import { useLingua } from "@/i18n/contesto";
 import { company } from "@/lib/company";
 import { euro, giornoBreve, istante } from "@/lib/sito/formati";
 import { nomeRiga, rigaProtezione } from "@/lib/sito/righe";
-import { PASSI, chiaveErrore, fotoCategoria, franchigiaPerCliente, motivoNonDisponibile, nomeModelli, type Passo } from "@/lib/sito/prenotazione";
+import { PASSI, chiaveErrore, fotoCategoria, franchigiaPerCliente, motivoNonDisponibile, nomeModelli, prezzoAlGiorno, type Passo } from "@/lib/sito/prenotazione";
 import type { WBranch, WCategory, WFullQuote, WLine, WProtection, WSearchRow } from "@/lib/werent-booking.functions";
 
 import { FotoAuto } from "./foto";
@@ -187,6 +187,7 @@ export function SchedaAuto({
 }) {
   const { t, tp, info, lingua } = useLingua();
   const disponibile = Boolean(riga?.available && riga.quote);
+  const alGiorno = riga?.quote ? prezzoAlGiorno(riga.quote.totalCents, riga.quote.days) : null;
   const motivo = motivoNonDisponibile(riga, categoria.minDriverAge);
   const automatico = categoria.transmission?.toLowerCase().startsWith("auto");
   return (
@@ -255,10 +256,10 @@ export function SchedaAuto({
                 {t("sito.prenota.totale_per", { giorni: tp("plurale.giorni", riga.quote.days) })}
               </small>
               <strong>{euro(riga.quote.totalCents, info.locale)}</strong>
-              {/* (18/12/2026, come il modello) Prezzo al giorno: il totale mostrato diviso per i giorni, così le due cifre tornano sempre. */}
-              {riga.quote.days > 1 ? (
+              {/* (18/12/2026, come il modello) Prezzo al giorno: media del totale mostrato (src/lib/sito/prenotazione.ts). */}
+              {alGiorno != null ? (
                 <span className="auto__giorno">
-                  <strong>{euro(Math.round(riga.quote.totalCents / riga.quote.days), info.locale)}</strong> {t("unitaTesto.al_giorno")}
+                  <strong>{euro(alGiorno, info.locale)}</strong> {t("unitaTesto.al_giorno")}
                 </span>
               ) : null}
               {/* (prova da cliente del 16/12/2026, n. 9) Il supplemento è già nel totale: senza dirlo si scopriva solo al passo dopo. */}

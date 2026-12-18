@@ -69,7 +69,7 @@ async function compila(page, email) {
 }
 /** Prenota e si ferma sulla pagina finta di Stripe; torna il numero della sessione. */
 async function finoAStripe(page) {
-  await page.locator("button[type=submit]").click();
+  await page.locator("form button[type=submit]").click();
   await page.waitForURL("https://checkout.stripe.com/**", { timeout: 30_000 });
   return page.url().split("/").pop();
 }
@@ -252,7 +252,7 @@ async function prova() {
     await vai(page, dati(g));
     await compila(page, email);
     const premi = async (quante) => {
-      await page.locator("button[type=submit]").click();
+      await page.locator("form button[type=submit]").click();
       await aspetta("pagina di pagamento", () => chieste.length >= quante, 30_000);
       await pausa(300);
       await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true })));

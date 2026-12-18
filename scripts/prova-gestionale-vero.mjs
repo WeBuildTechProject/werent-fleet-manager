@@ -220,7 +220,7 @@ async function prova() {
         for (const [k, v] of Object.entries({ firstName: "Persona", lastName: "Di Prova", email, phone: `+39 000 000 ${1000 + giro}`, nascita: "1990-05-10" })) await page.locator(`[id$="-${k}"]`).fill(v);
         await page.locator(".consenso input").nth(0).check();
         await page.locator(".consenso input").nth(1).check();
-        await page.locator("button[type=submit]").click();
+        await page.locator("#modulo-dati button[type=submit]").click();
         await page.waitForURL("https://checkout.stripe.com/**", { timeout: 30_000 });
         const pagato = await pannello("/paga", { sessione: page.url().split("/").pop() });
         await page.goto(pagato.successUrl.replace(VERO.url, sito.url), { waitUntil: "networkidle" });

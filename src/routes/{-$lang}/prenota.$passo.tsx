@@ -58,6 +58,7 @@ import {
   viaggioDa,
   limitiExtra,
   massimoExtra,
+  mostraAnnulloGratis,
   motivoComune,
   prezzoExtra,
   type Passo,
@@ -541,7 +542,7 @@ function Contenuto({
         <div className="barra-basso">
           {passo === "dati" ? (
             // (18/12/2026, come il modello) All'ultimo passo il totale porta al riepilogo e il bottone prenota.
-            <a className="barra-basso__totale" href="#riepilogo">
+            <a className="barra-basso__totale" href="#riepilogo" aria-label={`${t("paginaExtra.riepilogo")}: ${t("barraBasso.totale")} ${euro(totale, info.locale)}`}>
               <small>{t("barraBasso.totale")}</small>
               <strong>{euro(totale, info.locale)}</strong>
             </a>
@@ -659,7 +660,7 @@ function PassoAuto({
           {t("paginaAuto.prezzo_totale_prima_di_confermare")}
         </li>
         {/* (18/12/2026, come il modello) Le ore sono quelle del gestionale, mai scritte nel testo. */}
-        {config.rules.cancellationNoticeHours > 0 ? (
+        {mostraAnnulloGratis(config.rules.cancellationNoticeHours, annulloScaduto(valoriRegole, romeToIso(viaggio.trip.dateFrom, viaggio.trip.timeFrom), Date.now())) ? (
           <li>
             <Icona nome="check" />
             {t("paginaAuto.cancellazione_gratuita_fino_a", { ore: config.rules.cancellationNoticeHours })}
