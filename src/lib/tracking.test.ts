@@ -51,6 +51,7 @@ async function scegli(p: Pagina, c: object) {
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.doUnmock("@/lib/sito/conversione-ads");
+  vi.doUnmock("@/lib/sito/consenso-google");
   vi.resetModules();
 });
 
@@ -320,5 +321,49 @@ describe("conversione Google Ads (incarico della notte 16-17/12/2026)", () => {
     t.trackBookingConversion({ reservationCode: "WR-3", value: 10 });
     expect(account(p)).toEqual([GA, ADS, "AW-999999999"]);
     expect(eventi(p)).toEqual([["purchase", GA], ["conversion", "AW-999999999/" + ETICHETTA]]);
+  });
+});
+
+describe("interruttori della misurazione (A3 e provenienza, 18/12/2026)", () => {
+  it("oggi sono spenti tutti e due: l'informativa pubblicata promette «niente a Google senza consenso»", async () => {
+    const { TAG_SEMPRE, PROVENIENZA_SEMPRE } = await import("./sito/consenso-google");
+    // Chi li accende cambia nello stesso commit i testi `sito.legale.misura.*` nelle 9 lingue (docs/consenso-sempre-caricato.md).
+    expect({ TAG_SEMPRE, PROVENIENZA_SEMPRE }).toEqual({ TAG_SEMPRE: false, PROVENIENZA_SEMPRE: false });
+  });
+
+  it("tag sempre caricato: tutto negato con wait_for_update, poi l'aggiornamento alla scelta; niente ricarica alla revoca", async () => {
+    vi.doMock("@/lib/sito/consenso-google", () => ({ TAG_SEMPRE: true, PROVENIENZA_SEMPRE: false }));
+    const p = paginaFinta({ percorso: "/furgoni?gclid=A&utm_source=g" });
+    const t = await import("./tracking");
+    t.loadGoogleTag(t.SOLO_NECESSARI);
+    const consensi = () => comandi(p).filter((a) => a[0] === "consent").map((a) => [a[1], a[2]]);
+    const negato = { ad_storage: "denied", ad_user_data: "denied", ad_personalization: "denied", analytics_storage: "denied" };
+    expect(consensi()).toEqual([["default", { ...negato, wait_for_update: 500 }]]);
+    expect(comandi(p)).toContainEqual(["set", "ads_data_redaction", true]);
+    expect(account(p)).toEqual([GA, ADS]);
+    expect(p.aggiunti).toHaveLength(1);
+    // I codici degli annunci non escono finché la pubblicità non è accettata; la provenienza non si salva.
+    expect(comandi(p)).toContainEqual(["config", GA, { page_location: "https://www.werentsrl.com/furgoni?utm_source=g" }]);
+    expect([...p.scheda.keys()]).toEqual([]);
+    await scegli(p, si);
+    expect(consensi().at(-1)).toEqual(["update", { ad_storage: "granted", ad_user_data: "granted", ad_personalization: "granted", analytics_storage: "granted" }]);
+    expect(comandi(p)).toContainEqual(["set", "ads_data_redaction", false]);
+    await scegli(p, no);
+    expect(consensi().at(-1)).toEqual(["update", negato]);
+    expect(p.ricariche).toBe(0);
+    expect(p.aggiunti).toHaveLength(1);
+    // Anche da negato gli eventi partono: Google li riceve senza cookie e li usa solo per le stime.
+    t.trackBookingConversion({ reservationCode: "WR-7", value: 10 });
+    expect(eventi(p).map((e) => e[0])).toEqual(["purchase", "conversion"]);
+  });
+
+  it("provenienza sempre: si salva nella scheda e va con la prenotazione anche senza il sì alla pubblicità", async () => {
+    vi.doMock("@/lib/sito/consenso-google", () => ({ TAG_SEMPRE: false, PROVENIENZA_SEMPRE: true }));
+    const p = paginaFinta({ percorso: "/sedi/lin?gclid=A&utm_source=google&utm_campaign=lin" });
+    const t = await scegli(p, no);
+    expect(p.scheda.get("werent.attribution")).toBe('{"gclid":"A","utm_source":"google","utm_campaign":"lin"}');
+    expect(t.attribuzionePrenotazione()).toEqual({ gclid: "A", utmSource: "google", utmCampaign: "lin" });
+    // A Google niente: il tag resta spento.
+    expect(comandi(p)).toEqual([]);
   });
 });

@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
 
 import { HOST_ANTEPRIMA, ambienteSito } from "@/lib/ambiente";
+import { PROVENIENZA_SEMPRE, TAG_SEMPRE } from "@/lib/sito/consenso-google";
 import { CONVERSIONE } from "@/lib/sito/conversione-ads";
 
 /**
@@ -94,13 +95,17 @@ function statoConsenso(c: Consent) {
   return { ad_storage: si(c.marketing), ad_user_data: si(c.marketing), ad_personalization: si(c.marketing), analytics_storage: si(c.analytics) };
 }
 
+/** Vale la voce? Con il tag sempre caricato (A3, src/lib/sito/consenso-google.ts) decide Google dallo stato del consenso. */
+const statistiche = (c: Consent) => TAG_SEMPRE || c.analytics;
+const pubblicita = (c: Consent) => TAG_SEMPRE || c.marketing;
+
 /** Account Google ammessi dalla scelta. */
 const accountAmmessi = (c: Consent): string[] => [
   ...new Set([
-    ...(c.analytics && GA4_ID ? [GA4_ID] : []),
-    ...(c.marketing && GOOGLE_ADS_ID ? [GOOGLE_ADS_ID] : []),
+    ...(statistiche(c) && GA4_ID ? [GA4_ID] : []),
+    ...(pubblicita(c) && GOOGLE_ADS_ID ? [GOOGLE_ADS_ID] : []),
     // Conversione accesa su un altro account Ads: anche quello va configurato, sempre e solo con il consenso alla pubblicità.
-    ...(c.marketing && CONVERSIONE ? [CONVERSIONE.account] : []),
+    ...(pubblicita(c) && CONVERSIONE ? [CONVERSIONE.account] : []),
   ]),
 ];
 
@@ -152,7 +157,14 @@ function indirizzoDaMisurare(u: URL, c: Consent): string | null {
 export function loadGoogleTag(consent: Consent) {
   if (typeof document === "undefined") return;
   const nuovi = accountAmmessi(consent).filter((id) => !configurati.has(id));
-  if (!nuovi.length) return;
+  if (!nuovi.length) {
+    // (A3) Tag già caricato con tutti gli account: la scelta nuova arriva a Google come aggiornamento del consenso.
+    if (TAG_SEMPRE && configurati.size) {
+      gtag("consent", "update", statoConsenso(consent));
+      gtag("set", "ads_data_redaction", !consent.marketing);
+    }
+    return;
+  }
   // Prove sul computer (sito in locale, gestionale finto): niente tag Google, così le prove non mandano
   // visite, inizi di prenotazione o acquisti finti all'account vero (P5, 14/12/2026).
   if (inLocale()) return;
@@ -162,7 +174,7 @@ export function loadGoogleTag(consent: Consent) {
   const primo = configurati.size === 0;
   if (primo) {
     gtag("js", new Date());
-    gtag("consent", "default", statoConsenso(consent));
+    gtag("consent", "default", TAG_SEMPRE ? { ...statoConsenso(consent), wait_for_update: 500 } : statoConsenso(consent));
   } else gtag("consent", "update", statoConsenso(consent));
   gtag("set", "ads_data_redaction", !consent.marketing);
   const cfg: Record<string, string> = {};
@@ -206,7 +218,7 @@ export function applicaScelta(c: Consent) {
   sceltaInPagina = c;
   const ammessi = accountAmmessi(c);
   const revocata = [...configurati].some((id) => !ammessi.includes(id));
-  if (c.marketing) captureUtm();
+  if (c.marketing || PROVENIENZA_SEMPRE) captureUtm();
   else dimenticaProvenienza();
   if (!c.analytics && !c.marketing) togliMemoria(FIRED_KEY);
   if (revocata && GA4_ID && !c.analytics) (window as unknown as Record<string, unknown>)[`ga-disable-${GA4_ID}`] = true;
@@ -263,6 +275,8 @@ export function ConsentProvider({ children }: { children: ReactNode }) {
     } else {
       setConScelte(anticipata === "altro");
       setBannerOpen(true);
+      // (A3) Prima della scelta: tag caricato con tutto negato, se l'interruttore è acceso.
+      if (TAG_SEMPRE) loadGoogleTag(SOLO_NECESSARI);
     }
     setLetto(true);
     return listenForContactsAndRentHub();
@@ -312,7 +326,7 @@ function pickAttribution(search: URLSearchParams): Record<string, string> {
  * all'atterraggio nella stessa sessione. Senza consenso alla pubblicità: niente.
  */
 export function attributionParams(): Record<string, string> {
-  if (typeof window === "undefined" || !consensoAttuale().marketing) return {};
+  if (typeof window === "undefined" || !(PROVENIENZA_SEMPRE || consensoAttuale().marketing)) return {};
   const fromUrl = pickAttribution(new URLSearchParams(window.location.search));
   if (Object.keys(fromUrl).length) return fromUrl;
   try {
@@ -341,7 +355,7 @@ export function captureUtm() {
   if (typeof window === "undefined") return;
   const trovata = pickAttribution(new URLSearchParams(window.location.search));
   if (Object.keys(trovata).length) provenienzaInPagina = trovata;
-  if (!consensoAttuale().marketing) return;
+  if (!PROVENIENZA_SEMPRE && !consensoAttuale().marketing) return;
   const attribution = provenienzaInPagina;
   if (Object.keys(attribution).length) {
     try {
@@ -393,7 +407,7 @@ export function attribuzionePrenotazione(): {
 }
 
 export function storedUtm(): Utm {
-  if (typeof window === "undefined" || !consensoAttuale().marketing) return {};
+  if (typeof window === "undefined" || !(PROVENIENZA_SEMPRE || consensoAttuale().marketing)) return {};
   try {
     const raw = window.sessionStorage.getItem(UTM_KEY);
     return raw ? (JSON.parse(raw) as Utm) : {};
@@ -443,7 +457,7 @@ export function sedeDelContatto(indicata: string | null, percorso: string, ricer
 export function vistaPagina(prima: string | null) {
   if (typeof window === "undefined") return;
   const c = consensoAttuale();
-  if (!c.analytics || !GA4_ID) return;
+  if (!statistiche(c) || !GA4_ID) return;
   const pulisci = (indirizzo: string) => {
     try {
       const u = new URL(indirizzo, window.location.origin);
@@ -643,6 +657,6 @@ export function trackBookingConversion(input: { reservationCode: string; value: 
         items: [{ item_id: d.categoria, item_name: d.modello || d.categoria, item_category: d.tipo, item_variant: d.sede, price: input.value, quantity: 1 }],
       }
     : {};
-  if (c.analytics && GA4_ID) manda(GA4_ID, "purchase", { ...dati, ...dettagli, send_to: GA4_ID });
-  if (c.marketing && CONVERSIONE) manda(CONVERSIONE.account, "conversion", { ...dati, send_to: CONVERSIONE.sendTo });
+  if (statistiche(c) && GA4_ID) manda(GA4_ID, "purchase", { ...dati, ...dettagli, send_to: GA4_ID });
+  if (pubblicita(c) && CONVERSIONE) manda(CONVERSIONE.account, "conversion", { ...dati, send_to: CONVERSIONE.sendTo });
 }
