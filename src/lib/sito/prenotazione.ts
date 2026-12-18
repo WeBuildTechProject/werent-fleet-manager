@@ -621,3 +621,15 @@ export function hrefWhatsappSede(numero: string | null, ripiego: string, testo: 
   const base = numero ? `https://wa.me/${numero}` : ripiego;
   return `${base}?text=${encodeURIComponent(testo)}`;
 }
+
+/**
+ * (18/12/2026, come il modello) «Aggiunto: … in tutto»: l'importo dell'extra scelto è quello della sua riga nel
+ * preventivo (`kind: "extra"`, stesso `code`). Senza righe (prezzo in arrivo) o senza la riga: niente scritta.
+ */
+export function totaleExtraDaRighe(
+  righe: readonly { kind: string; code?: string | null; totalCents: number }[] | undefined,
+  code: string,
+): number | null {
+  if (!righe || !code) return null;
+  return righe.find((l) => l.kind === "extra" && l.code === code)?.totalCents ?? null;
+}

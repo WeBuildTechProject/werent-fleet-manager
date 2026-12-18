@@ -1901,12 +1901,15 @@
     color: inherit;
     text-decoration: none;
   }
-  .riepilogo-cima > span {
+  .riepilogo-cima[aria-busy="true"] > strong {
+    opacity: 0.5;
+  }
+  .riepilogo-cima > span:not(.sr) {
     display: grid;
     min-width: 0;
     font-size: 0.875rem;
   }
-  .riepilogo-cima > span > span {
+  .riepilogo-cima > span:not(.sr) > span {
     color: var(--salvia);
     overflow: hidden;
     text-overflow: ellipsis;

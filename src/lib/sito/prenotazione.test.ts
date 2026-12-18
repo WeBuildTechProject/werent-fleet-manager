@@ -12,6 +12,7 @@ import {
   mostraAnnulloGratis,
   hrefWhatsappSede,
   scelteDiPagamento,
+  totaleExtraDaRighe,
   prezzoAlGiorno,
   orariDivisi,
   dopoIlRitorno,
@@ -361,5 +362,24 @@ describe("WhatsApp della sede con il messaggio pronto", () => {
   it("numero deciso da chi chiama, altrimenti il collegamento generale; testo codificato", () => {
     expect(hrefWhatsappSede("393920000000", "https://wa.me/390000", "Ciao, cerco un'auto")).toBe("https://wa.me/393920000000?text=Ciao%2C%20cerco%20un'auto");
     expect(hrefWhatsappSede(null, "https://wa.me/390000", "a&b")).toBe("https://wa.me/390000?text=a%26b");
+  });
+});
+
+describe("totaleExtraDaRighe (18/12/2026): «Aggiunto: … in tutto»", () => {
+  const righe = [
+    { kind: "noleggio", code: null, totalCents: 15000 },
+    { kind: "protezione", code: "SEGGIOLINO", totalCents: 999 },
+    { kind: "extra", code: "SEGGIOLINO", totalCents: 3200 },
+    { kind: "extra", code: "GUIDATORE", totalCents: 2500 },
+    { kind: "extra", totalCents: 100 },
+  ];
+  it("prende l'importo della riga dell'extra giusto, non di un'altra riga con lo stesso codice", () => {
+    expect(totaleExtraDaRighe(righe, "SEGGIOLINO")).toBe(3200);
+    expect(totaleExtraDaRighe(righe, "GUIDATORE")).toBe(2500);
+  });
+  it("niente scritta senza righe, senza la riga dell'extra o senza codice", () => {
+    expect(totaleExtraDaRighe(undefined, "SEGGIOLINO")).toBeNull();
+    expect(totaleExtraDaRighe(righe, "NAVIGATORE")).toBeNull();
+    expect(totaleExtraDaRighe(righe, "")).toBeNull();
   });
 });

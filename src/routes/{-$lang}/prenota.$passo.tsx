@@ -64,6 +64,7 @@ import {
   scelteDiPagamento,
   motivoComune,
   nomeModelli,
+  totaleExtraDaRighe,
   prezzoExtra,
   type Passo,
   type Ricerca as StatoRicerca,
@@ -542,7 +543,8 @@ function Contenuto({
               extra={extra}
               onCambia={(nuovi) => vai("extra", { extra: extraInTesto(nuovi) }, true)}
               onContinua={() => vai("dati")}
-              righe={preventivo.isFetching || preventivo.isPlaceholderData ? undefined : preventivo.data?.quote.lines}
+              // (revisione del 18/12/2026) Solo mentre arriva il prezzo di un'altra scelta: al ricontrollo dello stesso prezzo la scritta resta.
+              righe={preventivo.isPlaceholderData ? undefined : preventivo.data?.quote.lines}
             />
             <aside>{riepilogo}</aside>
           </div>
@@ -551,15 +553,23 @@ function Contenuto({
             {/* (18/12/2026, come il modello) Sul telefono il riepilogo è sotto il modulo: in cima una riga con auto,
                 giorni e totale, che porta al riepilogo. */}
             {categoria && totale != null ? (
-              <a className="riepilogo-cima" href="#riepilogo" data-testid="riepilogo-cima">
+              <a
+                className="riepilogo-cima"
+                href="#riepilogo"
+                data-testid="riepilogo-cima"
+                aria-busy={preventivo.isFetching || preventivo.isPlaceholderData}
+              >
+                <span className="sr">{t("paginaExtra.riepilogo")}: </span>
                 <span>
                   <strong>{t("paginaDati.il_tuo_noleggio")}</strong>
                   <span>
                     {preventivo.data?.quote.days ? `${tp("plurale.giorni", preventivo.data.quote.days)} · ` : ""}
-                    {nomeModelli(categoria.exampleModels, t("o_simile")) ?? categoria.name}
+                    <bdi>{nomeModelli(categoria.exampleModels, t("o_simile")) ?? categoria.name}</bdi>
                   </span>
                 </span>
-                <strong>{euro(totale, info.locale)}</strong>
+                <strong>
+                  <bdi>{euro(totale, info.locale)}</bdi>
+                </strong>
               </a>
             ) : null}
             <PassoDati
@@ -1027,7 +1037,7 @@ function PassoExtra({
 }) {
   const { t, tp, info, lingua } = useLingua();
   const q = (id: string) => extra.find((e) => e.extraId === id)?.quantity ?? 0;
-  const inTutto = (code: string) => righe?.find((l) => l.kind === "extra" && l.code === code)?.totalCents ?? null;
+  const inTutto = (code: string) => totaleExtraDaRighe(righe, code);
   const imposta = (id: string, n: number, max: number) =>
     onCambia([
       ...extra.filter((e) => e.extraId !== id),
@@ -1067,8 +1077,8 @@ function PassoExtra({
                     ))}
                   </span>
                   {n > 0 && inTutto(x.code) != null ? (
-                    <span className="extra-riga__aggiunto" data-testid="extra-aggiunto">
-                      {t("extraRiga.aggiunto")}: {t("extraRiga.in_tutto", { euro: euro(inTutto(x.code)!, info.locale) })}
+                    <span className="extra-riga__aggiunto" data-testid="extra-aggiunto" aria-live="polite">
+                      {t("extraRiga.aggiunto")}: <bdi>{t("extraRiga.in_tutto", { euro: euro(inTutto(x.code)!, info.locale) })}</bdi>
                     </span>
                   ) : null}
                 </span>
