@@ -5,7 +5,7 @@
  * (gestionale 1.0.259) Anche le rotte dei file dell'area cliente e del check-in, `/api/sito/…`.
  */
 export const PERCORSI_PRIVATI =
-  /^(\/(en|de|es|fr|pt|ru|ar|zh))?\/((accedi|registrati|area|area-riservata|checkin|gestisci|prenotazione)(\/|$)|prenota\/)|^\/_serverFn\/|^\/api\/sito\//;
+  /^(\/(en|de|es|fr|pt|ru|ar|zh))?\/((accedi|registrati|area|area-riservata|checkin|gestisci|prenotazione)(\/|$)|prenota\/)|^\/_serverFn\/|^\/api\/sito\//i;
 export function percorsoPrivato(pathname: string): boolean {
   return PERCORSI_PRIVATI.test(pathname);
 }

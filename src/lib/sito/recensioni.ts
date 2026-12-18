@@ -8,6 +8,8 @@ import { z } from "zod";
 
 import { werentApi } from "@/lib/werent-api.server";
 
+import { segnaDatoMancato } from "./incompleta";
+
 export type WRiepilogoRecensioni = {
   branchId: string;
   branchCode: string;
@@ -81,13 +83,17 @@ export const werentRecensioni = createServerFn({ method: "GET" })
       inMemoria.set(chiave, { scade: Date.now() + DURATA, dati });
       return dati;
     } catch {
+      segnaDatoMancato();
       return null;
     }
   });
 
 /** Per i loader: mai un errore, al massimo nessuna recensione. */
 export function caricaRecensioni(branchId?: string | null): Promise<WRecensioni | null> {
-  return werentRecensioni({ data: { branchId: branchId ?? null } }).catch(() => null);
+  return werentRecensioni({ data: { branchId: branchId ?? null } }).catch(() => {
+    segnaDatoMancato();
+    return null;
+  });
 }
 
 /*

@@ -11,8 +11,9 @@ import {
   rispostaRobots,
 } from "./lib/anteprima";
 import { consumeLastCapturedError } from "./lib/error-capture";
-import { NONCE_SEGNAPOSTO, conMemoriaPagine, type MemoriaPagine } from "./lib/cache-pagine";
+import { INTESTAZIONE_INCOMPLETA, conMemoriaPagine, type MemoriaPagine } from "./lib/cache-pagine";
 import { conLimite } from "./lib/limite-corpo";
+import { datiMancati } from "./lib/sito/incompleta";
 import { percorsoPrivato } from "./lib/percorsi-privati";
 import { INTESTAZIONE_NONCE, nuovoNonce } from "./lib/nonce";
 import { creaSitemap } from "./lib/sitemap";
@@ -107,7 +108,9 @@ function withSecurityHeaders(response: Response, request: Request, env: unknown,
   headers.set("x-dns-prefetch-control", "off");
   headers.set("x-permitted-cross-domain-policies", "none");
 
-  if (percorsoPrivato(new URL(request.url).pathname)) {
+  // (revisione del 18/12/2026, A2) Sul percorso decodificato, come lo legge il router: `/%70renota/…` è privato.
+  const percorsoRichiesta = new URL(request.url).pathname;
+  if (percorsoPrivato(percorsoSicuro(percorsoRichiesta) ?? percorsoRichiesta)) {
     headers.set("x-robots-tag", ROBOTS_NOINDEX);
     headers.set("cache-control", "private, no-store");
   }
@@ -288,19 +291,27 @@ export default {
       };
       // (18/12/2026, errori 503) Pagine pubbliche del sito vero dalla memoria di Cloudflare: src/lib/cache-pagine.ts.
       const memoria = (globalThis as { caches?: { default?: MemoriaPagine } }).caches?.default;
-      if (memoria && conNonce && gate.tipo === "libero" && PRODUCTION_HOSTS.has(indirizzo.hostname) && !percorsoPrivato(indirizzo.pathname)) {
+      if (memoria && conNonce && gate.tipo === "libero" && PRODUCTION_HOSTS.has(indirizzo.hostname) && !percorsoPrivato(percorso)) {
         const pagina = await conMemoriaPagine({
           url: indirizzo,
+          percorso,
           build: BUILD,
           nonce,
+          nuovoSegnaposto: nuovoNonce,
           memoria,
           ctx: ctx as { waitUntil?: (p: Promise<unknown>) => void },
           // Senza cookie: la pagina in memoria è di tutti, non deve dipendere da chi la chiede per primo.
-          rendi: (pulito) => {
+          rendi: async (pulito, segnaposto) => {
             const headers = new Headers(request.headers);
             headers.delete("cookie");
-            headers.set(INTESTAZIONE_NONCE, NONCE_SEGNAPOSTO);
-            return rendi(new Request(pulito.toString(), { method: "GET", headers, redirect: "manual" }));
+            headers.set(INTESTAZIONE_NONCE, segnaposto);
+            const prima = datiMancati();
+            const risposta = await rendi(new Request(pulito.toString(), { method: "GET", headers, redirect: "manual" }));
+            // Il gestionale non ha risposto mentre si costruiva: la pagina esce, ma non resta in memoria.
+            if (datiMancati() === prima) return risposta;
+            const segnata = new Headers(risposta.headers);
+            segnata.set(INTESTAZIONE_INCOMPLETA, "1");
+            return new Response(risposta.body, { status: risposta.status, statusText: risposta.statusText, headers: segnata });
           },
         });
         return withSecurityHeaders(pagina, request, env, nonce);

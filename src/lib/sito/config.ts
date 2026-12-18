@@ -6,13 +6,20 @@
 import type { Lingua } from "@/i18n/lingue";
 import { werentConfig, type WConfig } from "@/lib/werent-booking.functions";
 
+import { segnaDatoMancato } from "./incompleta";
+
 const inMemoria = new Map<Lingua, { scade: number; dati: Promise<WConfig | null> }>();
 
 export function caricaConfig(lingua: Lingua): Promise<WConfig | null> {
   const fai = () =>
     werentConfig({ data: { lang: lingua } })
       .then((r) => (r.ok ? r.data : null))
-      .catch(() => null);
+      .catch(() => null)
+      .then((c) => {
+        // Pagina senza catalogo: si apre lo stesso, ma non resta nella memoria delle pagine (src/lib/cache-pagine.ts).
+        if (!c) segnaDatoMancato();
+        return c;
+      });
   if (typeof window === "undefined") return fai();
   const v = inMemoria.get(lingua);
   if (v && v.scade > Date.now()) return v.dati;
