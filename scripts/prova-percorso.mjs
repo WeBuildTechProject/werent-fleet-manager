@@ -165,6 +165,14 @@ for (const lingua of LINGUE) {
     await page.waitForSelector("[data-testid=booking-code]", { timeout: 30_000 });
     const codice = await page.locator("[data-testid=booking-code]").textContent();
     const url = page.url();
+    // (18/12/2026) Conferma completa in una pagina: la scheda del noleggio arriva con una seconda lettura.
+    await page.waitForSelector("[data-testid=conferma-completa]", { timeout: 30_000 });
+    const totaleScheda = (await page.locator("[data-testid=conferma-completa] .totale strong").innerText()).replace(/\s/g, "");
+    const blocco = (await (await fetch(`${FINTO}/__prova/stato`)).json()).bookings.length;
+    esiti.push(`${tag} conferma completa: totale ${totaleScheda} · check-in ${await page.locator('[data-testid=conferma-completa] a[href*="/checkin/"]').count()} · prenotazioni ${blocco}`);
+    if (!/\d/.test(totaleScheda)) problemi.push(`${tag}: conferma completa senza totale`);
+    if (prova && (await page.locator('[data-testid=conferma-completa] a[href*="/checkin/"]').count()) !== 0) problemi.push(`${tag}: check-in proposto a una prenotazione di prova`);
+    if ((await page.locator("[data-testid=conferma-completa] h2").count()) !== 2) problemi.push(`${tag}: conferma completa senza le sue sezioni`);
     await controlla(page, `${tag} esito`);
     await foto("5-esito");
     // purchase una volta sola: si ricarica l'esito e non deve ripartire.
@@ -186,6 +194,8 @@ for (const lingua of LINGUE) {
 
     // Pagina della prenotazione (link di gestione).
     await page.locator(".esito__azioni a").first().click();
+    // Anche l'esito ora ha la scheda del noleggio: si aspetta davvero la pagina della prenotazione.
+    await page.waitForURL(/\/prenotazione\/(?!esito)[^/?]+\?t=/);
     await page.waitForSelector(".riepilogo__auto");
     await controlla(page, `${tag} gestisci`);
     await foto("6-prenotazione");

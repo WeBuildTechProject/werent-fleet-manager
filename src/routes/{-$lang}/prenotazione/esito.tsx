@@ -118,6 +118,9 @@ function Esito() {
     retry: riprovaLettura(1),
     staleTime: 5 * 60_000,
   });
+  // (revisione del 18/12/2026) Solo per una prenotazione ancora da ritirare: se nel frattempo è stata annullata o è
+  // già iniziata, resta la conferma breve con il link a «La mia prenotazione», che sa dire com'è finita.
+  const completa = confermata && dettagli.data && (dettagli.data.state === "confermata" || dettagli.data.state === "in_preparazione") ? dettagli.data : null;
 
   useEffect(() => {
     const acquisto = acquistoDaContare(hold);
@@ -193,7 +196,8 @@ function Esito() {
           <CopiaCodice codice={hold.booking.code} />
           {prova ? <span className="bollo">{t("paginaConferma.numero_di_prova")}</span> : null}
         </div>
-        <dl className="righe" style={{ borderColor: "rgba(255,255,255,.2)" }}>
+        {/* Con la scheda completa sotto, le cifre stanno lì (dalla prenotazione): qui non si ripetono. */}
+        <dl className="righe" hidden={Boolean(completa)} style={{ borderColor: "rgba(255,255,255,.2)" }}>
           <div>
             <dt style={{ color: "#c5ccc8" }}>{t("sito.esito.pagato")}</dt>
             <dd>{euro(hold.payNowCents, info.locale)}</dd>
@@ -262,9 +266,9 @@ function Esito() {
       {prova ? <NastroProva /> : null}
       <div className="contenitore pagina" style={{ maxWidth: 880 }}>
         <div aria-live="polite">{corpo}</div>
-        {confermata && dettagli.data ? (
+        {completa ? (
           <div className="conferma-completa" data-testid="conferma-completa">
-            <ConfermaCompleta b={dettagli.data} gettone={confermata.manageToken} prova={prova} />
+            <ConfermaCompleta b={completa} gettone={confermata!.manageToken} prova={prova} />
           </div>
         ) : null}
         {errore ? (

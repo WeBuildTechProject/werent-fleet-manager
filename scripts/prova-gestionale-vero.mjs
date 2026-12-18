@@ -227,6 +227,8 @@ async function prova() {
         const codice = await page.locator("[data-testid=booking-code]").innerText();
         atteso(codice.includes(sito === VERO ? "WR-" : "PROVA-"), n(`${quale}, numero ${codice}`));
         await page.locator(".esito__azioni a").first().click();
+        // (18/12/2026) Anche l'esito ora ha la scheda del noleggio: si aspetta davvero la pagina della prenotazione.
+        await page.waitForURL(/\/prenotazione\/(?!esito)[^/?]+\?t=/, { timeout: 30_000 });
         await page.locator(".riepilogo .totale strong").waitFor({ timeout: 30_000 });
         await page.waitForLoadState("networkidle");
         atteso(cent(await page.locator(".riepilogo .totale strong").innerText()) === totale, n(`${quale}, totale diverso nella pagina della prenotazione`));

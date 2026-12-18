@@ -2314,6 +2314,9 @@
       padding: 48px;
     }
   }
+  .righe[hidden] {
+    display: none;
+  }
   .conferma-completa {
     display: grid;
     gap: 20px;

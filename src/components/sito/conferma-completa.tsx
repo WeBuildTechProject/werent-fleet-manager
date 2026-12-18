@@ -5,7 +5,7 @@
  * Tutto dal gestionale (`GET /bookings/:code` con il codice di gestione del blocco): qui non si calcola niente.
  * Se la lettura non riesce la pagina di esito resta quella di sempre, con il link a «La mia prenotazione».
  */
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { FotoAuto } from "@/components/sito/foto";
 import { Icona } from "@/components/sito/icona";
@@ -21,27 +21,47 @@ import type { WBookingView } from "@/lib/werent-booking.functions";
 export function CopiaCodice({ codice }: { codice: string }) {
   const { t } = useLingua();
   const [fatto, setFatto] = useState(false);
+  const [possibile, setPossibile] = useState(false);
+  // Senza la funzione del browser (http, browser vecchi, alcune app) il bottone non servirebbe: non si mostra.
+  useEffect(
+    () => setPossibile(typeof navigator !== "undefined" && Boolean(navigator.clipboard?.writeText)),
+    [],
+  );
+  if (!possibile) return null;
   return (
-    <button
-      type="button"
-      className="btn btn--contorno-chiaro btn--piccolo"
-      onClick={() => {
-        void navigator.clipboard
-          ?.writeText(codice)
-          .then(() => {
-            setFatto(true);
-            window.setTimeout(() => setFatto(false), 2500);
-          })
-          .catch(() => undefined);
-      }}
-    >
-      <Icona nome={fatto ? "check" : "doc"} />
-      <span aria-live="polite">{t(fatto ? "sito.esito.copiato" : "paginaConferma.copia")}</span>
-    </button>
+    <>
+      <button
+        type="button"
+        className="btn btn--contorno-chiaro btn--piccolo"
+        onClick={() => {
+          void navigator.clipboard
+            ?.writeText(codice)
+            .then(() => {
+              setFatto(true);
+              window.setTimeout(() => setFatto(false), 2500);
+            })
+            .catch(() => undefined);
+        }}
+      >
+        <Icona nome={fatto ? "check" : "doc"} />
+        <span>{t(fatto ? "sito.esito.copiato" : "paginaConferma.copia")}</span>
+      </button>
+      <span role="status" className="sr">
+        {fatto ? t("sito.esito.copiato") : ""}
+      </span>
+    </>
   );
 }
 
-export function ConfermaCompleta({ b, gettone, prova }: { b: WBookingView; gettone: string; prova: boolean }) {
+export function ConfermaCompleta({
+  b,
+  gettone,
+  prova,
+}: {
+  b: WBookingView;
+  gettone: string;
+  prova: boolean;
+}) {
   const { t, info, percorso } = useLingua();
   const quando = useIstante();
   const foto = fotoCategoriaNota(b.category.code);
@@ -53,7 +73,9 @@ export function ConfermaCompleta({ b, gettone, prova }: { b: WBookingView; getto
         <div className="riepilogo__auto">
           <div>
             <span id="t-noleggio">{t("paginaConferma.il_tuo_noleggio")}</span>
-            <strong>{nomeModelli(b.category.exampleModels, t("o_simile")) ?? b.category.name}</strong>
+            <strong>
+              {nomeModelli(b.category.exampleModels, t("o_simile")) ?? b.category.name}
+            </strong>
             <span>{b.category.name}</span>
           </div>
           {foto ? <FotoAuto nome={foto} alt="" pigra={false} /> : null}
@@ -89,7 +111,7 @@ export function ConfermaCompleta({ b, gettone, prova }: { b: WBookingView; getto
                 <dd>{euro(b.payAtPickupCents, info.locale)}</dd>
               </div>
             ) : null}
-            {b.depositCents != null && b.depositCents > 0 ? (
+            {b.depositCents != null ? (
               <div>
                 <dt>{t("sito.prenota.cauzione")}</dt>
                 <dd>{euro(b.depositCents, info.locale)}</dd>
@@ -109,7 +131,10 @@ export function ConfermaCompleta({ b, gettone, prova }: { b: WBookingView; getto
             <p>
               {b.customer.email ? (
                 <>
-                  {t("paginaConferma.abbiamo_mandato_i_dettagli_a")} <strong>{b.customer.email}</strong>.
+                  {t("paginaConferma.abbiamo_mandato_i_dettagli_a")}{" "}
+                  <strong>
+                    <bdi dir="ltr">{b.customer.email}</bdi>
+                  </strong>
                 </>
               ) : (
                 t("paginaConferma.trovi_il_numero_di_prenotazione")
@@ -188,7 +213,10 @@ export function ConfermaCompleta({ b, gettone, prova }: { b: WBookingView; getto
             <Icona nome="wa" />
             WhatsApp
           </a>
-          <a className="btn btn--contorno" href={telSede ? hrefTelefono(telSede) : company.phoneHref}>
+          <a
+            className="btn btn--contorno"
+            href={telSede ? hrefTelefono(telSede) : company.phoneHref}
+          >
             <Icona nome="tel" />
             {t("paginaContatti.chiama")}
           </a>

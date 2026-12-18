@@ -208,6 +208,8 @@ if (SEZIONI.includes("percorso"))
         await difetti(page, `${tag} esito`);
         await foto("4-esito");
         await page.locator(".esito__azioni a").first().click();
+        // (18/12/2026) Anche l'esito ora ha la scheda del noleggio: si aspetta davvero la pagina della prenotazione.
+        await page.waitForURL(/\/prenotazione\/(?!esito)[^/?]+\?t=/);
         await page.waitForSelector(".riepilogo__auto");
         await difetti(page, `${tag} gestione`);
         atteso((await page.locator(".riepilogo__auto img").count()) === 1, `${tag} gestione: foto della categoria conosciuta`);
