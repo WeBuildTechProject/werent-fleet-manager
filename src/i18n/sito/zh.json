@@ -189,6 +189,7 @@
   "sito.esito.riprova": "重试",
   "sito.esito.email": "我们已向您发送电子邮件，内含订单摘要和管理预订的链接。",
   "sito.esito.pagato": "已支付",
+  "sito.esito.copiato": "已复制",
   "sito.esito.non_completato": "付款未完成",
   "sito.esito.riservata_fino": "车辆为您保留至 {ora}。您可以继续支付 {importo}，也可以放弃。",
   "sito.esito.riprendi": "继续支付",

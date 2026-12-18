@@ -189,6 +189,7 @@
   "sito.esito.riprova": "Повторить",
   "sito.esito.email": "Мы отправили вам письмо со сводкой и ссылкой для управления бронированием.",
   "sito.esito.pagato": "Оплачено",
+  "sito.esito.copiato": "Скопировано",
   "sito.esito.non_completato": "Оплата не завершена",
   "sito.esito.riservata_fino": "Автомобиль зарезервирован для вас до {ora}. Вы можете продолжить оплату {importo} или отказаться.",
   "sito.esito.riprendi": "Продолжить оплату",

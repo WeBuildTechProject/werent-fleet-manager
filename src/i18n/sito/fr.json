@@ -189,6 +189,7 @@
   "sito.esito.riprova": "Réessayer",
   "sito.esito.email": "Nous vous avons envoyé un e-mail avec le récapitulatif et le lien pour gérer la réservation.",
   "sito.esito.pagato": "Payé",
+  "sito.esito.copiato": "Copié",
   "sito.esito.non_completato": "Paiement non finalisé",
   "sito.esito.riservata_fino": "Le véhicule reste réservé pour vous jusqu'à {ora}. Vous pouvez reprendre le paiement de {importo} ou y renoncer.",
   "sito.esito.riprendi": "Reprendre le paiement",

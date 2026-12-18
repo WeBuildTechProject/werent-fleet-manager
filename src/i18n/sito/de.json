@@ -189,6 +189,7 @@
   "sito.esito.riprova": "Erneut versuchen",
   "sito.esito.email": "Wir haben Ihnen eine E-Mail mit der Übersicht und dem Link zur Verwaltung Ihrer Buchung geschickt.",
   "sito.esito.pagato": "Bezahlt",
+  "sito.esito.copiato": "Kopiert",
   "sito.esito.non_completato": "Zahlung nicht abgeschlossen",
   "sito.esito.riservata_fino": "Das Fahrzeug bleibt bis {ora} für Sie reserviert. Sie können die Zahlung von {importo} fortsetzen oder verzichten.",
   "sito.esito.riprendi": "Zahlung fortsetzen",

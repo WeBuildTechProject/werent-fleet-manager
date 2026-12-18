@@ -189,6 +189,7 @@
   "sito.esito.riprova": "Riprova",
   "sito.esito.email": "Ti abbiamo mandato un'email con il riepilogo e il link per gestire la prenotazione.",
   "sito.esito.pagato": "Pagato",
+  "sito.esito.copiato": "Copiato",
   "sito.esito.non_completato": "Pagamento non completato",
   "sito.esito.riservata_fino": "Il mezzo resta riservato per te fino alle {ora}. Puoi riprendere il pagamento di {importo} oppure rinunciare.",
   "sito.esito.riprendi": "Riprendi il pagamento",

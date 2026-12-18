@@ -12,6 +12,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useState, type ReactNode } from "react";
 
+import { ConfermaCompleta, CopiaCodice } from "@/components/sito/conferma-completa";
 import { Icona } from "@/components/sito/icona";
 import { Errore, NastroProva, Riquadro, useTestoErrore } from "@/components/sito/percorso";
 import { LinguaProvider, useLingua } from "@/i18n/contesto";
@@ -26,7 +27,7 @@ import { datiPagina } from "@/lib/sito/pagina";
 import { acquistoDaContare, eCodiceProva } from "@/lib/sito/prenotazione";
 import { dettagliAcquisto, trackBookingConversion, useConsent } from "@/lib/tracking";
 import { safeCheckoutUrl } from "@/lib/werent-ui";
-import { werentHold, werentHoldCancel, werentHoldPay, type WHoldView } from "@/lib/werent-booking.functions";
+import { werentBooking, werentHold, werentHoldCancel, werentHoldPay, type WHoldView } from "@/lib/werent-booking.functions";
 
 export const Route = createFileRoute("/{-$lang}/prenotazione/esito")({
   validateSearch: (s: Record<string, unknown>) => ({
@@ -64,10 +65,11 @@ function Pagina() {
 
 function Esito() {
   const { h, t: gettone, esito } = Route.useSearch();
-  const { t, info, percorso } = useLingua();
+  const { t, lingua, info, percorso } = useLingua();
   const testoErrore = useTestoErrore();
   const qc = useQueryClient();
   const leggi = useServerFn(werentHold);
+  const leggiPrenotazione = useServerFn(werentBooking);
   const pagaFn = useServerFn(werentHoldPay);
   const rinunciaFn = useServerFn(werentHoldCancel);
   const { consent } = useConsent();
@@ -102,6 +104,20 @@ function Esito() {
   });
   const hold = q.data;
   const prova = Boolean(hold?.siteTest) || eCodiceProva(hold?.booking?.code);
+  // (18/12/2026, conferma completa come il modello) A prenotazione confermata si leggono i dettagli con il codice di
+  // gestione del blocco. Se la lettura non riesce resta la conferma breve con il link a «La mia prenotazione».
+  const confermata = hold?.state === "confermata" ? hold.booking : null;
+  const dettagli = useQuery({
+    queryKey: ["sito-conferma", confermata?.code, lingua],
+    queryFn: async () => {
+      const r = await leggiPrenotazione({ data: { code: confermata!.code, t: confermata!.manageToken, lang: lingua } });
+      if (!r.ok) throw r;
+      return r.data;
+    },
+    enabled: Boolean(confermata),
+    retry: riprovaLettura(1),
+    staleTime: 5 * 60_000,
+  });
 
   useEffect(() => {
     const acquisto = acquistoDaContare(hold);
@@ -174,6 +190,7 @@ function Esito() {
         <div className="esito__codice">
           <span>{t("paginaConferma.numero_di_prenotazione")}</span>
           <strong data-testid="booking-code">{hold.booking.code}</strong>
+          <CopiaCodice codice={hold.booking.code} />
           {prova ? <span className="bollo">{t("paginaConferma.numero_di_prova")}</span> : null}
         </div>
         <dl className="righe" style={{ borderColor: "rgba(255,255,255,.2)" }}>
@@ -245,6 +262,11 @@ function Esito() {
       {prova ? <NastroProva /> : null}
       <div className="contenitore pagina" style={{ maxWidth: 880 }}>
         <div aria-live="polite">{corpo}</div>
+        {confermata && dettagli.data ? (
+          <div className="conferma-completa" data-testid="conferma-completa">
+            <ConfermaCompleta b={dettagli.data} gettone={confermata.manageToken} prova={prova} />
+          </div>
+        ) : null}
         {errore ? (
           <div style={{ marginTop: 16 }}>
             <Errore>{errore}</Errore>

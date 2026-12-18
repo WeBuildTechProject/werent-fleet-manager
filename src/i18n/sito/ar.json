@@ -189,6 +189,7 @@
   "sito.esito.riprova": "حاول مرة أخرى",
   "sito.esito.email": "أرسلنا إليك بريدًا إلكترونيًا يتضمن الملخص ورابط إدارة الحجز.",
   "sito.esito.pagato": "مدفوع",
+  "sito.esito.copiato": "تم النسخ",
   "sito.esito.non_completato": "لم يكتمل الدفع",
   "sito.esito.riservata_fino": "المركبة محجوزة لك حتى {ora}. يمكنك استئناف دفع {importo} أو التراجع.",
   "sito.esito.riprendi": "استئناف الدفع",

@@ -189,6 +189,7 @@
   "sito.esito.riprova": "Try again",
   "sito.esito.email": "We have sent you an email with the summary and the link to manage your booking.",
   "sito.esito.pagato": "Paid",
+  "sito.esito.copiato": "Copied",
   "sito.esito.non_completato": "Payment not completed",
   "sito.esito.riservata_fino": "The vehicle is held for you until {ora}. You can resume the payment of {importo} or cancel.",
   "sito.esito.riprendi": "Resume payment",

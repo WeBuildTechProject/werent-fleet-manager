@@ -2314,6 +2314,15 @@
       padding: 48px;
     }
   }
+  .conferma-completa {
+    display: grid;
+    gap: 20px;
+    margin-top: 20px;
+  }
+  .esito__codice .btn {
+    margin-inline-start: 8px;
+    vertical-align: middle;
+  }
   .esito__segno {
     display: grid;
     place-items: center;

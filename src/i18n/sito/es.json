@@ -189,6 +189,7 @@
   "sito.esito.riprova": "Reintentar",
   "sito.esito.email": "Te hemos enviado un email con el resumen y el enlace para gestionar la reserva.",
   "sito.esito.pagato": "Pagado",
+  "sito.esito.copiato": "Copiado",
   "sito.esito.non_completato": "Pago no completado",
   "sito.esito.riservata_fino": "El vehículo sigue reservado para ti hasta las {ora}. Puedes retomar el pago de {importo} o renunciar.",
   "sito.esito.riprendi": "Retomar el pago",
