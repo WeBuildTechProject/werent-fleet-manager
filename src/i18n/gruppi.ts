@@ -194,6 +194,7 @@ export const CHIAVI_PRENOTA = [
   "barraPercorso.",
   "barraBasso.",
   "paginaAuto.",
+  "unitaTesto.al_giorno",
   "paginaProtezione.",
   "paginaExtra.",
   "extraRiga.",
