@@ -1879,6 +1879,44 @@
     border: 1px solid var(--linea);
     background: #fff;
   }
+  /* (18/12/2026, come il modello) Extra scelto: quanto costa in tutto. */
+  .extra-riga__aggiunto {
+    display: block;
+    margin-top: 2px;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: var(--primario);
+  }
+  /* (18/12/2026, come il modello) Telefono, ultimo passo: riga del riepilogo in cima al modulo. */
+  .riepilogo-cima {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 14px;
+    border-radius: 12px;
+    border: 1px solid var(--linea);
+    background: #fff;
+    color: inherit;
+    text-decoration: none;
+  }
+  .riepilogo-cima > span {
+    display: grid;
+    min-width: 0;
+    font-size: 0.875rem;
+  }
+  .riepilogo-cima > span > span {
+    color: var(--salvia);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  @media (min-width: 1024px) {
+    .riepilogo-cima {
+      display: none;
+    }
+  }
   .extra-riga--attiva {
     border-color: var(--primario);
     box-shadow: inset 0 0 0 1px var(--primario);

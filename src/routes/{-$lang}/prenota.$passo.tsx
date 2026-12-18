@@ -63,6 +63,7 @@ import {
   hrefWhatsappSede,
   scelteDiPagamento,
   motivoComune,
+  nomeModelli,
   prezzoExtra,
   type Passo,
   type Ricerca as StatoRicerca,
@@ -343,7 +344,7 @@ function Contenuto({
   vai: (p: Passo, c?: Partial<StatoRicerca>, sostituisci?: boolean) => void;
   hrefRicerca: string;
 }) {
-  const { t, lingua, info } = useLingua();
+  const { t, tp, lingua, info } = useLingua();
   const testoErrore = useTestoErrore();
   const quoteFn = useServerFn(werentQuote);
   const extra = useMemo(() => extraDaTesto(r.extra), [r.extra]);
@@ -541,11 +542,26 @@ function Contenuto({
               extra={extra}
               onCambia={(nuovi) => vai("extra", { extra: extraInTesto(nuovi) }, true)}
               onContinua={() => vai("dati")}
+              righe={preventivo.isFetching || preventivo.isPlaceholderData ? undefined : preventivo.data?.quote.lines}
             />
             <aside>{riepilogo}</aside>
           </div>
         ) : (
           <div className="due-colonne">
+            {/* (18/12/2026, come il modello) Sul telefono il riepilogo è sotto il modulo: in cima una riga con auto,
+                giorni e totale, che porta al riepilogo. */}
+            {categoria && totale != null ? (
+              <a className="riepilogo-cima" href="#riepilogo" data-testid="riepilogo-cima">
+                <span>
+                  <strong>{t("paginaDati.il_tuo_noleggio")}</strong>
+                  <span>
+                    {preventivo.data?.quote.days ? `${tp("plurale.giorni", preventivo.data.quote.days)} · ` : ""}
+                    {nomeModelli(categoria.exampleModels, t("o_simile")) ?? categoria.name}
+                  </span>
+                </span>
+                <strong>{euro(totale, info.locale)}</strong>
+              </a>
+            ) : null}
             <PassoDati
               config={config}
               viaggio={viaggio}
@@ -999,15 +1015,19 @@ function PassoExtra({
   extra,
   onCambia,
   onContinua,
+  righe,
 }: {
   config: WConfig;
   categoria: WCategory;
   extra: { extraId: string; quantity: number }[];
   onCambia: (e: { extraId: string; quantity: number }[]) => void;
   onContinua: () => void;
+  /** (18/12/2026, come il modello) Righe del preventivo aggiornato: da qui «Aggiunto: … in tutto». Vuote mentre si ricalcola. */
+  righe?: WFullQuote["quote"]["lines"] | undefined;
 }) {
   const { t, tp, info, lingua } = useLingua();
   const q = (id: string) => extra.find((e) => e.extraId === id)?.quantity ?? 0;
+  const inTutto = (code: string) => righe?.find((l) => l.kind === "extra" && l.code === code)?.totalCents ?? null;
   const imposta = (id: string, n: number, max: number) =>
     onCambia([
       ...extra.filter((e) => e.extraId !== id),
@@ -1046,6 +1066,11 @@ function PassoExtra({
                       </small>
                     ))}
                   </span>
+                  {n > 0 && inTutto(x.code) != null ? (
+                    <span className="extra-riga__aggiunto" data-testid="extra-aggiunto">
+                      {t("extraRiga.aggiunto")}: {t("extraRiga.in_tutto", { euro: euro(inTutto(x.code)!, info.locale) })}
+                    </span>
+                  ) : null}
                 </span>
                 <span className="quantita">
                   <button
