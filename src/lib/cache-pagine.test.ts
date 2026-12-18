@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import { FRESCA_MS, INTESTAZIONE_INCOMPLETA, chiavePagina, conMemoriaPagine, daTenere, perIlRendering, rimandoConParametri, type MemoriaPagine } from "./cache-pagine";
 import { percorsoPrivato } from "./percorsi-privati";
+import { percorsoSicuro } from "./percorso-sicuro";
+import { datiMancati, segnaDatoMancato } from "./sito/incompleta";
 
 function memoriaFinta() {
   const dati = new Map<string, { corpo: string; headers: [string, string][] }>();
@@ -35,17 +37,37 @@ describe("memoria delle pagine pubbliche (errori 503 del 18/12/2026)", () => {
     expect(chiavePagina(new URL("https://www.werentsrl.com/?gclid=A&utm_campaign=x"), "b1")).toBe(chiavePagina(new URL("https://www.werentsrl.com/?wbraid=B&x=1"), "b1"));
     expect(chiavePagina(new URL("https://www.werentsrl.com/"), "b1")).not.toBe(chiavePagina(new URL("https://www.werentsrl.com/"), "b2"));
     // (rilievo M4) Un parametro inventato, una sede non valida o doppia non creano pagine in più.
-    for (const q of ["?x=1", "?x=2", "?da=<script>", "?da=lin", "?da=LIN&da=CAG", `?y=${"y".repeat(300)}`])
+    for (const q of ["?x=1", "?x=2", "?da=<script>", "?da=LINATE", "?da=LIN&da=CAG", `?y=${"y".repeat(300)}`])
       expect(chiavePagina(new URL(`https://www.werentsrl.com/furgoni${q}`), "b1")).toBe("https://www.werentsrl.com/__pagine/b1/furgoni");
     // Percorso scritto con le percentuali: stessa pagina di quello normale.
     expect(chiavePagina(new URL("https://www.werentsrl.com/%63ontatti"), "b1", "/contatti")).toBe(chiavePagina(new URL("https://www.werentsrl.com/contatti"), "b1", "/contatti"));
     expect(url.searchParams.get("gclid")).toBe("TEST");
+    // Sede in minuscolo: stessa pagina di quella in maiuscolo, come la legge il browser.
+    expect(chiavePagina(new URL("https://www.werentsrl.com/furgoni?da=lin"), "b1")).toBe("https://www.werentsrl.com/__pagine/b1/furgoni?da=LIN");
+    // (seconda revisione, N1) `#` e `?` scritti con le percentuali non finiscono sulla chiave di un'altra pagina.
+    const contatti = chiavePagina(new URL("https://www.werentsrl.com/contatti"), "b1", "/contatti");
+    for (const strano of ["/contatti%23", "/contatti%3Fda=OLB", "/%23", "/contatti%2Fx"]) {
+      const k = chiavePagina(new URL(`https://www.werentsrl.com${strano}`), "b1", decodeURIComponent(strano));
+      expect(new URL(k).hash).toBe("");
+      expect(new URL(k).search).toBe("");
+      expect(k).not.toBe(contatti);
+      expect(k).not.toBe(chiavePagina(new URL("https://www.werentsrl.com/"), "b1", "/"));
+    }
+  });
+
+  it("(seconda revisione, N2) il conto dei dati mancati sale solo sul server", () => {
+    const prima = datiMancati();
+    segnaDatoMancato();
+    expect(datiMancati()).toBe(prima + 1);
   });
 
   it("(rilievo A2) il percorso privato si riconosce su quello decodificato", () => {
     expect(percorsoPrivato("/%70renota/auto")).toBe(false);
-    expect(percorsoPrivato(decodeURIComponent("/%70renota/auto"))).toBe(true);
-    expect(percorsoPrivato(decodeURIComponent("/en/%70renotazione/WR-1"))).toBe(true);
+    for (const p of ["/%70renota/auto", "/en/%70renotazione/WR-1", "/PRENOTA/auto", "/%2570renota/x", "/Gestisci", "/de/CHECKIN/WR-1"]) {
+      const sicuro = percorsoSicuro(p);
+      expect(sicuro === null || percorsoPrivato(sicuro), p).toBe(true);
+    }
+    for (const p of ["/", "/furgoni", "/en/sedi/lin", "/aiuto/cauzione", "/prenotare-un-furgone"]) expect(percorsoPrivato(percorsoSicuro(p)!), p).toBe(false);
   });
 
   it("si tengono solo pagine riuscite, complete, HTML, senza cookie e non private", () => {
@@ -172,6 +194,9 @@ describe("memoria delle pagine pubbliche (errori 503 del 18/12/2026)", () => {
     expect(rimandoConParametri("https://altro.example/x", url)).toBe("https://altro.example/x");
     expect(rimandoConParametri("/b?da=LIN", url)).toBe("/b?da=LIN&gclid=G");
     expect(rimandoConParametri("https://www.werentsrl.com/b", url)).toBe("https://www.werentsrl.com/b?gclid=G&da=LIN");
+    // (seconda revisione, B1 e B2) Mai verso un altro sito; i valori ripetuti restano tutti.
+    expect(rimandoConParametri("/.//altro.example", url)).toBe("/.//altro.example");
+    expect(rimandoConParametri("/b", new URL("https://www.werentsrl.com/a?x=1&x=2"))).toBe("/b?x=1&x=2");
   });
 
   it("copia in memoria senza data o senza segnaposto: si ricostruisce; se la memoria non risponde si va avanti come prima", async () => {

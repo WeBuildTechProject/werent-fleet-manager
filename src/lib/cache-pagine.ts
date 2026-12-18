@@ -27,7 +27,7 @@ const INTESTAZIONE_CREATA = "x-werent-creata";
 const INTESTAZIONE_CC = "x-werent-cc";
 const INTESTAZIONE_SEGNAPOSTO = "x-werent-segnaposto";
 /** L'unico parametro che le pagine pubbliche leggono sul server (bottone WhatsApp della sede): codice di tre lettere. */
-const SEDE = /^[A-Z]{3}$/;
+const SEDE = /^[A-Za-z]{3}$/;
 
 export type MemoriaPagine = { match(chiave: string): Promise<Response | undefined>; put(chiave: string, risposta: Response): Promise<void> };
 export type Contesto = { waitUntil?: (p: Promise<unknown>) => void } | null | undefined;
@@ -41,13 +41,19 @@ export function perIlRendering(url: URL): URL {
   const da = url.searchParams.getAll("da");
   pulito.search = "";
   pulito.hash = "";
-  if (da.length === 1 && SEDE.test(da[0]!)) pulito.searchParams.set("da", da[0]!);
+  // In maiuscolo, come la legge il browser (src/lib/sito/whatsapp.ts): `?da=lin` e `?da=LIN` sono la stessa pagina.
+  if (da.length === 1 && SEDE.test(da[0]!)) pulito.searchParams.set("da", da[0]!.toUpperCase());
   return pulito;
 }
 
-/** `percorso`: quello decodificato (`percorsoSicuro`), così `/%63ontatti` e `/contatti` sono la stessa pagina. */
+/**
+ * `percorso`: quello decodificato (`percorsoSicuro`), così `/%63ontatti` e `/contatti` sono la stessa pagina. Ogni pezzo
+ * è ricodificato per intero: un `#` o un `?` scritti con le percentuali non diventano la chiave di un'altra pagina
+ * (seconda revisione del 18/12/2026, N1).
+ */
 export function chiavePagina(url: URL, build: string, percorso = url.pathname): string {
-  return `https://www.werentsrl.com/__pagine/${encodeURIComponent(build)}${encodeURI(percorso)}${perIlRendering(url).search}`;
+  const codificato = percorso.split("/").map(encodeURIComponent).join("/");
+  return `https://www.werentsrl.com/__pagine/${encodeURIComponent(build)}${codificato}${perIlRendering(url).search}`;
 }
 
 /** Si può tenere solo una pagina riuscita, completa, HTML, senza cookie e che il sito non ha dichiarato privata. */
@@ -66,8 +72,10 @@ export function rimandoConParametri(location: string, url: URL): string {
   } catch {
     return location;
   }
-  if (meta.origin !== url.origin) return location;
-  for (const [k, v] of url.searchParams) if (!meta.searchParams.has(k)) meta.searchParams.append(k, v);
+  // `/.//altro.sito` diventerebbe `//altro.sito`, cioè un altro sito: si lascia com'è.
+  if (meta.origin !== url.origin || meta.pathname.startsWith("//")) return location;
+  const presenti = new Set(meta.searchParams.keys());
+  for (const [k, v] of url.searchParams) if (!presenti.has(k)) meta.searchParams.append(k, v);
   return /^https?:/i.test(location) ? meta.toString() : meta.pathname + meta.search + meta.hash;
 }
 
@@ -83,8 +91,12 @@ function perIlVisitatore(html: string, intestazioni: Headers, segnaposto: string
   return new Response(segnaposto ? html.replaceAll(segnaposto, nonce) : html, { status: 200, headers });
 }
 
-/** Pagine che questo processo sta già rinnovando: dieci visite insieme a una pagina vecchia fanno un rinnovo solo. */
-const inRinnovo = new Set<string>();
+/**
+ * Pagine che questo processo sta già rinnovando, con l'ora di partenza: dieci visite insieme a una pagina vecchia fanno
+ * un rinnovo solo. Dopo un minuto il segno non vale più: un rinnovo troncato da Cloudflare non blocca i successivi.
+ */
+const inRinnovo = new Map<string, number>();
+const RINNOVO_MS = 60_000;
 
 /**
  * `rendi(indirizzo, segnaposto)` costruisce la pagina mettendo `segnaposto` come nonce degli script. Restituisce la
@@ -133,8 +145,9 @@ export async function conMemoriaPagine(opzioni: {
   if (trovata && segnapostoTrovato && Number.isFinite(creata) && ora - creata < TIENI_S * 1000) {
     const html = await trovata.text();
     const vecchia = ora - creata > FRESCA_MS;
-    if (vecchia && ctx?.waitUntil && !inRinnovo.has(chiave)) {
-      inRinnovo.add(chiave);
+    const adesso = Date.now();
+    if (vecchia && ctx?.waitUntil && !((inRinnovo.get(chiave) ?? 0) > adesso - RINNOVO_MS)) {
+      inRinnovo.set(chiave, adesso);
       const attesa = opzioni.attesaRinnovoMs ?? 50;
       // In sottofondo e dopo che la risposta è partita: se il rinnovo non riesce (o la pagina esce incompleta) resta
       // quella di prima e ci riprova una visita seguente.
