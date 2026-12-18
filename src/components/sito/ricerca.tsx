@@ -5,7 +5,7 @@
  * /prenota/auto). Controlli semplici prima di partire; quello vero lo fa il gestionale.
  */
 import { useRouter } from "@tanstack/react-router";
-import { useEffect, useId, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from "react";
 
 import { useLingua } from "@/i18n/contesto";
 import { euro } from "@/lib/sito/formati";
@@ -67,14 +67,19 @@ export function Ricerca({
   const [problema, setProblema] = useState<ProblemaRicerca | null>(null);
   const [calendario, setCalendario] = useState<"dal" | "al" | null>(null);
 
+  // Una volta sola, appena c'è il catalogo: dopo, i campi sono del cliente (il catalogo si rinnova ogni 5 minuti e a
+  // ogni cambio di lingua, e non deve rimettere la sede e le date dell'indirizzo sopra le sue scelte).
+  const lettoIndirizzo = useRef(false);
   useEffect(() => {
-    if (!daIndirizzo) return;
+    if (!daIndirizzo || lettoIndirizzo.current || !config) return;
+    lettoIndirizzo.current = true;
     const r = ricercaDaIndirizzo(window.location.search);
     // Solo sedi che il gestionale conosce, scritte come le scrive lui: un codice sbagliato lascia il campo vuoto.
     const sede = (c: string | undefined) => (c && config ? (sedePerCodice(config, c)?.code ?? null) : null);
-    const ritiroLetto = sede(r.da);
+    // Nella pagina di una sede il ritiro è quella sede: dall'indirizzo arrivano solo date, riconsegna e codice.
+    const ritiroLetto = iniziale?.da ? (sede(iniziale.da) ?? null) : sede(r.da);
     const riconsegnaLetta = sede(r.a);
-    if (ritiroLetto) setDa(ritiroLetto);
+    if (ritiroLetto && !iniziale?.da) setDa(ritiroLetto);
     if (ritiroLetto && riconsegnaLetta && riconsegnaLetta !== ritiroLetto) {
       setAltra(true);
       setA(riconsegnaLetta);
@@ -87,7 +92,7 @@ export function Ricerca({
       setCodice(r.codice);
       setConCodice(true);
     }
-  }, [daIndirizzo, config]);
+  }, [daIndirizzo, config, iniziale?.da]);
 
   const sedi = config?.branches ?? [];
   const ritiro = config && da ? sedePerCodice(config, da) : null;

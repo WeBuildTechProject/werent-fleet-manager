@@ -71,7 +71,7 @@ function Contenuto({ config, sede, recensioni }: { config: WConfig | null; sede:
   return (
     <main id="contenuto" tabIndex={-1} className="vetrina">
       <Hero foto={fotoSede(sede.code)} alt="" titolo={t("sito.sedi.titolo_sede", { sede: sede.name })}>
-        <Ricerca config={config} iniziale={{ da: sede.code }} />
+        <Ricerca config={config} iniziale={{ da: sede.code }} daIndirizzo />
       </Hero>
       <Motto frase={t("mottoTesti.noleggio_auto_di_qualita_a")} riga={t("mottoHTML.il_prezzo_totale_prima_di")} />
       <Sezione id="t-info" titolo={t("sito.sedi.info_t")} sotto={sede.name} azione={<ContattiSede sede={sede} />}>
