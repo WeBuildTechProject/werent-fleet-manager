@@ -96,7 +96,9 @@ describe("niente a Google senza consenso", () => {
     expect(eventi(p)).toEqual([["click_phone", [GA]], ["purchase", GA]]);
     expect(JSON.stringify(comandi(p))).not.toMatch(/AW-|gclid|gbraid|wbraid|"ad_storage":"granted"/);
     expect(comandi(p)).toContainEqual(["config", GA, { page_location: "https://www.werentsrl.com/furgoni?utm_source=google" }]);
-    expect([...p.scheda.keys()]).toEqual(["werent.conversions"]);
+    expect([...p.scheda.keys()]).toEqual([]);
+    // (18/12/2026, A2) Il segno «già contata» sta nella memoria del browser: regge anche un altro giorno.
+    expect([...p.locale.keys()].sort()).toEqual(["werent.consent", "werent.conversions"]);
   });
 
   it("sola pubblicità: solo Ads, e la provenienza si salva", async () => {
@@ -105,8 +107,8 @@ describe("niente a Google senza consenso", () => {
     t.trackBookingConversion({ reservationCode: "WR-1", value: 10 });
     expect(p.aggiunti).toEqual([`https://www.googletagmanager.com/gtag/js?id=${ADS}`]);
     expect(account(p)).toEqual([ADS]);
-    // Conversione spenta (oggi): nessun evento di acquisto verso Ads.
-    expect(eventi(p)).toEqual([]);
+    // (18/12/2026, A2) Conversione accesa: un evento ad Ads con l'etichetta della «Prenotazione sito».
+    expect(eventi(p)).toEqual([["conversion", "AW-11360633325/7kGKCPCOpbMdEO2Dlqkq"]]);
     expect(JSON.stringify(comandi(p))).not.toContain(GA);
     expect(p.scheda.get("werent.attribution")).toBe('{"gclid":"A"}');
   });
@@ -138,13 +140,15 @@ describe("niente a Google senza consenso", () => {
     const p = paginaFinta({ percorso: "/?gclid=A&utm_source=g", cookie: "_ga=1; _ga_THX7GBFP8E=2; _gcl_au=3; _gcl_aw=4; altro=5" });
     const t = await scegli(p, si);
     t.trackBookingConversion({ reservationCode: "WR-1", value: 10 });
-    expect([...p.scheda.keys()].sort()).toEqual(["werent.attribution", "werent.conversions", "werent.utm"]);
+    expect([...p.scheda.keys()].sort()).toEqual(["werent.attribution", "werent.utm"]);
+    expect(p.locale.has("werent.conversions")).toBe(true);
     const prima = comandi(p).length;
     await scegli(p, no);
     t.trackEvent("click_phone");
     t.trackBookingConversion({ reservationCode: "WR-2", value: 10 });
     expect(comandi(p)).toHaveLength(prima);
     expect([...p.scheda.keys()]).toEqual([]);
+    expect([...p.locale.keys()]).toEqual(["werent.consent"]);
     expect(p.ricariche).toBe(1);
     expect(p.finestra[`ga-disable-${GA}`]).toBe(true);
     const tolti = new Set(p.scritti.map((s) => s.split("=")[0]));
@@ -216,15 +220,61 @@ describe("pulsante del banner premuto prima che il codice sia pronto", () => {
 });
 
 describe("conversione Google Ads (incarico della notte 16-17/12/2026)", () => {
-  it("oggi è spenta: nel codice nessuna etichetta, con tutto accettato parte solo il purchase di GA4", async () => {
+  it("(18/12/2026, A2 e regola B1) accesa con ID ed etichetta di Alessio Biddiri, che non si cambiano mai; con tutto accettato partono purchase e conversione, una volta", async () => {
     const { CONVERSIONE, CONVERSIONE_ADS } = await import("./sito/conversione-ads");
-    expect(CONVERSIONE_ADS).toEqual({ id: null, etichetta: null });
-    expect(CONVERSIONE).toBeNull();
+    expect(CONVERSIONE_ADS).toEqual({ id: "AW-11360633325", etichetta: "7kGKCPCOpbMdEO2Dlqkq" });
+    expect(CONVERSIONE?.sendTo).toBe("AW-11360633325/7kGKCPCOpbMdEO2Dlqkq");
     const p = paginaFinta();
     const t = await scegli(p, si);
-    t.trackBookingConversion({ reservationCode: "WR-1", value: 10 });
-    expect(eventi(p)).toEqual([["purchase", GA]]);
-    expect(JSON.stringify(comandi(p))).not.toMatch(/"conversion"|7kGKCPCOpbMdEO2Dlqkq/);
+    const dettagli = { sede: "LIN", tipo: "furgone" as const, pagamento: "ora" as const, categoria: "VAN-M", modello: "Fiat Ducato o simile" };
+    t.trackBookingConversion({ reservationCode: "WR-1", value: 310.5, dettagli });
+    t.trackBookingConversion({ reservationCode: "WR-1", value: 310.5, dettagli });
+    expect(eventi(p)).toEqual([["purchase", GA], ["conversion", "AW-11360633325/7kGKCPCOpbMdEO2Dlqkq"]]);
+    const [purchase, conversione] = comandi(p).filter((a) => a[0] === "event").map((a) => a[2] as Record<string, unknown>);
+    expect(purchase).toMatchObject({ transaction_id: "WR-1", value: 310.5, currency: "EUR", sede: "LIN", tipo: "furgone", pagamento: "ora" });
+    expect(purchase!["items"]).toEqual([{ item_id: "VAN-M", item_name: "Fiat Ducato o simile", item_category: "furgone", item_variant: "LIN", price: 310.5, quantity: 1 }]);
+    // Ad Ads solo importo, valuta e codice.
+    expect(conversione).toEqual({ transaction_id: "WR-1", value: 310.5, currency: "EUR", send_to: "AW-11360633325/7kGKCPCOpbMdEO2Dlqkq" });
+    // Pagina riaperta un altro giorno (scheda nuova, stessa memoria del browser): non si conta di nuovo.
+    p.scheda.clear();
+    vi.resetModules();
+    const dopo = await scegli(p, si);
+    dopo.trackBookingConversion({ reservationCode: "WR-1", value: 310.5, dettagli });
+    expect(eventi(p)).toHaveLength(2);
+  });
+
+  it("(A2) i dettagli dell'acquisto si ritrovano con il codice del blocco e non contengono dati della persona", async () => {
+    const p = paginaFinta();
+    const t = await scegli(p, si);
+    expect(t.dettagliAcquisto("h1")).toBeNull();
+    t.ricordaAcquisto("h1", { sede: "CAG", tipo: "auto", pagamento: "al ritiro", categoria: "ECO", modello: "Fiat Panda o simile" });
+    expect(t.dettagliAcquisto("h1")).toEqual({ sede: "CAG", tipo: "auto", pagamento: "al ritiro", categoria: "ECO", modello: "Fiat Panda o simile" });
+    expect(t.dettagliAcquisto("h2")).toBeNull();
+    expect(p.scheda.get("werent.acquisti")).not.toMatch(/@|nome|email|telefono/i);
+  });
+
+  it("(A5) sede di un clic su telefono o WhatsApp: collegamento, pagina, ricerca, numero", async () => {
+    const p = paginaFinta();
+    const t = await scegli(p, si);
+    expect(t.sedeDelContatto("OLB", "/sedi/lin", "?da=CAG", "+39 392 899 3220")).toBe("OLB");
+    expect(t.sedeDelContatto(null, "/en/sedi/lin", "?da=CAG", "+39 389 286 5597")).toBe("LIN");
+    expect(t.sedeDelContatto(null, "/furgoni", "?da=olb&gclid=x", "+39 389 286 5597")).toBe("OLB");
+    expect(t.sedeDelContatto(null, "/", "", "393928993220")).toBe("LIN");
+    expect(t.sedeDelContatto(null, "/", "", "393892865597")).toBe("CAG");
+    expect(t.sedeDelContatto("generale", "/contatti", "?da=%3Cx%3E", "")).toBe("CAG");
+  });
+
+  it("(A6) vista pagina a ogni cambio: solo a GA4, solo con le statistiche, mai con i codici personali o degli annunci non accettati", async () => {
+    const p = paginaFinta({ percorso: "/prenotazione/WR-9?t=SEGRETO" });
+    vi.stubGlobal("document", { ...(globalThis as unknown as { document: object }).document, title: "La tua prenotazione" });
+    const t = await scegli(p, { ...no, analytics: true });
+    t.vistaPagina("https://www.werentsrl.com/furgoni?gclid=A&utm_source=g");
+    const viste = comandi(p).filter((a) => a[0] === "event" && a[1] === "page_view").map((a) => a[2]);
+    expect(viste).toEqual([{ page_location: "https://www.werentsrl.com/prenotazione/WR-9", page_title: "La tua prenotazione", page_referrer: "https://www.werentsrl.com/furgoni?utm_source=g", send_to: GA }]);
+    const q = paginaFinta({ percorso: "/furgoni" });
+    const senza = await scegli(q, { ...no, marketing: true });
+    senza.vistaPagina(null);
+    expect(comandi(q).filter((a) => a[1] === "page_view")).toEqual([]);
   });
 
   it.each([

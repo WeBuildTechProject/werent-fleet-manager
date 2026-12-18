@@ -218,6 +218,7 @@ export function applicaScelta(c: Consent) {
 function togliMemoria(chiave: string) {
   try {
     window.sessionStorage.removeItem(chiave);
+    window.localStorage.removeItem(chiave);
   } catch {
     /* memoria non disponibile: non c'è niente da togliere */
   }
@@ -416,22 +417,67 @@ export function trackEvent(name: string, params: Record<string, unknown> = {}) {
  * con la sede se il link la indica: data-branch="LIN"). Messaggi dal motore RentHub nell'iframe:
  * registrati nel dataLayer («renthub_message») per capire, nel test, se RentHub segnala la prenotazione conclusa.
  */
+/**
+ * (18/12/2026, richiesta A5 di Alessio Biddiri) Sede di un clic su telefono o WhatsApp, per gli eventi: quella scritta sul
+ * collegamento, poi quella della pagina (`/sedi/lin`), poi quella scelta nella ricerca (`?da=LIN`), infine quella del
+ * numero: Linate ha il suo, Cagliari e Olbia hanno lo stesso (si conta su Cagliari). Esportata per le prove.
+ */
+export function sedeDelContatto(indicata: string | null, percorso: string, ricerca: string, numero: string): string {
+  const valida = (s: string | null | undefined) => (s && /^[A-Za-z]{3}$/.test(s) ? s.toUpperCase() : null);
+  const cifre = numero.replace(/\D/g, "");
+  return (
+    valida(indicata) ??
+    valida(/\/sedi\/([a-z]{3})(\/|$)/i.exec(percorso)?.[1]) ??
+    valida(new URLSearchParams(ricerca).get("da")) ??
+    (cifre.endsWith("3928993220") ? "LIN" : "CAG")
+  );
+}
+
+/**
+ * (18/12/2026, richiesta A6 di Alessio Biddiri) Il sito cambia pagina senza ricaricare: a ogni cambio una «page_view» a
+ * GA4 con indirizzo e titolo nuovi. Quella del primo caricamento la manda già il tag (`config`): qui non si ripete.
+ * L'indirizzo passa da `indirizzoDaMisurare`: mai codici personali, mai codici degli annunci senza il consenso.
+ */
+export function vistaPagina(prima: string | null) {
+  if (typeof window === "undefined") return;
+  const c = consensoAttuale();
+  if (!c.analytics || !GA4_ID) return;
+  const pulisci = (indirizzo: string) => {
+    try {
+      const u = new URL(indirizzo, window.location.origin);
+      return indirizzoDaMisurare(u, c) ?? u.href;
+    } catch {
+      return window.location.origin;
+    }
+  };
+  const params = {
+    page_location: pulisci(window.location.href),
+    page_title: document.title,
+    ...(prima ? { page_referrer: pulisci(prima) } : {}),
+    send_to: GA4_ID,
+  };
+  if (registraInLocale("page_view", params)) return;
+  if (configurati.has(GA4_ID)) gtag("event", "page_view", params);
+}
+
 function listenForContactsAndRentHub() {
   if (typeof document === "undefined") return undefined;
   const onClick = (e: MouseEvent) => {
     const a = (e.target as Element | null)?.closest?.("a[href]") as HTMLAnchorElement | null;
     if (!a) return;
     const href = a.getAttribute("href") ?? "";
-    const branch =
-      a.dataset["branch"] ?? a.closest("[data-branch]")?.getAttribute("data-branch") ?? "generale";
-    const base = { branch, page_path: window.location.pathname };
-    if (href.startsWith("tel:"))
-      trackEvent("click_phone", { ...base, phone_number: href.slice(4) });
-    else if (/^https:\/\/(wa\.me|api\.whatsapp\.com)\//.test(href))
-      trackEvent("click_whatsapp", {
-        ...base,
-        whatsapp_number: /wa\.me\/(\d+)/.exec(href)?.[1] ?? "",
-      });
+    const telefono = href.startsWith("tel:") ? href.slice(4) : null;
+    const whatsapp = /^https:\/\/(wa\.me|api\.whatsapp\.com)\//.test(href) ? (/wa\.me\/(\d+)/.exec(href)?.[1] ?? "") : null;
+    if (telefono === null && whatsapp === null) return;
+    // Numeri di emergenza (112): non sono contatti di We Rent.
+    if (telefono !== null && telefono.replace(/\D/g, "").length < 6) return;
+    const indicata = a.dataset["branch"] ?? a.closest("[data-branch]")?.getAttribute("data-branch") ?? null;
+    const sede = sedeDelContatto(indicata, window.location.pathname, window.location.search, telefono ?? whatsapp ?? "");
+    // (18/12/2026, A5) Pagine aziende e partner: lì si scrive solo ad assistenza@, nessun evento di telefonata.
+    if (telefono !== null && /^(\/[a-z]{2})?\/(aziende|partner)(\/|$)/.test(window.location.pathname)) return;
+    const base = { sede, branch: indicata ?? sede, page_path: window.location.pathname };
+    if (telefono !== null) trackEvent("click_phone", { ...base, phone_number: telefono });
+    else trackEvent("click_whatsapp", { ...base, whatsapp_number: whatsapp });
   };
   const onMessage = (e: MessageEvent) => {
     let host = "";
@@ -521,18 +567,53 @@ const firedConversions = new Set<string>();
 
 const FIRED_KEY = "werent.conversions";
 
-/** Deduplica per codice prenotazione, anche se la pagina viene ricaricata nella stessa sessione. */
+/**
+ * Deduplica per codice prenotazione. (18/12/2026, A2) Nella memoria del browser e non più solo in quella della scheda: chi
+ * riapre la pagina di conferma un altro giorno (dal link dell'email) non fa contare la prenotazione due volte. Dentro ci
+ * sono solo nome dell'evento e codice della prenotazione.
+ */
 function alreadyFired(code: string): boolean {
   if (firedConversions.has(code)) return true;
   firedConversions.add(code);
+  const leggi = (m: Storage) => {
+    try {
+      return JSON.parse(m.getItem(FIRED_KEY) ?? "[]") as string[];
+    } catch {
+      return [];
+    }
+  };
   try {
-    const list = JSON.parse(window.sessionStorage.getItem(FIRED_KEY) ?? "[]") as string[];
+    const list = [...new Set([...leggi(window.localStorage), ...leggi(window.sessionStorage)])];
     if (list.includes(code)) return true;
-    window.sessionStorage.setItem(FIRED_KEY, JSON.stringify([...list, code].slice(-50)));
+    window.localStorage.setItem(FIRED_KEY, JSON.stringify([...list, code].slice(-50)));
   } catch {
     /* storage non disponibile: resta la deduplica in memoria */
   }
   return false;
+}
+
+/* Dettagli dell'acquisto per l'evento (A2): sede, tipo, pagamento e mezzo. Nessun dato della persona. */
+export type DettagliAcquisto = { sede: string; tipo: "auto" | "furgone" | "mensile"; pagamento: "ora" | "al ritiro"; categoria: string; modello: string };
+const ACQUISTI_KEY = "werent.acquisti";
+
+/** Alla creazione della prenotazione, prima di andare a pagare: la pagina di esito li ritrova con il codice del blocco. */
+export function ricordaAcquisto(holdId: string, d: DettagliAcquisto) {
+  try {
+    const tutti = JSON.parse(window.sessionStorage.getItem(ACQUISTI_KEY) ?? "{}") as Record<string, DettagliAcquisto>;
+    const tenuti = Object.fromEntries(Object.entries(tutti).slice(-9));
+    window.sessionStorage.setItem(ACQUISTI_KEY, JSON.stringify({ ...tenuti, [holdId]: d }));
+  } catch {
+    /* memoria non disponibile: l'evento parte senza i dettagli */
+  }
+}
+
+export function dettagliAcquisto(holdId: string): DettagliAcquisto | null {
+  try {
+    const d = (JSON.parse(window.sessionStorage.getItem(ACQUISTI_KEY) ?? "{}") as Record<string, DettagliAcquisto>)[holdId];
+    return d && typeof d.sede === "string" && typeof d.categoria === "string" ? d : null;
+  } catch {
+    return null;
+  }
 }
 
 /**
@@ -541,7 +622,7 @@ function alreadyFired(code: string): boolean {
  * pubblicità; spento finché ID ed etichetta non ci sono. Codice prenotazione come transaction_id, mai dati della persona. Una volta sola per codice e per ciascuno: se il cliente accetta sulla pagina di conferma parte allora, e se
  * prima accetta una voce e poi l'altra la prima non si ripete. Mai sulla semplice bozza, mai senza consenso.
  */
-export function trackBookingConversion(input: { reservationCode: string; value: number; currency?: string }) {
+export function trackBookingConversion(input: { reservationCode: string; value: number; currency?: string; dettagli?: DettagliAcquisto | null }) {
   const c = consensoAttuale();
   const currency = input.currency ?? "EUR";
   const manda = (account: string, nome: string, params: Record<string, unknown>) => {
@@ -550,6 +631,16 @@ export function trackBookingConversion(input: { reservationCode: string; value: 
     gtag("event", nome, params);
   };
   const dati = { transaction_id: input.reservationCode, value: input.value, currency };
-  if (c.analytics && GA4_ID) manda(GA4_ID, "purchase", { ...dati, send_to: GA4_ID });
+  // (18/12/2026, A2) A GA4 anche il mezzo e i parametri `sede`, `tipo`, `pagamento`; a Google Ads solo valore e codice.
+  const d = input.dettagli;
+  const dettagli = d
+    ? {
+        sede: d.sede,
+        tipo: d.tipo,
+        pagamento: d.pagamento,
+        items: [{ item_id: d.categoria, item_name: d.modello || d.categoria, item_category: d.tipo, item_variant: d.sede, price: input.value, quantity: 1 }],
+      }
+    : {};
+  if (c.analytics && GA4_ID) manda(GA4_ID, "purchase", { ...dati, ...dettagli, send_to: GA4_ID });
   if (c.marketing && CONVERSIONE) manda(CONVERSIONE.account, "conversion", { ...dati, send_to: CONVERSIONE.sendTo });
 }

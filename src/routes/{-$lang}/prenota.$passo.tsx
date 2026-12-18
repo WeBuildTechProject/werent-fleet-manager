@@ -68,7 +68,7 @@ import {
 } from "@/lib/sito/prenotazione";
 import { chiavePreventivo, chiaveRicerca, partenza, protezioneObbligatoria, protezioneScelta, soloConLaSede, type PrezziPagina } from "@/lib/sito/prezzi";
 import { nomeExtra, nomeProtezione, senzaProtezione } from "@/lib/sito/righe";
-import { attribuzionePrenotazione, trackAddToCart, trackBeginCheckout } from "@/lib/tracking";
+import { attribuzionePrenotazione, ricordaAcquisto, trackAddToCart, trackBeginCheckout } from "@/lib/tracking";
 import { safeCheckoutUrl } from "@/lib/werent-ui";
 import {
   werentBook,
@@ -1189,6 +1189,14 @@ function PassoDati({
       return;
     }
     setTentativo({ h: esito.data.holdId, t: esito.data.holdToken, scadenza: esito.data.expiresAt, chiave, firma, auto: autoScelta });
+    // (18/12/2026, A2) Per l'evento di acquisto della pagina di esito: sede, tipo, pagamento e mezzo. Nessun dato personale.
+    ricordaAcquisto(esito.data.holdId, {
+      sede: viaggio.ritiro.code.toUpperCase(),
+      tipo: categoria.isCommercial ? "furgone" : "auto",
+      pagamento: esito.data.payNow.full ? "ora" : "al ritiro",
+      categoria: categoria.code,
+      modello: categoria.exampleModels ?? categoria.name,
+    });
     if (!safeCheckoutUrl(esito.data.checkout.url)) {
       setOccupato(false);
       setErrore(t("sito.errori.payments_unavailable"));

@@ -24,7 +24,7 @@ import { euro, soloOra } from "@/lib/sito/formati";
 import { useLinguaDelPercorso } from "@/lib/sito/lingua-esito";
 import { datiPagina } from "@/lib/sito/pagina";
 import { acquistoDaContare, eCodiceProva } from "@/lib/sito/prenotazione";
-import { trackBookingConversion, useConsent } from "@/lib/tracking";
+import { dettagliAcquisto, trackBookingConversion, useConsent } from "@/lib/tracking";
 import { safeCheckoutUrl } from "@/lib/werent-ui";
 import { werentHold, werentHoldCancel, werentHoldPay, type WHoldView } from "@/lib/werent-booking.functions";
 
@@ -105,7 +105,7 @@ function Esito() {
 
   useEffect(() => {
     const acquisto = acquistoDaContare(hold);
-    if (acquisto) trackBookingConversion(acquisto);
+    if (acquisto) trackBookingConversion({ ...acquisto, dettagli: dettagliAcquisto(h) });
   }, [hold, consent]);
 
   const esegui = async (fn: () => Promise<void>) => {

@@ -7,7 +7,7 @@ import {
   HeadContent,
   Scripts,
 } from "@tanstack/react-router";
-import { Suspense, lazy, useEffect, type ReactNode } from "react";
+import { Suspense, lazy, useEffect, useRef, type ReactNode } from "react";
 
 import { JsonLd } from "@/components/json-ld";
 import { NastroAnteprima } from "@/components/sito/nastro";
@@ -18,7 +18,7 @@ import { ambienteSito } from "@/lib/ambiente";
 import { ePaginaMultilingua } from "@/lib/sitemap";
 import { I18nProvider } from "@/lib/i18n";
 import { absoluteUrl, buildAutoRentalJsonLd, buildOrganizationJsonLd } from "@/lib/seo";
-import { ConsentProvider, SCRIPT_CONSENSO } from "@/lib/tracking";
+import { ConsentProvider, SCRIPT_CONSENSO, vistaPagina } from "@/lib/tracking";
 
 import ogDefaultImage from "../assets/og-default.jpg";
 import { reportLovableError } from "../lib/lovable-error-reporting";
@@ -144,6 +144,18 @@ function RootShell({ children }: { children: ReactNode }) {
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
+  // (18/12/2026, A6) Una «page_view» a ogni cambio di pagina fatto senza ricaricare, a navigazione conclusa (titolo già
+  // aggiornato). Non al primo caricamento: quella la manda il tag. Conta il percorso: i parametri che cambiano dentro un
+  // passo della prenotazione non sono pagine nuove.
+  const arrivata = useRouterState({ select: (s) => (s.resolvedLocation ?? s.location).pathname });
+  const paginaPrima = useRef<string | null>(null);
+  useEffect(() => {
+    const prima = paginaPrima.current;
+    paginaPrima.current = window.location.href;
+    if (prima === null) return;
+    const attesa = window.setTimeout(() => vistaPagina(prima), 150);
+    return () => window.clearTimeout(attesa);
+  }, [arrivata]);
   const isAdminArea = pathname.startsWith("/gestionale") || pathname.startsWith("/auth");
   // Landing page Google Ads dedicate (/noleggio-*): usano il proprio chrome
   // minimo (components/landing/landing-chrome.tsx) invece di header/footer/

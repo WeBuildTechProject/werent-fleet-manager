@@ -7,9 +7,11 @@
  */
 export const CONVERSIONE_ADS: { id: string | null; etichetta: string | null } = {
   /** Account Google Ads della conversione, forma AW-1234567890. */
-  id: null,
+  // (18/12/2026, richiesta A2 di Alessio Biddiri, che segue gli annunci) Azione «Prenotazione sito», principale
+  // nell'account. Regola fissa: ID ed etichetta non si cambiano mai.
+  id: "AW-11360633325",
   /** Etichetta della conversione «prenotazione», come la dà Google Ads (lettere, cifre, - e _). */
-  etichetta: null,
+  etichetta: "7kGKCPCOpbMdEO2Dlqkq",
 };
 
 /** Destinazione `send_to` della conversione («AW-…/etichetta»), oppure null = spenta. */

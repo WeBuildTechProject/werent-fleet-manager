@@ -1,7 +1,10 @@
 /** Regole del pulsante WhatsApp fisso (src/components/sito/whatsapp.tsx): dove non c'è e a quale sede scrive. */
 
-/** Dati del conducente e pagamento, esito e gestione della prenotazione, check-in, accesso e area clienti. */
-const SENZA = /^\/(prenota\/dati|prenotazione|gestisci|checkin|accedi|registrati|area|area-riservata)(\/|$)/;
+/**
+ * Dati del conducente e pagamento, esito e gestione della prenotazione, check-in, accesso e area clienti.
+ * (18/12/2026, richiesta A5 di Alessio Biddiri) Anche aziende e partner: lì il contatto è solo assistenza@werentsrl.com.
+ */
+const SENZA = /^\/(prenota\/dati|prenotazione|gestisci|checkin|accedi|registrati|area|area-riservata|aziende|partner)(\/|$)/;
 
 /** `pagina`: percorso senza la lingua. */
 export function senzaWhatsapp(pagina: string): boolean {
