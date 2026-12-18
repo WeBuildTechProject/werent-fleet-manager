@@ -255,6 +255,12 @@ export function SchedaAuto({
                 {t("sito.prenota.totale_per", { giorni: tp("plurale.giorni", riga.quote.days) })}
               </small>
               <strong>{euro(riga.quote.totalCents, info.locale)}</strong>
+              {/* (18/12/2026, come il modello) Prezzo al giorno: il totale mostrato diviso per i giorni, così le due cifre tornano sempre. */}
+              {riga.quote.days > 1 ? (
+                <span className="auto__giorno">
+                  <strong>{euro(Math.round(riga.quote.totalCents / riga.quote.days), info.locale)}</strong> {t("unitaTesto.al_giorno")}
+                </span>
+              ) : null}
               {/* (prova da cliente del 16/12/2026, n. 9) Il supplemento è già nel totale: senza dirlo si scopriva solo al passo dopo. */}
               {riga.quote.lines
                 .filter((l) => l.kind === "fuori_orario" && l.totalCents > 0)

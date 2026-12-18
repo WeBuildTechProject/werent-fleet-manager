@@ -329,10 +329,11 @@ describe("interruttori della misurazione (A3 e provenienza, 18/12/2026)", () => 
     const { TAG_SEMPRE, PROVENIENZA_SEMPRE } = await import("./sito/consenso-google");
     // Chi li accende cambia nello stesso commit i testi `sito.legale.misura.*` nelle 9 lingue (docs/consenso-sempre-caricato.md).
     expect({ TAG_SEMPRE, PROVENIENZA_SEMPRE }).toEqual({ TAG_SEMPRE: false, PROVENIENZA_SEMPRE: false });
+    expect((await import("./sito/consenso-google")).PAGINA_DI_ARRIVO).toBe(false);
   });
 
   it("tag sempre caricato: tutto negato con wait_for_update, poi l'aggiornamento alla scelta; niente ricarica alla revoca", async () => {
-    vi.doMock("@/lib/sito/consenso-google", () => ({ TAG_SEMPRE: true, PROVENIENZA_SEMPRE: false }));
+    vi.doMock("@/lib/sito/consenso-google", () => ({ TAG_SEMPRE: true, PROVENIENZA_SEMPRE: false, PAGINA_DI_ARRIVO: false }));
     const p = paginaFinta({ percorso: "/furgoni?gclid=A&utm_source=g" });
     const t = await import("./tracking");
     t.loadGoogleTag(t.SOLO_NECESSARI);
@@ -358,12 +359,58 @@ describe("interruttori della misurazione (A3 e provenienza, 18/12/2026)", () => 
   });
 
   it("provenienza sempre: si salva nella scheda e va con la prenotazione anche senza il sì alla pubblicità", async () => {
-    vi.doMock("@/lib/sito/consenso-google", () => ({ TAG_SEMPRE: false, PROVENIENZA_SEMPRE: true }));
+    vi.doMock("@/lib/sito/consenso-google", () => ({ TAG_SEMPRE: false, PROVENIENZA_SEMPRE: true, PAGINA_DI_ARRIVO: false }));
     const p = paginaFinta({ percorso: "/sedi/lin?gclid=A&utm_source=google&utm_campaign=lin" });
     const t = await scegli(p, no);
     expect(p.scheda.get("werent.attribution")).toBe('{"gclid":"A","utm_source":"google","utm_campaign":"lin"}');
     expect(t.attribuzionePrenotazione()).toEqual({ gclid: "A", utmSource: "google", utmCampaign: "lin" });
     // A Google niente: il tag resta spento.
     expect(comandi(p)).toEqual([]);
+  });
+});
+
+describe("pagina di arrivo, parola chiave e annuncio (gestionale 1.0.284)", () => {
+  it("con il sì alla pubblicità vanno con la prenotazione: prima pagina vista, solo i parametri utm", async () => {
+    vi.doMock("@/lib/sito/consenso-google", () => ({ TAG_SEMPRE: false, PROVENIENZA_SEMPRE: false, PAGINA_DI_ARRIVO: true }));
+    const p = paginaFinta({ percorso: "/sedi/lin?gclid=A&utm_source=google&utm_term=noleggio+linate&utm_content=annuncio-a&da=LIN" });
+    const t = await scegli(p, si);
+    expect(t.attribuzionePrenotazione()).toMatchObject({
+      gclid: "A",
+      utmTerm: "noleggio linate",
+      utmContent: "annuncio-a",
+      landingPage: "/sedi/lin?utm_source=google&utm_term=noleggio+linate&utm_content=annuncio-a",
+    });
+  });
+
+  it("oggi la pagina di arrivo è spenta: parola chiave e annuncio partono, la pagina no", async () => {
+    const p = paginaFinta({ percorso: "/sedi/lin?utm_term=x&utm_content=y" });
+    const t = await scegli(p, si);
+    expect(t.attribuzionePrenotazione()).toEqual({ utmTerm: "x", utmContent: "y" });
+    expect([...p.scheda.keys()]).not.toContain("werent.arrivo");
+  });
+
+  it("senza il sì alla pubblicità niente si salva e niente parte", async () => {
+    vi.doMock("@/lib/sito/consenso-google", () => ({ TAG_SEMPRE: false, PROVENIENZA_SEMPRE: false, PAGINA_DI_ARRIVO: true }));
+    const p = paginaFinta({ percorso: "/sedi/lin?utm_term=x" });
+    const t = await scegli(p, { necessary: true, analytics: true, marketing: false });
+    expect(t.attribuzionePrenotazione()).toEqual({});
+    expect([...p.scheda.keys()].filter((k) => k.includes("arrivo"))).toEqual([]);
+  });
+
+  it("una pagina privata non diventa mai pagina di arrivo", async () => {
+    vi.doMock("@/lib/sito/consenso-google", () => ({ TAG_SEMPRE: false, PROVENIENZA_SEMPRE: false, PAGINA_DI_ARRIVO: true }));
+    const p = paginaFinta({ percorso: "/prenotazione/WR-123?t=segreto&utm_source=email" });
+    const t = await scegli(p, si);
+    expect(t.attribuzionePrenotazione().landingPage).toBeUndefined();
+    expect(JSON.stringify([...p.scheda.entries()])).not.toContain("WR-123");
+  });
+
+  it("dettagli dell'acquisto: dalla scheda, altrimenti dal riepilogo del gestionale", async () => {
+    const p = paginaFinta({ percorso: "/prenotazione/esito" });
+    const t = await scegli(p, si);
+    expect(t.dettagliAcquisto("h1", null)).toBeNull();
+    expect(t.dettagliAcquisto("h1", { pickupBranch: "LIN", categoryCode: "VAN", isCommercial: true, payNowFull: true })).toEqual({ sede: "LIN", tipo: "furgone", pagamento: "ora", categoria: "VAN", modello: "VAN" });
+    t.ricordaAcquisto("h1", { sede: "CAG", tipo: "auto", pagamento: "al ritiro", categoria: "ECONOMY", modello: "Fiat Panda" });
+    expect(t.dettagliAcquisto("h1", { pickupBranch: "LIN", categoryCode: "VAN", isCommercial: true, payNowFull: true })?.modello).toBe("Fiat Panda");
   });
 });

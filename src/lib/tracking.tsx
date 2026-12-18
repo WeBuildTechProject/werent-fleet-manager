@@ -1,8 +1,9 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
 
 import { HOST_ANTEPRIMA, ambienteSito } from "@/lib/ambiente";
-import { PROVENIENZA_SEMPRE, TAG_SEMPRE } from "@/lib/sito/consenso-google";
+import { PAGINA_DI_ARRIVO, PROVENIENZA_SEMPRE, TAG_SEMPRE } from "@/lib/sito/consenso-google";
 import { CONVERSIONE } from "@/lib/sito/conversione-ads";
+import { percorsoPrivato } from "@/lib/percorsi-privati";
 
 /**
  * GA4 + Google Ads, SOLO con il consenso (decisione del responsabile del 16/12/2026: «nel dubbio, niente senza consenso»).
@@ -312,6 +313,25 @@ const ATTRIBUTION_KEY = "werent.attribution";
  */
 let provenienzaInPagina: Record<string, string> = {};
 
+/**
+ * (18/12/2026, richiesta di chi segue gli annunci) Pagina di arrivo: la prima pagina pubblica vista, con i soli parametri
+ * utm_*. Stessa regola della provenienza: nella memoria della scheda e al gestionale solo con il consenso alla pubblicità.
+ * Mai una pagina privata (prenotazione, area clienti): nell'indirizzo ci sono codici della persona.
+ */
+const ARRIVO_KEY = "werent.arrivo";
+let arrivoInPagina = "";
+
+function paginaDiArrivo(): string {
+  const { pathname, search } = window.location;
+  if (!PAGINA_DI_ARRIVO || percorsoPrivato(pathname)) return "";
+  const soloUtm = new URLSearchParams();
+  new URLSearchParams(search).forEach((v, k) => {
+    if (v && k.startsWith("utm_")) soloUtm.append(k, v);
+  });
+  const q = soloUtm.toString();
+  return `${pathname}${q ? `?${q}` : ""}`.slice(0, 500);
+}
+
 function pickAttribution(search: URLSearchParams): Record<string, string> {
   const out: Record<string, string> = {};
   search.forEach((v, k) => {
@@ -346,6 +366,8 @@ export type Utm = {
 /** Rifiuto o revoca della pubblicità: via dalla pagina e dalla memoria della scheda. */
 function dimenticaProvenienza() {
   provenienzaInPagina = {};
+  arrivoInPagina = "";
+  togliMemoria(ARRIVO_KEY);
   togliMemoria(ATTRIBUTION_KEY);
   togliMemoria(UTM_KEY);
 }
@@ -355,7 +377,13 @@ export function captureUtm() {
   if (typeof window === "undefined") return;
   const trovata = pickAttribution(new URLSearchParams(window.location.search));
   if (Object.keys(trovata).length) provenienzaInPagina = trovata;
+  if (!arrivoInPagina) arrivoInPagina = paginaDiArrivo();
   if (!PROVENIENZA_SEMPRE && !consensoAttuale().marketing) return;
+  try {
+    if (arrivoInPagina && !window.sessionStorage.getItem(ARRIVO_KEY)) window.sessionStorage.setItem(ARRIVO_KEY, arrivoInPagina);
+  } catch {
+    /* ignora */
+  }
   const attribution = provenienzaInPagina;
   if (Object.keys(attribution).length) {
     try {
@@ -382,6 +410,17 @@ export function captureUtm() {
  * API-SITO §3bis; gbraid e wbraid li salva la 1.0.272, prima il gestionale li ignora). Solo con il consenso. Si legge quella salvata all'arrivo nella sessione (captureUtm), mai dati personali; al massimo
  * 200 caratteri per campo, come accetta il gestionale.
  */
+function arrivoSalvato(): string | undefined {
+  if (!PAGINA_DI_ARRIVO || typeof window === "undefined" || !(PROVENIENZA_SEMPRE || consensoAttuale().marketing)) return undefined;
+  let x = arrivoInPagina;
+  try {
+    x = window.sessionStorage.getItem(ARRIVO_KEY) ?? arrivoInPagina;
+  } catch {
+    /* memoria non disponibile: vale quella della pagina */
+  }
+  return x.startsWith("/") && !x.startsWith("//") ? x.slice(0, 500) : undefined;
+}
+
 export function attribuzionePrenotazione(): {
   gclid?: string;
   gbraid?: string;
@@ -389,6 +428,9 @@ export function attribuzionePrenotazione(): {
   utmSource?: string;
   utmMedium?: string;
   utmCampaign?: string;
+  utmTerm?: string;
+  utmContent?: string;
+  landingPage?: string;
 } {
   const a = attributionParams();
   const v = (k: string) => {
@@ -402,6 +444,10 @@ export function attribuzionePrenotazione(): {
     utmSource: v("utm_source"),
     utmMedium: v("utm_medium"),
     utmCampaign: v("utm_campaign"),
+    // (gestionale 1.0.284; prima li ignora) Parola chiave, annuncio e pagina di arrivo.
+    utmTerm: v("utm_term"),
+    utmContent: v("utm_content"),
+    landingPage: arrivoSalvato(),
   };
   return Object.fromEntries(Object.entries(out).filter(([, x]) => x)) as ReturnType<typeof attribuzionePrenotazione>;
 }
@@ -623,13 +669,27 @@ export function ricordaAcquisto(holdId: string, d: DettagliAcquisto) {
   }
 }
 
-export function dettagliAcquisto(holdId: string): DettagliAcquisto | null {
+export type RiepilogoBlocco = { pickupBranch?: string | null; categoryCode?: string | null; isCommercial?: boolean; payNowFull?: boolean };
+
+/**
+ * Dettagli dell'acquisto: quelli ricordati nella scheda; se mancano (pagamento finito in un'altra scheda o su un altro
+ * dispositivo) quelli che il gestionale dà con l'esito del blocco (`summary`, dalla 1.0.284), senza il nome del modello.
+ */
+export function dettagliAcquisto(holdId: string, riepilogo?: RiepilogoBlocco | null): DettagliAcquisto | null {
   try {
     const d = (JSON.parse(window.sessionStorage.getItem(ACQUISTI_KEY) ?? "{}") as Record<string, DettagliAcquisto>)[holdId];
-    return d && typeof d.sede === "string" && typeof d.categoria === "string" ? d : null;
+    if (d && typeof d.sede === "string" && typeof d.categoria === "string") return d;
   } catch {
-    return null;
+    /* memoria non disponibile: si prova con il riepilogo del gestionale */
   }
+  if (!riepilogo?.pickupBranch || !riepilogo.categoryCode) return null;
+  return {
+    sede: riepilogo.pickupBranch,
+    tipo: riepilogo.isCommercial ? "furgone" : "auto",
+    pagamento: riepilogo.payNowFull ? "ora" : "al ritiro",
+    categoria: riepilogo.categoryCode,
+    modello: riepilogo.categoryCode,
+  };
 }
 
 /**

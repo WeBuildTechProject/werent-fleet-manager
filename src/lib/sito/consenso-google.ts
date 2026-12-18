@@ -19,3 +19,11 @@ export const TAG_SEMPRE: boolean = false;
  * prenotazione anche senza il sì alla pubblicità.
  */
 export const PROVENIENZA_SEMPRE: boolean = false;
+
+/**
+ * Pagina di arrivo (prima pagina pubblica vista, con i soli parametri utm) salvata nella scheda e mandata con la
+ * prenotazione, sempre e solo con il sì alla pubblicità. SPENTA: l'informativa (`sito.legale.misura.annunci_1` e il testo
+ * integrale del gestionale) nomina i codici di Google e i parametri UTM, non la pagina di arrivo — rilievo della revisione
+ * indipendente della 1.0.284 del gestionale, 18/12/2026. Si accende insieme alla versione nuova dell'informativa.
+ */
+export const PAGINA_DI_ARRIVO: boolean = false;

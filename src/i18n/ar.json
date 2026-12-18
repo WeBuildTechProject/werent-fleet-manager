@@ -403,6 +403,7 @@
   "paginaAuto.cambia_date": "تغيير التواريخ",
   "paginaAuto.guarda_le_auto": "عرض السيارات",
   "paginaAuto.prezzo_totale_prima_di_confermare": "السعر الإجمالي قبل التأكيد",
+  "paginaAuto.cancellazione_gratuita_fino_a": "إلغاء مجاني حتى {ore} ساعة قبل الاستلام",
   "paginaAuto.pacchetto": "باقة {kmTesto}",
   "paginaAuto.km_illimitati": "كيلومترات غير محدودة",
   "paginaAuto.incluso": "مشمول",

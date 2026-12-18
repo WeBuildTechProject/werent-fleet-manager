@@ -105,7 +105,7 @@ function Esito() {
 
   useEffect(() => {
     const acquisto = acquistoDaContare(hold);
-    if (acquisto) trackBookingConversion({ ...acquisto, dettagli: dettagliAcquisto(h) });
+    if (acquisto) trackBookingConversion({ ...acquisto, dettagli: dettagliAcquisto(h, hold?.summary) });
   }, [hold, consent]);
 
   const esegui = async (fn: () => Promise<void>) => {

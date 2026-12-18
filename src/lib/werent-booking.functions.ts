@@ -225,6 +225,8 @@ export type WHoldView = {
   payment: { url: string; amountCents: number; expiresAt: string } | null;
   booking: { code: string; manageToken: string; manageUrl: string } | null;
   siteTest?: boolean;
+  /** (gestionale 1.0.284; prima il campo non c'è) Sede, categoria e scelta di pagamento, per la misura dell'acquisto. */
+  summary?: { pickupBranch: string | null; categoryCode: string | null; isCommercial: boolean; payNowFull: boolean } | null;
 };
 export type WBookingView = {
   code: string;
@@ -426,6 +428,10 @@ const bookingInput = choiceInput.extend({
   utmSource: z.string().trim().max(200).nullish(),
   utmMedium: z.string().trim().max(200).nullish(),
   utmCampaign: z.string().trim().max(200).nullish(),
+  /** (gestionale 1.0.284) Parola chiave, annuncio e pagina di arrivo (solo percorso e parametri utm). */
+  utmTerm: z.string().trim().max(200).nullish(),
+  utmContent: z.string().trim().max(200).nullish(),
+  landingPage: z.string().trim().max(500).regex(/^\/(?!\/)\S*$/).nullish().catch(null),
   /** Campo trappola, invisibile alle persone: se arriva pieno è un programma. */
   website: z.string().max(200).nullish(), // nome del campo nella funzione; nel modulo il campo ha un nome che i gestori di password non compilano
   /** Generata dal browser una volta per tentativo: un doppio clic non crea due prenotazioni. */

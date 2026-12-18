@@ -403,6 +403,7 @@
   "paginaAuto.cambia_date": "Cambiar fechas",
   "paginaAuto.guarda_le_auto": "Ver los coches",
   "paginaAuto.prezzo_totale_prima_di_confermare": "Precio total antes de confirmar",
+  "paginaAuto.cancellazione_gratuita_fino_a": "Cancelación gratuita hasta {ore} horas antes",
   "paginaAuto.pacchetto": "Paquete {kmTesto}",
   "paginaAuto.km_illimitati": "Km ilimitados",
   "paginaAuto.incluso": "Incluido",

@@ -441,6 +441,7 @@
   "paginaAuto.cambia_date": "Change dates",
   "paginaAuto.guarda_le_auto": "See cars",
   "paginaAuto.prezzo_totale_prima_di_confermare": "Total price before you confirm",
+  "paginaAuto.cancellazione_gratuita_fino_a": "Free cancellation up to {ore} hours before",
   "paginaAuto.pacchetto": "Package: {kmTesto}",
   "paginaAuto.km_illimitati": "Unlimited km",
   "paginaAuto.incluso": "Included",

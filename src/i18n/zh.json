@@ -403,6 +403,7 @@
   "paginaAuto.cambia_date": "更改日期",
   "paginaAuto.guarda_le_auto": "查看汽车",
   "paginaAuto.prezzo_totale_prima_di_confermare": "确认前显示总价",
+  "paginaAuto.cancellazione_gratuita_fino_a": "取车前 {ore} 小时之前免费取消",
   "paginaAuto.pacchetto": "{kmTesto}套餐",
   "paginaAuto.km_illimitati": "不限里程",
   "paginaAuto.incluso": "已包含",

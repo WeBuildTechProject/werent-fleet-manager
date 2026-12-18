@@ -539,10 +539,18 @@ function Contenuto({
       </div>
       {passo !== "auto" && totale != null ? (
         <div className="barra-basso">
-          <div>
-            <small>{t("barraBasso.totale")}</small>
-            <strong>{euro(totale, info.locale)}</strong>
-          </div>
+          {passo === "dati" ? (
+            // (18/12/2026, come il modello) All'ultimo passo il totale porta al riepilogo e il bottone prenota.
+            <a className="barra-basso__totale" href="#riepilogo">
+              <small>{t("barraBasso.totale")}</small>
+              <strong>{euro(totale, info.locale)}</strong>
+            </a>
+          ) : (
+            <div>
+              <small>{t("barraBasso.totale")}</small>
+              <strong>{euro(totale, info.locale)}</strong>
+            </div>
+          )}
           {passo === "protezione" ? (
             <button
               type="button"
@@ -556,9 +564,10 @@ function Contenuto({
               {t("barraPercorso.continua")}
             </button>
           ) : (
-            <a className="btn btn--contorno btn--piccolo" href="#riepilogo">
-              {t("paginaExtra.riepilogo")}
-            </a>
+            <button type="submit" form="modulo-dati" className="btn btn--primario">
+              <Icona nome="lucchetto" />
+              {t("paginaDati.prenota")}
+            </button>
           )}
         </div>
       ) : null}
@@ -649,6 +658,13 @@ function PassoAuto({
           <Icona nome="check" />
           {t("paginaAuto.prezzo_totale_prima_di_confermare")}
         </li>
+        {/* (18/12/2026, come il modello) Le ore sono quelle del gestionale, mai scritte nel testo. */}
+        {config.rules.cancellationNoticeHours > 0 ? (
+          <li>
+            <Icona nome="check" />
+            {t("paginaAuto.cancellazione_gratuita_fino_a", { ore: config.rules.cancellationNoticeHours })}
+          </li>
+        ) : null}
         <li>
           <Icona nome="lucchetto" />
           {t("sito.prenota.pagamento_sicuro")}
@@ -1110,6 +1126,8 @@ function PassoDati({
 
   const invia = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    // Il bottone della barra in basso (telefono) non si spegne durante l'invio: un secondo tocco non fa niente.
+    if (occupato) return;
     setProva(true);
     setErrore(null);
     // Campi mancanti: il messaggio lo mostra la pagina finché restano (sotto, `prova && campoSbagliato`), e il fuoco va
@@ -1241,7 +1259,7 @@ function PassoDati({
   );
 
   return (
-    <form onSubmit={invia} noValidate aria-describedby={errore ? `${id}-errore` : undefined}>
+    <form id="modulo-dati" onSubmit={invia} noValidate aria-describedby={errore ? `${id}-errore` : undefined}>
       <div className="pagina__titolo">
         <h1>{t("paginaDati.i_tuoi_dati")}</h1>
       </div>
