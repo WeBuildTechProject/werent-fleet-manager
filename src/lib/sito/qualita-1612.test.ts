@@ -269,3 +269,23 @@ describe("priorità bassa (n. 23-30)", () => {
     expect(buildAutoRentalJsonLd().map((x) => x.address.addressLocality)).toEqual(["Elmas", "Olbia", "Segrate"]);
   });
 });
+
+describe("percorso come il modello (18/12/2026): novità che vivono nei componenti", () => {
+  const RICERCA = leggi("components/sito/ricerca.tsx");
+  it("«Aggiunto: … in tutto»: zona sempre presente per i lettori di schermo, vuota solo mentre arriva un altro prezzo", () => {
+    expect(PRENOTA).toMatch(/data-testid="extra-aggiunto" aria-live="polite">\s*\{n > 0 && inTutto\(x\.code\) != null \?/);
+    expect(PRENOTA).toContain("righe={preventivo.isPlaceholderData ? undefined : preventivo.data?.quote.lines}");
+    expect(PRENOTA).not.toContain("righe={preventivo.isFetching");
+  });
+  it("riga del riepilogo in cima e voci escluse della protezione in elenco", () => {
+    expect(PRENOTA).toMatch(/data-testid="riepilogo-cima"\s+aria-busy=/);
+    expect(PRENOTA).toContain('<span className="sr">{t("paginaExtra.riepilogo")}: </span>');
+    expect(PRENOTA).toContain('className="elenco-spunte elenco-spunte--no" data-testid="prot-esclusi"');
+  });
+  it("età nella ricerca: la tendina sceglie per età minima e l'indirizzo dei passi tiene il numero", () => {
+    expect(RICERCA).toContain("<option key={f.min} value={f.min}>");
+    expect(RICERCA).toContain('value={fascia ? String(fascia.min) : ""}');
+    expect(PRENOTA).toContain('typeof v === "number") q.set(k, String(v))');
+    for (const l of CODICI_LINGUA) expect(diz[l]["sito.ricerca.eta_fascia"], l).toMatch(/\{min\}.*\{max\}/);
+  });
+});

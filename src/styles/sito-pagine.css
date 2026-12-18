@@ -649,7 +649,6 @@
   }
   /* (18/12/2026, come il modello) Voci escluse dalla protezione: croce grigia, testo più chiaro. */
   .elenco-spunte--no {
-    margin-top: 10px;
     color: var(--salvia);
   }
   .elenco-spunte--no .ic {
@@ -1897,6 +1896,9 @@
     background: #fff;
   }
   /* (18/12/2026, come il modello) Extra scelto: quanto costa in tutto. */
+  .extra-riga__aggiunto:empty {
+    display: none;
+  }
   .extra-riga__aggiunto {
     display: block;
     margin-top: 2px;

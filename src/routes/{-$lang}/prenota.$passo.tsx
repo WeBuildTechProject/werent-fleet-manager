@@ -1042,7 +1042,7 @@ function PassoExtra({
   extra: { extraId: string; quantity: number }[];
   onCambia: (e: { extraId: string; quantity: number }[]) => void;
   onContinua: () => void;
-  /** (18/12/2026, come il modello) Righe del preventivo aggiornato: da qui «Aggiunto: … in tutto». Vuote mentre si ricalcola. */
+  /** (18/12/2026, come il modello) Righe del preventivo aggiornato: da qui «Aggiunto: … in tutto». Vuote solo mentre arriva il prezzo di un'altra scelta. */
   righe?: WFullQuote["quote"]["lines"] | undefined;
 }) {
   const { t, tp, info, lingua } = useLingua();
@@ -1086,11 +1086,15 @@ function PassoExtra({
                       </small>
                     ))}
                   </span>
-                  {n > 0 && inTutto(x.code) != null ? (
-                    <span className="extra-riga__aggiunto" data-testid="extra-aggiunto" aria-live="polite">
-                      {t("extraRiga.aggiunto")}: <bdi>{t("extraRiga.in_tutto", { euro: euro(inTutto(x.code)!, info.locale) })}</bdi>
-                    </span>
-                  ) : null}
+                  {/* (revisione del 18/12/2026) Sempre nella pagina, vuota finché non c'è niente da dire: una zona che
+                      nasce già piena i lettori di schermo non la leggono. */}
+                  <span className="extra-riga__aggiunto" data-testid="extra-aggiunto" aria-live="polite">
+                    {n > 0 && inTutto(x.code) != null ? (
+                      <>
+                        {t("extraRiga.aggiunto")}: <bdi>{t("extraRiga.in_tutto", { euro: euro(inTutto(x.code)!, info.locale) })}</bdi>
+                      </>
+                    ) : null}
+                  </span>
                 </span>
                 <span className="quantita">
                   <button

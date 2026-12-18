@@ -151,7 +151,9 @@ export function Ricerca({
       oraAl,
       ...(tipo === "furgone" ? { tipo } : {}),
       ...(conCodice && codice.trim() ? { codice: codice.trim() } : {}),
-      ...(fascia?.valore != null ? { eta: fascia.valore } : {}),
+      // Con supplemento: l'età va al gestionale. Senza supplemento ma non la predefinita: resta nell'indirizzo solo per
+      // ritrovare la scelta nella tendina alla pagina dopo (`viaggioDa` non la manda).
+      ...(fascia && (fascia.valore != null || fascia !== fasciaScelta(fasce, "")) ? { eta: fascia.min } : {}),
     };
     const p = controllaRicerca(r, config, Date.now(), romeToIso, altra);
     setProblema(p);
