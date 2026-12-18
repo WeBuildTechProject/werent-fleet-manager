@@ -61,6 +61,16 @@ const config = (branches: WBranch[], minLeadHours = 2): WConfig => ({
 });
 
 describe("stato della ricerca nell'indirizzo", () => {
+  it("(18/12/2026, A4) pagina di arrivo di un annuncio: `da` o il vecchio parametro della sede, e i parametri degli annunci non disturbano", async () => {
+    const { ricercaDaIndirizzo } = await import("./prenotazione");
+    expect(ricercaDaIndirizzo("?da=LIN&gclid=TEST&utm_source=google")).toEqual({ da: "LIN" });
+    expect(ricercaDaIndirizzo("?" + ["from", "CAG"].join("=") + "&class=business&gclid=TEST")).toEqual({ da: "CAG" });
+    expect(ricercaDaIndirizzo("?da=LIN&" + ["from", "CAG"].join("="))).toEqual({ da: "LIN" });
+    expect(ricercaDaIndirizzo("?date_from=2027-03-01&time_from=09:30&date_to=2027-03-04")).toEqual({ dal: "2027-03-01", oraDal: "09:30", al: "2027-03-04" });
+    expect(ricercaDaIndirizzo("?da=%3Cscript%3E&dal=ieri")).toEqual({});
+    expect(ricercaDaIndirizzo("")).toEqual({});
+  });
+
   it("tiene solo i campi validi", () => {
     expect(
       leggiRicerca({ da: "CAG", dal: "2027-03-01", oraDal: "10:00", al: "x", tipo: "barca", cat: "non-uuid" }),

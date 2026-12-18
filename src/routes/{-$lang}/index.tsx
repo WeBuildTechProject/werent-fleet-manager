@@ -16,7 +16,6 @@ import { CHIAVI_HOME } from "@/i18n/gruppi";
 import { creaTraduttore } from "@/i18n/risolvi";
 import { headPagina } from "@/i18n/seo-lingue";
 import { datiPagina } from "@/lib/sito/pagina";
-import { leggiRicerca } from "@/lib/sito/prenotazione";
 import { caricaRecensioni, type WRecensioni } from "@/lib/sito/recensioni";
 import type { WConfig } from "@/lib/werent-booking.functions";
 
@@ -53,12 +52,11 @@ function Home() {
 
 function ContenutoHome({ config, recensioni }: { config: WConfig | null; recensioni: WRecensioni | null }) {
   const { t, percorso } = useLingua();
-  // Ricerca già fatta (ritorno con «Modifica»): i campi ripartono da lì.
-  const iniziale = typeof window === "undefined" ? undefined : leggiRicerca(Object.fromEntries(new URLSearchParams(window.location.search)));
+  // Ricerca già fatta (ritorno con «Modifica») o sede dell'annuncio: la legge la ricerca dall'indirizzo, nel browser.
   return (
     <main id="contenuto" tabIndex={-1} className="vetrina">
       <Hero foto={FOTO_HERO} alt={t("altSfondo.immagine_illustrativa_suv_a_noleggio")} titolo={t("h1_auto")} titoloNascosto>
-        <Ricerca config={config} iniziale={iniziale} />
+        <Ricerca config={config} daIndirizzo />
       </Hero>
       <Motto frase={t("mottoTesti.noleggio_auto_di_qualita_a")} riga={t("mottoHTML.il_prezzo_totale_prima_di")} />
       <Sezione id="t-evidenza" titolo={t("riquadriV4HTML.in_evidenza")}>

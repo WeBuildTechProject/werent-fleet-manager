@@ -61,7 +61,7 @@ function Contenuto({ config, recensioni }: { config: WConfig | null; recensioni:
   return (
     <main id="contenuto" tabIndex={-1} className="vetrina">
       <Hero foto={FOTO} alt={t("altSfondo.immagine_illustrativa_furgone_a_noleggio")} titolo={t("h1_furgoni")} titoloNascosto>
-        <Ricerca config={config} tipo="furgone" />
+        <Ricerca config={config} tipo="furgone" daIndirizzo />
       </Hero>
       <Motto frase={t("mottoTesti.noleggio_furgoni_di_qualita_a")} riga={t("mottoHTML.il_prezzo_totale_prima_di")} />
       <Sezione id="t-usi" titolo={t("furgoniSezioniHTML.per_cosa_ti_serve")}>

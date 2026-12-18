@@ -60,6 +60,20 @@ export function leggiRicerca(s: Record<string, unknown>): Ricerca {
   return Object.fromEntries(Object.entries(r).filter(([, v]) => v !== undefined && v !== "")) as Ricerca;
 }
 
+/**
+ * (18/12/2026, A4) La ricerca scritta nell'indirizzo di una pagina di arrivo: i nomi nuovi e, se mancano, quelli del
+ * sito di prima che gli annunci usano ancora (`from`, `date_from`…).
+ */
+export function ricercaDaIndirizzo(search: string): Ricerca {
+  const p = new URLSearchParams(search);
+  const s: Record<string, string> = Object.fromEntries(p);
+  for (const coppia of "da:from a:to dal:date_from oraDal:time_from al:date_to oraAl:time_to codice:promo".split(" ")) {
+    const [nuovo, vecchio] = coppia.split(":") as [string, string];
+    if (!p.has(nuovo) && p.has(vecchio)) s[nuovo] = p.get(vecchio)!;
+  }
+  return leggiRicerca(s);
+}
+
 export function extraDaTesto(testo: string | undefined): { extraId: string; quantity: number }[] {
   if (!testo) return [];
   return testo

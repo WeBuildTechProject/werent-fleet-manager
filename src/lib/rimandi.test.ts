@@ -20,6 +20,33 @@ const ROTTE: [string, string][] = [
   ["/flotta", "/"],
   ["/flotta?class=van", "/furgoni?class=van"],
   ["/flotta?class=business&gclid=Q", "/furgoni?class=business&gclid=Q"],
+  // (18/12/2026, tabella A4 di Alessio Biddiri: gli annunci in corso. Nessuna riga si toglie mai.)
+  ["/prenota?from=LIN&gclid=TEST", "/sedi/lin?da=LIN&gclid=TEST"],
+  ["/prenota?from=CAG&gbraid=B&utm_source=google&utm_campaign=cag", "/sedi/cag?da=CAG&gbraid=B&utm_source=google&utm_campaign=cag"],
+  ["/prenota?from=OLB&wbraid=W", "/sedi/olb?da=OLB&wbraid=W"],
+  ["/prenota?from=lin&gclid=T", "/sedi/lin?da=lin&gclid=T"],
+  ["/prenota?from=LIN&utm_content=lin_eng_rsa&gclid=T", "/en/sedi/lin?da=LIN&utm_content=lin_eng_rsa&gclid=T"],
+  ["/prenota?from=LIN&ref=shuttle&gclid=T", "/en/sedi/lin?da=LIN&ref=shuttle&gclid=T"],
+  ["/prenota?from=CAG&ref=noqueues", "/en/sedi/cag?da=CAG&ref=noqueues"],
+  ["/prenota?from=LIN&utm_content=engine&gclid=T", "/sedi/lin?da=LIN&utm_content=engine&gclid=T"],
+  ["/prenota?from=CAG&class=business&gclid=TEST", "/furgoni?da=CAG&class=business&gclid=TEST"],
+  ["/prenota?class=business&from=LIN&ref=rates", "/en/furgoni?class=business&da=LIN&ref=rates"],
+  ["/prenota?from=XXX&gclid=T", "/?da=XXX&gclid=T"],
+  ["/prenota?gclid=T&utm_term=noleggio%20auto", "/?gclid=T&utm_term=noleggio%20auto"],
+  ["/offerte?gclid=T", "/?gclid=T"],
+  ["/veicoli-commerciali?ref=furgoni&gclid=T", "/furgoni?ref=furgoni&gclid=T"],
+  ["/veicoli-commerciali?ref=mensile&gclid=T", "/mensile?ref=mensile&gclid=T"],
+  ["/noleggio-van?ref=mensile", "/mensile?ref=mensile"],
+  ["/milano/linate", "/sedi/lin"],
+  ["/milano/linate?gclid=T", "/sedi/lin?gclid=T"],
+  ["/noleggio-auto/lin-aeroporto?gclid=T", "/sedi/lin?gclid=T"],
+  ["/milan/linate?gclid=T", "/en/sedi/lin?gclid=T"],
+  ["/noleggio-auto/cag-aeroporto", "/sedi/cag"],
+  ["/werent/cagliari?gclid=T", "/sedi/cag?gclid=T"],
+  ["/furgoni/cagliari?gclid=T", "/furgoni?da=CAG&gclid=T"],
+  ["/furgoni/linate", "/furgoni?da=LIN"],
+  ["/furgoni/linate?from=CAG&utm_source=g", "/furgoni?da=LIN&utm_source=g"],
+  ["/werent?gclid=T", "/?gclid=T"],
   ["/flotta?class=economy", "/?class=economy"],
   ["/prenota", "/"],
   ["/noleggio-auto?gclid=A1&utm_term=auto%20olbia", "/?gclid=A1&utm_term=auto%20olbia"],
@@ -27,7 +54,7 @@ const ROTTE: [string, string][] = [
   ["/noleggio-veicoli-commerciali", "/furgoni"],
   ["/veicoli-commerciali", "/furgoni"],
   ["/business", "/aziende"],
-  ["/dove-siamo", "/sedi"],
+  ["/dove-siamo", "/"],
   ["/area-clienti", "/"],
   ["/area-clienti/accedi", "/"],
   ["/auth", "/"],
@@ -48,16 +75,25 @@ describe("pagine del sito di prima", () => {
     expect(r.headers.get("cache-control")).toBe("public, max-age=3600");
   });
 
+  it("/prenotazione da sola (annunci vecchi) va alla home con i parametri; le prenotazioni dei clienti restano dove sono", async () => {
+    const r = await chiedi("/prenotazione?gclid=T");
+    expect(r.status).toBe(301);
+    expect(r.headers.get("location")).toBe("/?gclid=T");
+    expect(dove("/prenotazione/")).toBe("/");
+    expect(dove("/prenotazione/WR-1")).toBeNull();
+  });
+
   it("la ricerca di prima arriva compilata, con i parametri della pubblicità", () => {
-    expect(dove("/prenota?from=CAG&gclid=Z%2B1")).toBe("/?da=CAG&gclid=Z%2B1");
+    expect(dove("/prenota?from=CAG&gclid=Z%2B1")).toBe("/sedi/cag?da=CAG&gclid=Z%2B1");
     expect(dove("/prenota?from=CAG&to=OLB&date_from=2027-03-01&time_from=10:00&date_to=2027-03-04&time_to=09:30&promo=X")).toBe(
-      "/?da=CAG&a=OLB&dal=2027-03-01&oraDal=10:00&al=2027-03-04&oraAl=09:30&codice=X",
+      "/sedi/cag?da=CAG&a=OLB&dal=2027-03-01&oraDal=10:00&al=2027-03-04&oraAl=09:30&codice=X",
     );
+    expect(dove("/prenota?to=OLB&date_from=2027-03-01")).toBe("/?a=OLB&dal=2027-03-01");
     expect(dove("/prenota?class=van&from=LIN")).toBe("/furgoni?class=van&da=LIN");
   });
 
   it("le altre pagine non si toccano (nemmeno i passi nuovi della prenotazione e i nomi strani)", () => {
-    for (const p of ["/", "/furgoni", "/prenota/auto", "/prenotazione/WR-1", "/contatti", "/en/aziende", "/constructor", "/__proto__"])
+    for (const p of ["/", "/furgoni", "/furgoni/olbia", "/sedi/lin", "/en/sedi/lin", "/mensile", "/prenota/auto", "/prenotazione/WR-1", "/prenotazione/esito", "/contatti", "/en/aziende", "/constructor", "/__proto__"])
       expect(dove(p)).toBeNull();
   });
 

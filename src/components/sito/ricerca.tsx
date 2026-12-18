@@ -21,6 +21,7 @@ import {
   sedePerCodice,
   type ProblemaRicerca,
   type Ricerca as StatoRicerca,
+  ricercaDaIndirizzo,
 } from "@/lib/sito/prenotazione";
 import type { WBranch, WConfig } from "@/lib/werent-booking.functions";
 
@@ -35,6 +36,7 @@ export function Ricerca({
   iniziale,
   schede = true,
   attiva,
+  daIndirizzo = false,
 }: {
   config: WConfig | null;
   tipo?: "auto" | "furgone";
@@ -42,6 +44,12 @@ export function Ricerca({
   /** Le linguette Auto / Furgoni / Mensile / Aziende in cima (nella home e nelle vetrine). */
   schede?: boolean;
   attiva?: Scheda;
+  /**
+   * (18/12/2026, richiesta A4 di Alessio Biddiri) Home e furgoni: i campi partono dai parametri dell'indirizzo (`da`, o
+   * il vecchio `from` degli annunci; date e orari di una ricerca già fatta). Si leggono nel browser, a pagina montata:
+   * la pagina che arriva dal server è la stessa per tutti (src/lib/cache-pagine.ts) e prima la sede restava vuota.
+   */
+  daIndirizzo?: boolean;
 }) {
   const { t, info, percorso } = useLingua();
   const router = useRouter();
@@ -58,6 +66,28 @@ export function Ricerca({
   const [conCodice, setConCodice] = useState(Boolean(iniziale?.codice));
   const [problema, setProblema] = useState<ProblemaRicerca | null>(null);
   const [calendario, setCalendario] = useState<"dal" | "al" | null>(null);
+
+  useEffect(() => {
+    if (!daIndirizzo) return;
+    const r = ricercaDaIndirizzo(window.location.search);
+    // Solo sedi che il gestionale conosce, scritte come le scrive lui: un codice sbagliato lascia il campo vuoto.
+    const sede = (c: string | undefined) => (c && config ? (sedePerCodice(config, c)?.code ?? null) : null);
+    const ritiroLetto = sede(r.da);
+    const riconsegnaLetta = sede(r.a);
+    if (ritiroLetto) setDa(ritiroLetto);
+    if (ritiroLetto && riconsegnaLetta && riconsegnaLetta !== ritiroLetto) {
+      setAltra(true);
+      setA(riconsegnaLetta);
+    }
+    if (r.dal) setDal(r.dal);
+    if (r.oraDal) setOraDal(r.oraDal);
+    if (r.al) setAl(r.al);
+    if (r.oraAl) setOraAl(r.oraAl);
+    if (r.codice) {
+      setCodice(r.codice);
+      setConCodice(true);
+    }
+  }, [daIndirizzo, config]);
 
   const sedi = config?.branches ?? [];
   const ritiro = config && da ? sedePerCodice(config, da) : null;
