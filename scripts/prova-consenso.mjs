@@ -98,7 +98,7 @@ async function nuovaVisita(opzioni = {}) {
   const errori = [];
   page.on("pageerror", (e) => errori.push(e.message));
   const google = () => fuori.filter((x) => /google|doubleclick/.test(new URL(x).hostname));
-  const memorie = () => page.evaluate(() => Object.keys(sessionStorage).filter((k) => /^werent\.(attribution|utm|conversions)$/.test(k)).sort().join());
+  const memorie = () => page.evaluate(() => [...Object.keys(sessionStorage), ...Object.keys(localStorage)].filter((k) => /^werent\.(attribution|utm|conversions)$/.test(k)).sort().join());
   const cookie = async () => (await ctx.cookies()).map((c) => c.name).filter((n) => /^_(ga|gcl)/.test(n)).sort().join();
   const eventi = () => page.evaluate(() => [...(window.dataLayer ?? [])].filter((a) => a[0] === "event").map((a) => a[1]));
   const apri = async (p) => {

@@ -257,7 +257,11 @@ describe("conversione Google Ads (incarico della notte 16-17/12/2026)", () => {
     const p = paginaFinta();
     const t = await scegli(p, si);
     expect(t.sedeDelContatto("OLB", "/sedi/lin", "?da=CAG", "+39 392 899 3220")).toBe("OLB");
-    expect(t.sedeDelContatto(null, "/en/sedi/lin", "?da=CAG", "+39 389 286 5597")).toBe("LIN");
+    // Dal piede della pagina di Linate, il numero della Sardegna resta della Sardegna; e viceversa.
+    expect(t.sedeDelContatto(null, "/en/sedi/lin", "", "+39 389 286 5597")).toBe("CAG");
+    expect(t.sedeDelContatto(null, "/sedi/olb", "", "+39 392 899 3220")).toBe("LIN");
+    expect(t.sedeDelContatto(null, "/sedi/olb", "", "+39 389 286 5597")).toBe("OLB");
+    expect(t.sedeDelContatto(null, "/sedi/xyz", "?da=ABC", "+39 389 286 5597")).toBe("CAG");
     expect(t.sedeDelContatto(null, "/furgoni", "?da=olb&gclid=x", "+39 389 286 5597")).toBe("OLB");
     expect(t.sedeDelContatto(null, "/", "", "393928993220")).toBe("LIN");
     expect(t.sedeDelContatto(null, "/", "", "393892865597")).toBe("CAG");

@@ -423,14 +423,16 @@ export function trackEvent(name: string, params: Record<string, unknown> = {}) {
  * numero: Linate ha il suo, Cagliari e Olbia hanno lo stesso (si conta su Cagliari). Esportata per le prove.
  */
 export function sedeDelContatto(indicata: string | null, percorso: string, ricerca: string, numero: string): string {
-  const valida = (s: string | null | undefined) => (s && /^[A-Za-z]{3}$/.test(s) ? s.toUpperCase() : null);
-  const cifre = numero.replace(/\D/g, "");
-  return (
-    valida(indicata) ??
-    valida(/\/sedi\/([a-z]{3})(\/|$)/i.exec(percorso)?.[1]) ??
-    valida(new URLSearchParams(ricerca).get("da")) ??
-    (cifre.endsWith("3928993220") ? "LIN" : "CAG")
-  );
+  // Solo le sedi degli annunci: un codice qualunque scritto nell'indirizzo non arriva alle statistiche.
+  const valida = (s: string | null | undefined) => (s && /^(CAG|LIN|OLB)$/i.test(s) ? s.toUpperCase() : null);
+  const scritta = valida(indicata);
+  if (scritta) return scritta;
+  // Il numero di Linate è solo di Linate, anche cliccato dal piede di un'altra pagina; quello della Sardegna vale per
+  // Cagliari e Olbia, e lì decide la pagina o la sede scelta.
+  if (numero.replace(/\D/g, "").endsWith("3928993220")) return "LIN";
+  const dellaPagina = valida(/\/sedi\/([a-z]{3})(\/|$)/i.exec(percorso)?.[1]) ?? valida(new URLSearchParams(ricerca).get("da"));
+  if (!numero.replace(/\D/g, "")) return dellaPagina ?? "CAG";
+  return dellaPagina && dellaPagina !== "LIN" ? dellaPagina : "CAG";
 }
 
 /**

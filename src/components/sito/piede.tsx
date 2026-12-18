@@ -3,8 +3,12 @@
  * Dati della società da src/lib/company.ts (unica fonte del sito), non dalla demo. Niente app né social: non ci sono
  * ancora (l'app è «in preparazione»).
  */
+import { useRouterState } from "@tanstack/react-router";
+
 import { useLingua } from "@/i18n/contesto";
+import { percorsoSenzaLingua } from "@/i18n/lingue";
 import { company } from "@/lib/company";
+import { senzaNumeri } from "@/lib/sito/whatsapp";
 
 import { PreferenzeCookie } from "./banner-cookie";
 import { COLONNE_PIEDE, LEGALI, hrefVoce, testoVoce } from "./menu";
@@ -13,6 +17,8 @@ import { RecapitiSedi } from "./sedi";
 
 export function Piede() {
   const { t, percorso } = useLingua();
+  // (18/12/2026, A5) Aziende e partner: nessun numero, nemmeno qui; il contatto è assistenza@werentsrl.com.
+  const conNumeri = !useRouterState({ select: (s) => senzaNumeri(percorsoSenzaLingua(s.location.pathname)) });
   return (
     <footer className="piede">
       <div className="contenitore piede__griglia">
@@ -51,7 +57,7 @@ export function Piede() {
             {t("disegnaPiede.p_iva")} <bdi dir="ltr">IT{company.vat}</bdi>
           </span>
         </p>
-        <RecapitiSedi />
+        {conNumeri ? <RecapitiSedi /> : null}
         <SceltaLingua dove="piede" />
         <nav className="piede__legali" aria-label={t("disegnaPiede.note_legali")}>
           {LEGALI.map((l) => (

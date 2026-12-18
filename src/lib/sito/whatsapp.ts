@@ -6,6 +6,11 @@
  */
 const SENZA = /^\/(prenota\/dati|prenotazione|gestisci|checkin|accedi|registrati|area|area-riservata|aziende|partner)(\/|$)/;
 
+/** (18/12/2026, A5) Aziende e partner: nessun numero nella pagina, nemmeno nel piede; si scrive ad assistenza@. */
+export function senzaNumeri(pagina: string): boolean {
+  return /^\/(aziende|partner)(\/|$)/.test(pagina);
+}
+
 /** `pagina`: percorso senza la lingua. */
 export function senzaWhatsapp(pagina: string): boolean {
   return SENZA.test(pagina);

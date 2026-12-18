@@ -56,5 +56,8 @@ describe("controlla-id-pubblici", () => {
     expect(lancia().rc).toBe(1);
     compilazione('var a="G-PROVA12345",b="AW-1111111111",c="AW-1111111111/EtichettaProva1";');
     expect(lancia().rc).toBe(0);
+    // Come esce davvero dalla compilazione: ID ed etichetta separati.
+    compilazione('var a="G-PROVA12345",b="AW-1111111111",c={id:`AW-1111111111`,etichetta:`EtichettaProva1`};');
+    expect(lancia().rc).toBe(0);
   });
 });

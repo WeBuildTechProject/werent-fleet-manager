@@ -34,18 +34,20 @@ function* righe(dir) {
 }
 const trovati = { ga: new Map(), ads: new Map() };
 const nota = (m, id, f) => m.has(id) || m.set(id, f);
+// (18/12/2026) Nella compilazione ID ed etichetta della conversione restano due stringhe separate («AW-…/etichetta» si
+// compone nel browser): basta che ci sia l'etichetta, con il suo account tra gli AW- trovati.
 let conEtichetta = false;
 for (const [f, r] of righe(uscita)) {
   for (const x of r.matchAll(/\bG-[A-Z0-9]{8,12}\b/g)) nota(trovati.ga, x[0], f);
   for (const x of r.matchAll(/\bAW-\d{6,15}\b/g)) nota(trovati.ads, x[0], f);
-  if (etichetta && r.includes(`${idConv}/${etichetta}`)) conEtichetta = true;
+  if (etichetta && r.includes(etichetta)) conEtichetta = true;
 }
 const problemi = [];
 for (const [id, f] of trovati.ga) if (id !== ga) problemi.push(`Analytics ${id} (in ${f}) invece di ${ga}`);
 for (const [id, f] of trovati.ads) if (!attesiAds.has(id)) problemi.push(`Google Ads ${id} (in ${f}) invece di ${[...attesiAds].join(" o ")}`);
 if (!trovati.ga.has(ga)) problemi.push(`Analytics ${ga} assente dalla compilazione`);
 if (!trovati.ads.has(ads)) problemi.push(`Google Ads ${ads} assente dalla compilazione`);
-if (etichetta && idConv && !conEtichetta) problemi.push(`conversione ${idConv}/${etichetta} assente dalla compilazione`);
+if (etichetta && idConv && !(conEtichetta && trovati.ads.has(idConv))) problemi.push(`conversione ${idConv}/${etichetta} assente dalla compilazione`);
 if (problemi.length) {
   console.log(`identificativi pubblici DIVERSI dal repository: ${problemi.join("; ")}`);
   process.exit(1);
