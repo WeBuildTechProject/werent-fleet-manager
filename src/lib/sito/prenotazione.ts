@@ -613,11 +613,11 @@ export function scelteDiPagamento<A extends { totalCents: number }, O extends { 
 }
 
 /**
- * (18/12/2026, come il modello) Collegamento a WhatsApp della sede con il messaggio già scritto. Il numero è quello
- * che manda il gestionale per la sede (`whatsapp`, poi il telefono); senza, il numero generale passato come ripiego.
+ * (18/12/2026, come il modello) Collegamento a WhatsApp della sede con il messaggio già scritto. Il numero lo decide chi
+ * chiama con la regola di tutto il sito (`whatsappSede`: quello del gestionale, poi quello confermato per la sede; mai
+ * il telefono, che può essere un fisso); senza numero, il collegamento generale passato come ripiego.
  */
-export function hrefWhatsappSede(sede: { whatsapp?: string | null; phone?: string | null }, ripiego: string, testo: string): string {
-  const numero = (sede.whatsapp ? numeroWhatsapp(sede.whatsapp) : null) ?? (sede.phone ? numeroWhatsapp(sede.phone) : null);
+export function hrefWhatsappSede(numero: string | null, ripiego: string, testo: string): string {
   const base = numero ? `https://wa.me/${numero}` : ripiego;
   return `${base}?text=${encodeURIComponent(testo)}`;
 }

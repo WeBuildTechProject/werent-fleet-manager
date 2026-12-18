@@ -358,9 +358,8 @@ describe("parametro «paga» dell'indirizzo e chiave del preventivo (gestionale 
 });
 
 describe("WhatsApp della sede con il messaggio pronto", () => {
-  it("numero del gestionale, poi telefono della sede, poi il numero generale; testo codificato", () => {
-    expect(hrefWhatsappSede({ whatsapp: "+39 392 000 0000", phone: "+39 070 000000" }, "https://wa.me/390000", "Ciao, cerco un'auto")).toBe("https://wa.me/393920000000?text=Ciao%2C%20cerco%20un'auto");
-    expect(hrefWhatsappSede({ whatsapp: null, phone: "+39 389 000 0000" }, "https://wa.me/390000", "a b")).toBe("https://wa.me/393890000000?text=a%20b");
-    expect(hrefWhatsappSede({}, "https://wa.me/390000", "a&b")).toBe("https://wa.me/390000?text=a%26b");
+  it("numero deciso da chi chiama, altrimenti il collegamento generale; testo codificato", () => {
+    expect(hrefWhatsappSede("393920000000", "https://wa.me/390000", "Ciao, cerco un'auto")).toBe("https://wa.me/393920000000?text=Ciao%2C%20cerco%20un'auto");
+    expect(hrefWhatsappSede(null, "https://wa.me/390000", "a&b")).toBe("https://wa.me/390000?text=a%26b");
   });
 });

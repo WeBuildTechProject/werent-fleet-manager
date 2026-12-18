@@ -11,6 +11,7 @@
  * - `siteTest`: nastro «prenotazione di prova», niente misurazioni.
  * - Misurazioni: add_to_cart alla scelta dell'auto, begin_checkout all'apertura dei dati, purchase nell'esito.
  */
+import { whatsappSede } from "@/components/sito/sedi";
 import { company } from "@/lib/company";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, notFound, useRouter } from "@tanstack/react-router";
@@ -513,6 +514,7 @@ function Contenuto({
             categorie={categorie}
             scelta={r.cat}
             hrefRicerca={hrefRicerca}
+            codice={r.codice}
             onScegli={(c, totaleCents) => {
               if (!config.siteTest) trackAddToCart(c.code, totaleCents);
               vai(protezioni.length ? "protezione" : "extra", { cat: c.id });
@@ -621,8 +623,11 @@ function PassoAuto({
   categorie,
   scelta,
   hrefRicerca,
+  codice,
   onScegli,
 }: {
+  /** Codice promo della ricerca: resta anche passando dai furgoni alle auto. */
+  codice: string | undefined;
   config: WConfig;
   prezzi: PrezziPagina | null;
   viaggio: Viaggio & { trip: Trip };
@@ -637,7 +642,7 @@ function PassoAuto({
   const searchFn = useServerFn(werentSearch);
   const giornoBreve = (iso: string) => new Intl.DateTimeFormat(info.locale, { day: "numeric", month: "long", timeZone: "UTC" }).format(new Date(`${iso}T12:00:00Z`));
   // Stessa ricerca, ma tra le auto: per chi cercava un furgone che non c'è.
-  const hrefAuto = `${percorso("/prenota/auto")}?${new URLSearchParams({ da: viaggio.ritiro.code, ...(viaggio.riconsegna.code !== viaggio.ritiro.code ? { a: viaggio.riconsegna.code } : {}), dal: viaggio.trip.dateFrom, oraDal: viaggio.trip.timeFrom, al: viaggio.trip.dateTo, oraAl: viaggio.trip.timeTo }).toString()}`;
+  const hrefAuto = `${percorso("/prenota/auto")}?${new URLSearchParams({ da: viaggio.ritiro.code, ...(viaggio.riconsegna.code !== viaggio.ritiro.code ? { a: viaggio.riconsegna.code } : {}), dal: viaggio.trip.dateFrom, oraDal: viaggio.trip.timeFrom, al: viaggio.trip.dateTo, oraAl: viaggio.trip.timeTo, ...(codice ? { codice } : {}) }).toString()}`;
   const valoriRegole = useMemo(() => valoriAiuto(config, info.locale), [config, info.locale]);
   const [soloAutomatico, setSoloAutomatico] = useState(false);
   const [ordine, setOrdine] = useState<Ordine>("prezzo");
@@ -777,8 +782,9 @@ function PassoAuto({
             ) : null}
             <a
               className="btn btn--contorno"
+              data-branch={viaggio.ritiro.code}
               href={hrefWhatsappSede(
-                viaggio.ritiro,
+                whatsappSede(viaggio.ritiro),
                 company.whatsapp,
                 t(tipo === "furgone" ? "sito.prenota.wa_nessun_furgone" : "sito.prenota.wa_nessuna_auto", {
                   sede: viaggio.ritiro.name,
