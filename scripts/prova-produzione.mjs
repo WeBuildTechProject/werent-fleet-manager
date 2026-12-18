@@ -45,7 +45,9 @@ export const ricerche = () =>
 /** Che cosa dice la pagina delle auto: «prezzi», «senza-auto», «prova», «non-risponde» oppure «rotta». */
 export function leggiRicerca(stato, html) {
   if (stato !== 200 || !html.includes('id="contenuto"')) return "rotta";
-  if (html.includes("nastro-prenotazione-prova") || /siteTest:!0/.test(html)) return "prova";
+  // (18/12/2026) Si cerca il nastro NELLA PAGINA, non il suo nome: dal 17/12 gli stili sono scritti dentro la pagina e il nome della
+  // classe c'è sempre. Il primo via del 18/12 si è fermato per questo, con la chiave giusta.
+  if (html.includes('class="nastro-prenotazione-prova"') || /siteTest:!0/.test(html)) return "prova";
   if (/class="auto__prezzo"/.test(html)) return "prezzi";
   if (/class="vuoto"/.test(html)) return "senza-auto";
   return "non-risponde";

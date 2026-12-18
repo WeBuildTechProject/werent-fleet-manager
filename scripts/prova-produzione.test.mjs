@@ -81,6 +81,11 @@ describe("prove della produzione", () => {
 
   it("letture", () => {
     expect(leggiRicerca(200, "<html>errore")).toBe("rotta");
+    // (18/12/2026) Il nome del nastro sta anche negli stili scritti dentro la pagina: conta solo il nastro vero.
+    const stili = '<style id="stili-sito">.nastro-prenotazione-prova{color:red}</style><main id="contenuto">';
+    expect(leggiRicerca(200, `${stili}<span class="auto__prezzo">1</span>`)).toBe("prezzi");
+    expect(leggiRicerca(200, `${stili}<div class="nastro-prenotazione-prova" role="note">x</div><span class="auto__prezzo">1</span>`)).toBe("prova");
+    expect(leggiRicerca(200, `${stili}<script>x={siteTest:!0}</script>`)).toBe("prova");
     expect(leggiPrenotazioni("niente")).toBe("illeggibili");
     expect(leggiPrenotazioni(catalogo(0, 1, "live"))).toBe("senza-pagamenti-veri");
   });
