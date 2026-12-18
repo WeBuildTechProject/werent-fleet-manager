@@ -53,6 +53,8 @@ export const schemaRicerca = z.object({
   codice: z.string().trim().max(40).optional().catch(undefined),
   /** (gestionale 1.0.285) «Paga tutto ora» scelto: vale solo se il gestionale ha lo sconto acceso. */
   paga: z.enum(["ora"]).optional().catch(undefined),
+  /** (18/12/2026, come il modello) Età dichiarata nella ricerca: la fascia con supplemento. Assente = fascia senza supplemento. */
+  eta: z.coerce.number().int().min(0).max(120).optional().catch(undefined),
 });
 export type Ricerca = z.infer<typeof schemaRicerca>;
 
@@ -105,6 +107,8 @@ export function viaggioDa(r: Ricerca, config: WConfig | null) {
       timeFrom: r.oraDal ?? "10:00",
       dateTo: r.al,
       timeTo: r.oraAl ?? "10:00",
+      // Solo un'età che il gestionale ammette e che sta in una fascia con supplemento: il resto è come non averla scritta.
+      ...(fasceEta(config).some((f) => f.valore != null && f.valore === r.eta) ? { driverAge: r.eta as number } : {}),
     },
   };
 }
@@ -632,4 +636,33 @@ export function totaleExtraDaRighe(
 ): number | null {
   if (!righe || !code) return null;
   return righe.find((l) => l.kind === "extra" && l.code === code)?.totalCents ?? null;
+}
+
+/**
+ * (18/12/2026, come il modello) Fasce d'età da proporre nella ricerca, ricavate dal gestionale: limiti online
+ * (`rules.driverAgeMin/Max`) e supplementi attivi (`ageSurcharges`). Niente numeri scritti nel sito. Senza supplementi
+ * non c'è niente da scegliere (elenco vuoto). `valore` è l'età che si manda al gestionale per le fasce con supplemento;
+ * null per quelle senza (non si manda niente: il prezzo è quello di sempre).
+ */
+export function fasceEta(config: Pick<WConfig, "rules" | "ageSurcharges"> | null): { min: number; max: number; valore: number | null }[] {
+  if (!config) return [];
+  const { driverAgeMin: min, driverAgeMax: max } = config.rules;
+  if (!Number.isInteger(min) || !Number.isInteger(max) || min > max) return [];
+  const con = (config.ageSurcharges ?? [])
+    .filter((s) => s.dailyCents > 0)
+    .map((s) => ({ min: Math.max(min, s.minAge), max: Math.min(max, s.maxAge ?? max) }))
+    .filter((s) => s.min <= s.max)
+    .sort((a, b) => a.min - b.min);
+  if (!con.length) return [];
+  const fasce: { min: number; max: number; valore: number | null }[] = [];
+  let da = min;
+  for (const s of con) {
+    if (s.min < da) continue; // fasce sovrapposte nel gestionale: si tiene la prima
+    if (s.min > da) fasce.push({ min: da, max: s.min - 1, valore: null });
+    fasce.push({ min: s.min, max: s.max, valore: s.min });
+    da = s.max + 1;
+  }
+  if (da <= max) fasce.push({ min: da, max, valore: null });
+  // Tutte con supplemento, o tutte senza: la tendina non aiuterebbe.
+  return fasce.some((f) => f.valore == null) ? fasce : [];
 }

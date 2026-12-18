@@ -12,6 +12,8 @@
   "sito.aiuto.titolo": "هل تحتاج إلى مساعدة؟",
   "sito.aiuto.testo": "نجيبك عبر الهاتف وWhatsApp والبريد الإلكتروني.",
   "sito.ricerca.etichetta": "ابحث عن سيارة أو شاحنة صغيرة",
+  "sito.ricerca.eta": "عمر السائق",
+  "sito.ricerca.eta_fascia": "{min}–{max} سنة",
   "sito.ricerca.codice_promo": "رمز ترويجي",
   "sito.ricerca.non_disponibile": "البحث غير متاح حاليًا. اتصل بنا أو راسلنا: سنساعدك.",
   "sito.ricerca.date": "اختر تاريخي الاستلام والإرجاع.",

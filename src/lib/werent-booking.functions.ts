@@ -155,6 +155,8 @@ export type WConfig = {
   protections: WProtection[];
   oneWay: { fromBranchId: string; toBranchId: string; feeCents: number; allowed: boolean }[];
   rules: WRules;
+  /** (1.0.281) Supplementi per età attivi: gli stessi che applica il preventivo. Manca nei gestionali più vecchi. */
+  ageSurcharges?: { minAge: number; maxAge: number | null; dailyCents: number; maxPerRentalCents: number | null }[];
   /** (1.0.256) Chiave pubblica di Turnstile: null = verifica spenta (il gestionale non la controlla). */
   turnstileSiteKey?: string | null;
   /** (1.0.256) Chiave di prova (anteprima): le prenotazioni sono «prova sito», codice PROVA-…, nessuna auto bloccata. */
@@ -304,6 +306,8 @@ const tripInput = z.object({
   dateTo: isoDate,
   timeTo: hhmm,
   driverBirthDate: isoDate.nullish(),
+  /** (gestionale 1.0.281) Età dichiarata nella ricerca: vale finché non c'è la data di nascita, che vince sempre. */
+  driverAge: z.number().int().min(0).max(120).nullish(),
   lang,
 });
 
@@ -326,7 +330,7 @@ function trip(t: z.infer<typeof tripInput>) {
     returnBranchId: t.returnBranchId,
     pickupAt: romeToIso(t.dateFrom, t.timeFrom),
     returnAt: romeToIso(t.dateTo, t.timeTo),
-    ...(t.driverBirthDate ? { driverBirthDate: t.driverBirthDate } : {}),
+    ...(t.driverBirthDate ? { driverBirthDate: t.driverBirthDate } : t.driverAge != null ? { driverAge: t.driverAge } : {}),
     lang: t.lang,
   };
 }

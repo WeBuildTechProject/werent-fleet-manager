@@ -12,6 +12,8 @@
   "sito.aiuto.titolo": "Precisa de ajuda?",
   "sito.aiuto.testo": "Respondemos por telefone, WhatsApp e email.",
   "sito.ricerca.etichetta": "Procure um carro ou uma carrinha",
+  "sito.ricerca.eta": "Idade do condutor",
+  "sito.ricerca.eta_fascia": "{min}–{max} anos",
   "sito.ricerca.codice_promo": "Código promocional",
   "sito.ricerca.non_disponibile": "A pesquisa não está disponível de momento. Ligue-nos ou escreva-nos: nós ajudamos.",
   "sito.ricerca.date": "Escolha as datas de levantamento e de devolução.",

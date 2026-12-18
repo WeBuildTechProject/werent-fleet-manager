@@ -12,6 +12,8 @@
   "sito.aiuto.titolo": "需要帮助？",
   "sito.aiuto.testo": "您可以通过电话、WhatsApp 和电子邮件联系我们。",
   "sito.ricerca.etichetta": "搜索汽车或厢式货车",
+  "sito.ricerca.eta": "驾驶人年龄",
+  "sito.ricerca.eta_fascia": "{min}–{max} 岁",
   "sito.ricerca.codice_promo": "优惠码",
   "sito.ricerca.non_disponibile": "搜索功能暂时无法使用。请致电或给我们留言，我们会帮您处理。",
   "sito.ricerca.date": "请选择取车和还车日期。",

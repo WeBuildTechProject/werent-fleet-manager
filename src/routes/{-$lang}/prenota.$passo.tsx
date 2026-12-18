@@ -177,12 +177,13 @@ function Percorso({ config, prezzi }: { config: WConfig | null; prezzi: PrezziPa
       al: r.al,
       oraAl: r.oraAl,
       codice: r.codice,
+      eta: r.eta != null ? String(r.eta) : undefined,
     }).filter((e): e is [string, string] => typeof e[1] === "string"),
   ).toString()}`;
   const href = (np: Passo, cambi: Partial<StatoRicerca> = {}) => {
     const q = new URLSearchParams();
     for (const [k, v] of Object.entries({ ...r, ...cambi }))
-      if (typeof v === "string" && v) q.set(k, v);
+      if ((typeof v === "string" && v) || typeof v === "number") q.set(k, String(v)); // numero: l'età della ricerca
     return `${percorso(`/prenota/${np}`)}?${q.toString()}`;
   };
   const vai = (np: Passo, cambi: Partial<StatoRicerca> = {}, sostituisci = false) => {

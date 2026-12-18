@@ -964,6 +964,15 @@
     gap: 8px;
     align-items: center;
   }
+  .ricerca__eta select {
+    height: 40px;
+    border: 1px solid var(--linea);
+    border-radius: 8px;
+    padding: 0 10px;
+    font: inherit;
+    background: #fff;
+    color: var(--inchiostro);
+  }
   .ricerca__codice input {
     height: 40px;
     border: 1px solid var(--linea);

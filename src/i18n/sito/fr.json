@@ -12,6 +12,8 @@
   "sito.aiuto.titolo": "Besoin d'aide ?",
   "sito.aiuto.testo": "Nous vous répondons par téléphone, sur WhatsApp et par e-mail.",
   "sito.ricerca.etichetta": "Chercher une voiture ou un utilitaire",
+  "sito.ricerca.eta": "Âge du conducteur",
+  "sito.ricerca.eta_fascia": "{min}–{max} ans",
   "sito.ricerca.codice_promo": "Code promo",
   "sito.ricerca.non_disponibile": "La recherche n'est pas disponible pour le moment. Appelez-nous ou écrivez-nous : nous vous aidons.",
   "sito.ricerca.date": "Choisissez les dates de prise en charge et de restitution.",

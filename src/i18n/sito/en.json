@@ -12,6 +12,8 @@
   "sito.aiuto.titolo": "Need help?",
   "sito.aiuto.testo": "We answer by phone, on WhatsApp and by email.",
   "sito.ricerca.etichetta": "Find a car or van",
+  "sito.ricerca.eta": "Driver's age",
+  "sito.ricerca.eta_fascia": "{min}–{max} years",
   "sito.ricerca.codice_promo": "Promo code",
   "sito.ricerca.non_disponibile": "Search is not available right now. Call us or write to us: we'll help you.",
   "sito.ricerca.date": "Choose your pick-up and return dates.",

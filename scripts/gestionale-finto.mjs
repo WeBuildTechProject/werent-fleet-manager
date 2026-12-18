@@ -180,6 +180,7 @@ function problemaViaggio(b) {
   }
   return null;
 }
+const ETA_FINTA = [{ minAge: 21, maxAge: 24, dailyCents: 1000, maxPerRentalCents: null }];
 function quoteFor(b) {
   const d = days(b);
   const c = categoriesFull.find((x) => x.id === b.categoryId) ?? categoriesFull[0];
@@ -192,6 +193,9 @@ function quoteFor(b) {
     const unit = x.pricing === "giorno" ? Math.min(x.maxPerRentalCents ?? Infinity, prezzo * Math.max(state.prima269 ? 0 : (x.minChargeDays ?? 0), Math.min(d, x.maxChargeDays ?? d))) : prezzo;
     lines.push({ kind: "extra", code: x.code, label: x.name, quantity: e.quantity, unitCents: unit, totalCents: unit * e.quantity });
   }
+  // {"eta": true} con /__prova/config: supplemento per i conducenti da 21 a 24 anni (come il gestionale dalla 1.0.281).
+  if (state.eta && b.driverAge != null && !b.driverBirthDate && b.driverAge >= ETA_FINTA[0].minAge && b.driverAge <= ETA_FINTA[0].maxAge)
+    lines.push({ kind: "supplemento_eta", code: "eta", label: "Supplemento giovane conducente (prova)", quantity: d, unitCents: ETA_FINTA[0].dailyCents, totalCents: ETA_FINTA[0].dailyCents * d });
   const p = protections.find((x) => x.id === b.insurancePackageId);
   if (p && p.dailyPriceCents > 0) lines.push({ kind: "protezione", code: "protezione", label: `Protezione ${p.name}`, quantity: d, unitCents: p.dailyPriceCents, totalCents: p.dailyPriceCents * d });
   // Codice promo di prova: PROVA10 toglie il 10 % dal noleggio.
@@ -642,7 +646,7 @@ createServer(async (req, res) => {
   }
 
   if (path === "/config")
-    return send(res, 200, { branches: state.sedi ? branches.map((b) => ({ ...b, ...(state.sedi[b.code] ?? {}) })) : branches, categories, extras: state.prima269 ? extras.map(({ minChargeDays: _min, maxChargeDays: _max, ...x }) => x) : extras, protections: state.senzaProtezioni ? [] : state.franchigie271 ? protections.map((p) => ({ ...p, deductibleNote: p.deductibleNote && `Testo per il cliente (${url.searchParams.get("lang") ?? "it"})`, byCategory: p.byCategory.map((c) => ({ ...c, damageVehicleValue: false, theftVehicleValue: false })) })) : protections, oneWay: [], rules: { ...rules, ...(state.franchigie271 ? { protectionRequired: true } : {}), onlineBooking: { enabled: state.online, live: false, mode: "test" } }, turnstileSiteKey: state.turnstile, siteTest: state.siteTest, ...(state.funzioni ? { features: { reports: state.funzioni.reports === true, monthlyPrices: state.funzioni.monthlyPrices === true } } : {}), lang: url.searchParams.get("lang") ?? "it" });
+    return send(res, 200, { ...(state.eta ? { ageSurcharges: ETA_FINTA } : {}), branches: state.sedi ? branches.map((b) => ({ ...b, ...(state.sedi[b.code] ?? {}) })) : branches, categories, extras: state.prima269 ? extras.map(({ minChargeDays: _min, maxChargeDays: _max, ...x }) => x) : extras, protections: state.senzaProtezioni ? [] : state.franchigie271 ? protections.map((p) => ({ ...p, deductibleNote: p.deductibleNote && `Testo per il cliente (${url.searchParams.get("lang") ?? "it"})`, byCategory: p.byCategory.map((c) => ({ ...c, damageVehicleValue: false, theftVehicleValue: false })) })) : protections, oneWay: [], rules: { ...rules, ...(state.franchigie271 ? { protectionRequired: true } : {}), onlineBooking: { enabled: state.online, live: false, mode: "test" } }, turnstileSiteKey: state.turnstile, siteTest: state.siteTest, ...(state.funzioni ? { features: { reports: state.funzioni.reports === true, monthlyPrices: state.funzioni.monthlyPrices === true } } : {}), lang: url.searchParams.get("lang") ?? "it" });
   // (1.0.264, §3sexies) Canoni del mensile: importi inventati; la seconda categoria senza i dati facoltativi, OLB senza listino.
   if (path === "/mensile" && state.funzioni) {
     const sede = branches.find((x) => x.id === url.searchParams.get("branchId"));

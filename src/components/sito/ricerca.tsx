@@ -14,6 +14,7 @@ import {
   aggiungiGiorni,
   chiusaQuelGiorno,
   controllaRicerca,
+  fasceEta,
   giornoDellAnno,
   oggiRoma,
   orariDelGiorno,
@@ -64,6 +65,9 @@ export function Ricerca({
   const [oraAl, setOraAl] = useState(iniziale?.oraAl ?? "10:00");
   const [codice, setCodice] = useState(iniziale?.codice ?? "");
   const [conCodice, setConCodice] = useState(Boolean(iniziale?.codice));
+  // (18/12/2026, come il modello) Età del conducente: fasce dal gestionale. Vuoto = fascia senza supplemento.
+  const [eta, setEta] = useState(iniziale?.eta != null ? String(iniziale.eta) : "");
+  const fasce = useMemo(() => fasceEta(config), [config]);
   const [problema, setProblema] = useState<ProblemaRicerca | null>(null);
   const [calendario, setCalendario] = useState<"dal" | "al" | null>(null);
 
@@ -92,6 +96,7 @@ export function Ricerca({
       setCodice(r.codice);
       setConCodice(true);
     }
+    if (r.eta != null) setEta(String(r.eta));
   }, [daIndirizzo, config, iniziale?.da]);
 
   const sedi = config?.branches ?? [];
@@ -143,11 +148,12 @@ export function Ricerca({
       oraAl,
       ...(tipo === "furgone" ? { tipo } : {}),
       ...(conCodice && codice.trim() ? { codice: codice.trim() } : {}),
+      ...(fasce.some((f) => f.valore != null && String(f.valore) === eta) ? { eta: Number(eta) } : {}),
     };
     const p = controllaRicerca(r, config, Date.now(), romeToIso, altra);
     setProblema(p);
     if (p) return;
-    const q = new URLSearchParams(Object.entries(r).filter(([, v]) => v) as [string, string][]);
+    const q = new URLSearchParams(Object.entries(r).filter(([, v]) => v).map(([k, v]) => [k, String(v)]));
     router.history.push(`${percorso("/prenota/auto")}?${q.toString()}`);
   };
 
@@ -279,6 +285,23 @@ export function Ricerca({
           <input type="checkbox" checked={altra} onChange={(e) => setAltra(e.target.checked)} />
           {t("altra_sede")}
         </label>
+        {fasce.length ? (
+          <span className="ricerca__codice ricerca__eta">
+            <label htmlFor={`${id}-eta`}>{t("sito.ricerca.eta")}</label>
+            <select
+              id={`${id}-eta`}
+              name="eta"
+              value={fasce.some((f) => f.valore != null && String(f.valore) === eta) ? eta : ""}
+              onChange={(e) => setEta(e.target.value)}
+            >
+              {fasce.map((f) => (
+                <option key={f.min} value={f.valore ?? ""}>
+                  {t("sito.ricerca.eta_fascia", { min: f.min, max: f.max })}
+                </option>
+              ))}
+            </select>
+          </span>
+        ) : null}
         {conCodice ? (
           <span className="ricerca__codice">
             <label htmlFor={`${id}-codice`}>{t("sito.ricerca.codice_promo")}</label>

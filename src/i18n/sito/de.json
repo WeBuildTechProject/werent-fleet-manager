@@ -12,6 +12,8 @@
   "sito.aiuto.titolo": "Brauchen Sie Hilfe?",
   "sito.aiuto.testo": "Wir antworten telefonisch, per WhatsApp und per E-Mail.",
   "sito.ricerca.etichetta": "Auto oder Transporter suchen",
+  "sito.ricerca.eta": "Alter des Fahrers",
+  "sito.ricerca.eta_fascia": "{min}–{max} Jahre",
   "sito.ricerca.codice_promo": "Promo-Code",
   "sito.ricerca.non_disponibile": "Die Suche ist gerade nicht verfügbar. Rufen Sie uns an oder schreiben Sie uns: Wir helfen Ihnen.",
   "sito.ricerca.date": "Wählen Sie die Daten für Abholung und Rückgabe.",

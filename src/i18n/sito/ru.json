@@ -12,6 +12,8 @@
   "sito.aiuto.titolo": "Нужна помощь?",
   "sito.aiuto.testo": "Мы отвечаем по телефону, в WhatsApp и по электронной почте.",
   "sito.ricerca.etichetta": "Найти автомобиль или фургон",
+  "sito.ricerca.eta": "Возраст водителя",
+  "sito.ricerca.eta_fascia": "{min}–{max} лет",
   "sito.ricerca.codice_promo": "Промокод",
   "sito.ricerca.non_disponibile": "Поиск сейчас недоступен. Позвоните или напишите нам: мы поможем.",
   "sito.ricerca.date": "Выберите даты получения и возврата.",

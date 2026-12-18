@@ -13,6 +13,7 @@ import {
   hrefWhatsappSede,
   scelteDiPagamento,
   totaleExtraDaRighe,
+  fasceEta,
   prezzoAlGiorno,
   orariDivisi,
   dopoIlRitorno,
@@ -381,5 +382,37 @@ describe("totaleExtraDaRighe (18/12/2026): «Aggiunto: … in tutto»", () => {
     expect(totaleExtraDaRighe(undefined, "SEGGIOLINO")).toBeNull();
     expect(totaleExtraDaRighe(righe, "NAVIGATORE")).toBeNull();
     expect(totaleExtraDaRighe(righe, "")).toBeNull();
+  });
+});
+
+describe("fasceEta (18/12/2026): età nella ricerca, dal gestionale", () => {
+  const rules = { driverAgeMin: 19, driverAgeMax: 86 } as WConfig["rules"];
+  const giovani = { minAge: 18, maxAge: 20, dailyCents: 1500, maxPerRentalCents: null };
+  const anziani = { minAge: 80, maxAge: null, dailyCents: 1000, maxPerRentalCents: 10000 };
+  it("fasce con supplemento tagliate sui limiti online, in mezzo quella senza", () => {
+    expect(fasceEta({ rules, ageSurcharges: [anziani, giovani] })).toEqual([
+      { min: 19, max: 20, valore: 19 },
+      { min: 21, max: 79, valore: null },
+      { min: 80, max: 86, valore: 80 },
+    ]);
+  });
+  it("senza supplementi, con supplementi a zero o senza catalogo: nessuna tendina", () => {
+    expect(fasceEta({ rules })).toEqual([]);
+    expect(fasceEta({ rules, ageSurcharges: [{ ...giovani, dailyCents: 0 }] })).toEqual([]);
+    expect(fasceEta({ rules, ageSurcharges: [{ minAge: 0, maxAge: null, dailyCents: 100, maxPerRentalCents: null }] })).toEqual([]);
+    expect(fasceEta(null)).toEqual([]);
+  });
+  it("supplemento fuori dai limiti online: ignorato", () => {
+    expect(fasceEta({ rules, ageSurcharges: [{ minAge: 16, maxAge: 18, dailyCents: 500, maxPerRentalCents: null }] })).toEqual([]);
+  });
+  it("l'età dell'indirizzo arriva al gestionale solo se è l'inizio di una fascia con supplemento", () => {
+    expect(leggiRicerca({ eta: "19" }).eta).toBe(19);
+    expect(leggiRicerca({ eta: "abc" }).eta).toBeUndefined();
+    const sede = { id: "11111111-1111-4111-8111-111111111111", code: "CAG" };
+    const config = { rules, ageSurcharges: [giovani], branches: [sede] } as unknown as WConfig;
+    const base = { da: "CAG", dal: "2027-01-10", al: "2027-01-12" };
+    expect(viaggioDa({ ...base, eta: 19 }, config)!.trip).toMatchObject({ driverAge: 19 });
+    expect(viaggioDa({ ...base, eta: 30 }, config)!.trip).not.toHaveProperty("driverAge");
+    expect(viaggioDa(base, config)!.trip).not.toHaveProperty("driverAge");
   });
 });
