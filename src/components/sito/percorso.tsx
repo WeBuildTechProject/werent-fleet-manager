@@ -75,6 +75,8 @@ export function BarraPercorso({
   hrefModifica,
   totale,
   onContinua,
+  onModifica,
+  modificaAperta,
 }: {
   viaggio: Viaggio;
   passo: Passo;
@@ -84,6 +86,12 @@ export function BarraPercorso({
   totale: number | null;
   /** «Continua» accanto al totale, come nella demo: solo dove il passo non ha campi da compilare. */
   onContinua?: (() => void) | undefined;
+  /**
+   * (18/12/2026, come il modello) «Modifica» apre la ricerca nella stessa pagina, senza uscire dal percorso. Senza
+   * JavaScript resta il collegamento alla pagina della ricerca.
+   */
+  onModifica?: (() => void) | undefined;
+  modificaAperta?: boolean;
 }) {
   const { t, info } = useLingua();
   const i = PASSI.indexOf(passo);
@@ -100,7 +108,18 @@ export function BarraPercorso({
             </strong>
             <span>{date}</span>
           </div>
-          <a href={hrefModifica}>{t("barraPercorso.modifica")}</a>
+          <a
+            href={hrefModifica}
+            aria-expanded={onModifica ? Boolean(modificaAperta) : undefined}
+            aria-controls={onModifica ? "pannello-modifica" : undefined}
+            onClick={(e) => {
+              if (!onModifica) return;
+              e.preventDefault();
+              onModifica();
+            }}
+          >
+            {t("barraPercorso.modifica")}
+          </a>
         </div>
         <nav aria-label={t("barraPercorso.passi_della_prenotazione")}>
           <ol className="passi">

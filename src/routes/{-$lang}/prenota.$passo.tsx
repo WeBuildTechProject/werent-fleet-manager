@@ -345,6 +345,10 @@ function Contenuto({
   const quoteFn = useServerFn(werentQuote);
   const extra = useMemo(() => extraDaTesto(r.extra), [r.extra]);
   const [nascita, setNascita] = useState("");
+  // (18/12/2026, come il modello) «Modifica» apre la ricerca qui sotto; una ricerca nuova la richiude.
+  const [modifica, setModifica] = useState(false);
+  const chiaveViaggio = `${r.da}|${r.a}|${r.dal}|${r.oraDal}|${r.al}|${r.oraAl}`;
+  useEffect(() => setModifica(false), [chiaveViaggio]);
   const nascitaValida = /^\d{4}-\d{2}-\d{2}$/.test(nascita) ? nascita : null;
   const [erroreCodice, setErroreCodice] = useState<string | null>(null);
   const valoriErrore = {
@@ -456,6 +460,8 @@ function Contenuto({
         fatti={fatti}
         hrefPasso={(p) => href(p)}
         hrefModifica={hrefRicerca}
+        onModifica={() => setModifica((x) => !x)}
+        modificaAperta={modifica}
         totale={passo === "auto" ? null : totale}
         onContinua={
           passo === "protezione"
@@ -465,6 +471,13 @@ function Contenuto({
               : undefined
         }
       />
+      {modifica ? (
+        <div id="pannello-modifica" className="pannello-modifica">
+          <div className="contenitore">
+            <Ricerca config={config} tipo={r.tipo ?? "auto"} iniziale={r} schede={false} />
+          </div>
+        </div>
+      ) : null}
       <div className="contenitore pagina">
         <PassoMobile passo={passo} />
         {/* Prenotazioni online spente: si dice già dalla scelta dell'auto; nel passo dei dati lo dice il modulo. */}

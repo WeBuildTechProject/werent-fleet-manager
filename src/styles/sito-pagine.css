@@ -1046,6 +1046,10 @@
     top: var(--testata-h);
     z-index: 30;
   }
+  .pannello-modifica {
+    background: var(--inchiostro);
+    padding: 18px 0 22px;
+  }
   .barra-percorso__dentro {
     display: flex;
     align-items: center;
