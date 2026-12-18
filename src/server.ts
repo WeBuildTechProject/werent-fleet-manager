@@ -11,6 +11,7 @@ import {
   rispostaRobots,
 } from "./lib/anteprima";
 import { consumeLastCapturedError } from "./lib/error-capture";
+import { NONCE_SEGNAPOSTO, conMemoriaPagine, type MemoriaPagine } from "./lib/cache-pagine";
 import { conLimite } from "./lib/limite-corpo";
 import { percorsoPrivato } from "./lib/percorsi-privati";
 import { INTESTAZIONE_NONCE, nuovoNonce } from "./lib/nonce";
@@ -33,6 +34,10 @@ import { linguaDaPercorso } from "./i18n/lingue";
  * 500, pagine del cancello) non hanno script.
  */
 const PRODUCTION_HOSTS = new Set(["www.werentsrl.com", "werentsrl.com"]);
+
+/** Segno della compilazione (vite.config.ts): una pubblicazione nuova non riusa le pagine in memoria di quella prima. */
+declare const __WERENT_BUILD__: string | undefined;
+const BUILD = typeof __WERENT_BUILD__ === "string" ? __WERENT_BUILD__ : "locale";
 
 /** Host con gli header di sicurezza completi: sito vero, anteprima (P0, 14/12/2026) e l'host di SITE_URL se impostato. */
 function isSecuredHost(host: string, env: unknown): boolean {
@@ -269,15 +274,38 @@ export default {
       const handler = await getServerEntry();
       // Solo per le pagine: le chiamate con un corpo (moduli, file) passano intatte.
       const nonce = nuovoNonce();
-      const conNonce = request.method === "GET" && isSecuredHost(new URL(request.url).hostname, env);
-      const inoltrata = conNonce ? conIntestazione(request, INTESTAZIONE_NONCE, nonce) : request;
-      let response = await normalizeCatastrophicSsrResponse(await handler.fetch(inoltrata, env, ctx), request);
-      // (notte del 15/12/2026) Anche nei passi della prenotazione: adesso auto e prezzi arrivano già nella pagina.
-      if (response.body && (response.headers.get("content-type") ?? "").includes("text/html")) {
-        const headers = new Headers(response.headers);
-        headers.delete("content-length");
-        response = new Response(response.body.pipeThrough(flussoCodiceDopo()), { status: response.status, statusText: response.statusText, headers });
+      const indirizzo = new URL(request.url);
+      const conNonce = request.method === "GET" && isSecuredHost(indirizzo.hostname, env);
+      const rendi = async (inoltrata: Request): Promise<Response> => {
+        const risposta = await normalizeCatastrophicSsrResponse(await handler.fetch(inoltrata, env, ctx), request);
+        // (notte del 15/12/2026) Anche nei passi della prenotazione: adesso auto e prezzi arrivano già nella pagina.
+        if (risposta.body && (risposta.headers.get("content-type") ?? "").includes("text/html")) {
+          const headers = new Headers(risposta.headers);
+          headers.delete("content-length");
+          return new Response(risposta.body.pipeThrough(flussoCodiceDopo()), { status: risposta.status, statusText: risposta.statusText, headers });
+        }
+        return risposta;
+      };
+      // (18/12/2026, errori 503) Pagine pubbliche del sito vero dalla memoria di Cloudflare: src/lib/cache-pagine.ts.
+      const memoria = (globalThis as { caches?: { default?: MemoriaPagine } }).caches?.default;
+      if (memoria && conNonce && gate.tipo === "libero" && PRODUCTION_HOSTS.has(indirizzo.hostname) && !percorsoPrivato(indirizzo.pathname)) {
+        const pagina = await conMemoriaPagine({
+          url: indirizzo,
+          build: BUILD,
+          nonce,
+          memoria,
+          ctx: ctx as { waitUntil?: (p: Promise<unknown>) => void },
+          // Senza cookie: la pagina in memoria è di tutti, non deve dipendere da chi la chiede per primo.
+          rendi: (pulito) => {
+            const headers = new Headers(request.headers);
+            headers.delete("cookie");
+            headers.set(INTESTAZIONE_NONCE, NONCE_SEGNAPOSTO);
+            return rendi(new Request(pulito.toString(), { method: "GET", headers, redirect: "manual" }));
+          },
+        });
+        return withSecurityHeaders(pagina, request, env, nonce);
       }
+      let response = await rendi(conNonce ? conIntestazione(request, INTESTAZIONE_NONCE, nonce) : request);
       if (gate.tipo === "entra" && (response.headers.get("content-type") ?? "").includes("text/html")) {
         // Nome di chi è entrato, per il nastro dell'anteprima (solo nell'anteprima, pagine poco visitate).
         const html = conUtenteNellaPagina(await response.text(), gate.nome);

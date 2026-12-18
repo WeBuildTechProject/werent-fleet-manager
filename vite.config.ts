@@ -21,6 +21,9 @@ export default defineConfig({
     server: { entry: "server" },
   },
   vite: {
+    // (18/12/2026) Segno della compilazione per la memoria delle pagine (src/lib/cache-pagine.ts): le pagine in memoria
+    // di una pubblicazione citano i suoi file; quella dopo non le deve riusare.
+    define: { __WERENT_BUILD__: JSON.stringify(Date.now().toString(36)) },
     // (audit del 15/12/2026) Solo per il codice del browser: il telaio comune a tutte le pagine nuove (React, router,
     // testata, piè, lingue) in due file invece di una trentina di pezzetti, che su un telefono lento arrivavano quasi
     // in fila e ritardavano i prezzi della prenotazione. Cambia solo come si impacchetta, non il comportamento.
