@@ -350,6 +350,20 @@ function Contenuto({
   const [modifica, setModifica] = useState(false);
   const chiaveViaggio = `${r.da}|${r.a}|${r.dal}|${r.oraDal}|${r.al}|${r.oraAl}`;
   useEffect(() => setModifica(false), [chiaveViaggio]);
+  // (revisione del 18/12/2026) La barra resta in vista scorrendo, il pannello no: all'apertura lo si porta in vista e il
+  // fuoco va al primo campo; Esc lo chiude.
+  const pannelloModifica = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!modifica) return;
+    const el = pannelloModifica.current;
+    el?.scrollIntoView({ block: "center", behavior: "smooth" });
+    el?.querySelector<HTMLElement>("select, input, button")?.focus({ preventScroll: true });
+    const esc = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setModifica(false);
+    };
+    window.addEventListener("keydown", esc);
+    return () => window.removeEventListener("keydown", esc);
+  }, [modifica]);
   const nascitaValida = /^\d{4}-\d{2}-\d{2}$/.test(nascita) ? nascita : null;
   const [erroreCodice, setErroreCodice] = useState<string | null>(null);
   const valoriErrore = {
@@ -475,7 +489,7 @@ function Contenuto({
         }
       />
       {modifica ? (
-        <div id="pannello-modifica" className="pannello-modifica">
+        <div id="pannello-modifica" className="pannello-modifica" ref={pannelloModifica}>
           <div className="contenitore">
             <Ricerca config={config} tipo={r.tipo ?? "auto"} iniziale={r} schede={false} />
           </div>
@@ -549,6 +563,7 @@ function Contenuto({
               }}
               valoriErrore={valoriErrore}
               hrefAuto={href("auto")}
+              preventivoInArrivo={preventivo.isFetching || preventivo.isPlaceholderData}
               onPaga={(m) => vai("dati", { paga: m === "ora" ? "ora" : undefined }, true)}
             />
             <aside>{riepilogo}</aside>
@@ -1055,9 +1070,12 @@ function PassoDati({
   valoriErrore,
   hrefAuto,
   onPaga,
+  preventivoInArrivo,
 }: {
   /** (gestionale 1.0.285) Scelta fra «paga tutto ora» e acconto: cambia l'indirizzo e quindi il preventivo. */
   onPaga: (modo: "ora" | "acconto") => void;
+  /** Il preventivo mostrato è ancora quello di prima (si sta ricaricando): non si prenota su cifre vecchie. */
+  preventivoInArrivo: boolean;
   config: WConfig;
   viaggio: Viaggio & { trip: Trip };
   categoria: WCategory;
@@ -1146,6 +1164,16 @@ function PassoDati({
   const mostra = (k: keyof typeof errori) => prova && errori[k];
 
   const scelte = scelteDiPagamento(preventivo);
+  // (revisione del 18/12/2026) Finché il preventivo non è quello della scelta fatta, il totale mostrato non è quello
+  // che si pagherebbe: «Prenota» aspetta.
+  const sceltaInArrivo = (preventivo?.payMode === "ora") !== (r.paga === "ora") && (preventivoInArrivo || Boolean(scelte));
+  // «Paga tutto ora» rimasto nell'indirizzo ma senza più sconto (codice promo più conveniente, sconto spento): si torna
+  // all'acconto, altrimenti il cliente pagherebbe tutto subito senza vantaggio e senza poter scegliere.
+  const oraSenzaVantaggio = r.paga === "ora" && Boolean(preventivo) && !preventivoInArrivo && !scelte && (!preventivo?.payModes || Boolean(preventivo.payModes.acconto));
+  useEffect(() => {
+    if (oraSenzaVantaggio) onPaga("acconto");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [oraSenzaVantaggio]);
   const invia = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     // Il bottone della barra in basso (telefono) non si spegne durante l'invio: un secondo tocco non fa niente.
@@ -1155,7 +1183,7 @@ function PassoDati({
     // Campi mancanti: il messaggio lo mostra la pagina finché restano (sotto, `prova && campoSbagliato`), e il fuoco va
     // sul primo campo sbagliato (controllo di qualità del 16/12/2026, n. 14).
     if (!valido) fuocoSulPrimoErrore(e.currentTarget);
-    if (!valido || !online || !prenotabile) return;
+    if (!valido || !online || !prenotabile || sceltaInArrivo || oraSenzaVantaggio) return;
     // Codice promo scritto ma non applicato: lo si applica e si chiede di ricontrollare il totale.
     if (codice.trim() !== (r.codice ?? "")) {
       onCodice(codice.trim());
@@ -1218,7 +1246,9 @@ function PassoDati({
     }).catch((err: unknown) => ({ ok: false as const, message: undefined, ...erroreChiamata(err) }));
     if (!esito.ok) {
       setOccupato(false);
-      setErrore(testoErrore(esito.code, esito.message, valoriErrore));
+      setErrore(esito.code === "pay_now_off" ? t("sito.prenota.paga_ora_spento") : testoErrore(esito.code, esito.message, valoriErrore));
+      // (gestionale 1.0.285) Sconto spento nel frattempo: si torna all'acconto e il preventivo si ricarica da solo.
+      if (esito.code === "pay_now_off") onPaga("acconto");
       // Il gestionale ricorda anche le risposte di errore: il tentativo dopo ha una chiave nuova e un gettone nuovo.
       // Stava riprendendo lo stesso blocco (es. rete caduta): resta quello, la sua pagina di Stripe si può ancora pagare.
       if (chiave !== tentativo?.chiave) setTentativo(null);
@@ -1421,7 +1451,7 @@ function PassoDati({
           <fieldset className="modi-pagamento">
             <legend>{t("sito.prenota.paga_titolo")}</legend>
             <label className="modo">
-              <input type="radio" name="modo-pagamento" checked={preventivo?.payMode === "ora"} onChange={() => onPaga("ora")} />
+              <input type="radio" name="modo-pagamento" checked={r.paga === "ora"} onChange={() => onPaga("ora")} />
               <span className="modo__testa">
                 <strong>{t("sito.prenota.paga_ora_t")}</strong>
                 <strong>{euro(scelte.ora.totalCents, info.locale)}</strong>
@@ -1434,7 +1464,7 @@ function PassoDati({
               </small>
             </label>
             <label className="modo">
-              <input type="radio" name="modo-pagamento" checked={preventivo?.payMode !== "ora"} onChange={() => onPaga("acconto")} />
+              <input type="radio" name="modo-pagamento" checked={r.paga !== "ora"} onChange={() => onPaga("acconto")} />
               <span className="modo__testa">
                 <strong>{t("sito.prenota.paga_acconto_t")}</strong>
                 <strong>{euro(scelte.acconto.totalCents, info.locale)}</strong>
@@ -1563,8 +1593,8 @@ function PassoDati({
         <button
           type="submit"
           className="btn btn--primario btn--grande"
-          disabled={occupato || !online || !prenotabile}
-          aria-disabled={occupato || !online || !prenotabile}
+          disabled={occupato || !online || !prenotabile || sceltaInArrivo}
+          aria-disabled={occupato || !online || !prenotabile || sceltaInArrivo}
         >
           {occupato ? <Icona nome="orologio" className="gira" /> : <Icona nome="lucchetto" />}
           {preventivo

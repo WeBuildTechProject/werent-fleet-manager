@@ -339,3 +339,19 @@ describe("scelta fra «paga tutto ora» e acconto (gestionale 1.0.285)", () => {
     expect(scelteDiPagamento({ payModes: { acconto, ora: { ...ora, discountCents: 0, totalCents: 22000 } } })).toBeNull();
   });
 });
+
+describe("parametro «paga» dell'indirizzo e chiave del preventivo (gestionale 1.0.285)", () => {
+  it("vale solo «ora»; ogni altro valore si scarta", async () => {
+    const { leggiRicerca } = await import("./prenotazione");
+    expect(leggiRicerca({ paga: "ora" }).paga).toBe("ora");
+    for (const v of ["acconto", "x", "", "ORA", 1]) expect(leggiRicerca({ paga: v }).paga).toBeUndefined();
+  });
+
+  it("senza «paga» la chiave è quella di sempre (la prima schermata usa i dati del server), con «paga» è un'altra", async () => {
+    const { chiavePreventivo } = await import("./prezzi");
+    const base = { trip: { a: 1 } as never, categoria: "c", protezione: "p", extra: [], nascita: null, codice: undefined, lingua: "it" as never };
+    expect(chiavePreventivo(base)).toEqual(["sito-quote", { a: 1 }, "c", "p", [], null, undefined, "it"]);
+    expect(chiavePreventivo({ ...base, paga: undefined })).toEqual(chiavePreventivo(base));
+    expect(chiavePreventivo({ ...base, paga: "ora" })).toHaveLength(9);
+  });
+});

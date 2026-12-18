@@ -111,7 +111,8 @@ export function BarraPercorso({
           <a
             href={hrefModifica}
             aria-expanded={onModifica ? Boolean(modificaAperta) : undefined}
-            aria-controls={onModifica ? "pannello-modifica" : undefined}
+            aria-controls={onModifica && modificaAperta ? "pannello-modifica" : undefined}
+            role={onModifica ? "button" : undefined}
             onClick={(e) => {
               if (!onModifica) return;
               e.preventDefault();

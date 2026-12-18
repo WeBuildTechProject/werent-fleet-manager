@@ -1047,6 +1047,7 @@
     z-index: 30;
   }
   .pannello-modifica {
+    scroll-margin-top: calc(var(--testata-h) + 80px);
     background: var(--inchiostro);
     padding: 18px 0 22px;
   }
