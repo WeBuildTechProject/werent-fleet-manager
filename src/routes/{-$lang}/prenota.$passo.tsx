@@ -59,6 +59,7 @@ import {
   limitiExtra,
   massimoExtra,
   mostraAnnulloGratis,
+  hrefWhatsappSede,
   scelteDiPagamento,
   motivoComune,
   prezzoExtra,
@@ -631,9 +632,12 @@ function PassoAuto({
   hrefRicerca: string;
   onScegli: (c: WCategory, totale: number | null) => void;
 }) {
-  const { t, lingua, info } = useLingua();
+  const { t, lingua, info, percorso } = useLingua();
   const testoErrore = useTestoErrore();
   const searchFn = useServerFn(werentSearch);
+  const giornoBreve = (iso: string) => new Intl.DateTimeFormat(info.locale, { day: "numeric", month: "long", timeZone: "UTC" }).format(new Date(`${iso}T12:00:00Z`));
+  // Stessa ricerca, ma tra le auto: per chi cercava un furgone che non c'è.
+  const hrefAuto = `${percorso("/prenota/auto")}?${new URLSearchParams({ da: viaggio.ritiro.code, ...(viaggio.riconsegna.code !== viaggio.ritiro.code ? { a: viaggio.riconsegna.code } : {}), dal: viaggio.trip.dateFrom, oraDal: viaggio.trip.timeFrom, al: viaggio.trip.dateTo, oraAl: viaggio.trip.timeTo }).toString()}`;
   const valoriRegole = useMemo(() => valoriAiuto(config, info.locale), [config, info.locale]);
   const [soloAutomatico, setSoloAutomatico] = useState(false);
   const [ordine, setOrdine] = useState<Ordine>("prezzo");
@@ -760,9 +764,35 @@ function PassoAuto({
               : t("paginaAuto.nessuna_auto_disponibile")}
           </h2>
           <p>{comune ? t(comune.chiave, comune.valori) : t("paginaAuto.prova_con_date_vicine_oppure")}</p>
-          <a className="btn btn--primario" href={hrefRicerca}>
-            {t("paginaAuto.cambia_date")}
-          </a>
+          {/* (18/12/2026, come il modello) Oltre a «Cambia date»: le auto per chi cercava un furgone e WhatsApp della
+              sede con il messaggio già scritto (sede e date della ricerca, nessun dato personale). */}
+          <div className="vuoto__azioni">
+            <a className="btn btn--primario" href={hrefRicerca}>
+              {t("paginaAuto.cambia_date")}
+            </a>
+            {tipo === "furgone" ? (
+              <a className="btn btn--contorno" href={hrefAuto}>
+                {t("paginaAuto.guarda_le_auto")}
+              </a>
+            ) : null}
+            <a
+              className="btn btn--contorno"
+              href={hrefWhatsappSede(
+                viaggio.ritiro,
+                company.whatsapp,
+                t(tipo === "furgone" ? "sito.prenota.wa_nessun_furgone" : "sito.prenota.wa_nessuna_auto", {
+                  sede: viaggio.ritiro.name,
+                  dal: giornoBreve(viaggio.trip.dateFrom),
+                  al: giornoBreve(viaggio.trip.dateTo),
+                }),
+              )}
+              target="_blank"
+              rel="noreferrer"
+            >
+              <Icona nome="wa" />
+              {t("sito.prenota.chiedi_wa")}
+            </a>
+          </div>
         </div>
       ) : (
         <>

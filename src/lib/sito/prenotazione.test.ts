@@ -10,6 +10,7 @@ import {
   chiusaQuelGiorno,
   controllaRicerca,
   mostraAnnulloGratis,
+  hrefWhatsappSede,
   scelteDiPagamento,
   prezzoAlGiorno,
   orariDivisi,
@@ -353,5 +354,13 @@ describe("parametro «paga» dell'indirizzo e chiave del preventivo (gestionale 
     expect(chiavePreventivo(base)).toEqual(["sito-quote", { a: 1 }, "c", "p", [], null, undefined, "it"]);
     expect(chiavePreventivo({ ...base, paga: undefined })).toEqual(chiavePreventivo(base));
     expect(chiavePreventivo({ ...base, paga: "ora" })).toHaveLength(9);
+  });
+});
+
+describe("WhatsApp della sede con il messaggio pronto", () => {
+  it("numero del gestionale, poi telefono della sede, poi il numero generale; testo codificato", () => {
+    expect(hrefWhatsappSede({ whatsapp: "+39 392 000 0000", phone: "+39 070 000000" }, "https://wa.me/390000", "Ciao, cerco un'auto")).toBe("https://wa.me/393920000000?text=Ciao%2C%20cerco%20un'auto");
+    expect(hrefWhatsappSede({ whatsapp: null, phone: "+39 389 000 0000" }, "https://wa.me/390000", "a b")).toBe("https://wa.me/393890000000?text=a%20b");
+    expect(hrefWhatsappSede({}, "https://wa.me/390000", "a&b")).toBe("https://wa.me/390000?text=a%26b");
   });
 });

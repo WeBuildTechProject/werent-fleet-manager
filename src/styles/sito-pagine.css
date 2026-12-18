@@ -2317,6 +2317,12 @@
   .righe[hidden] {
     display: none;
   }
+  .vuoto__azioni {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    justify-content: center;
+  }
   .conferma-completa {
     display: grid;
     gap: 20px;
