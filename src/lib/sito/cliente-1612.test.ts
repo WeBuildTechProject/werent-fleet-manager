@@ -204,6 +204,15 @@ describe("(19/12/2026) scelta dell'auto come il modello: il dettaglio si apre so
     expect(scheda).toContain('"aria-expanded": aperta');
     expect(scheda).toContain("disponibile && onApri && aperta");
   });
+  it("stile del dettaglio aperto: la regola base batte quella dell'elenco a tendina, quella del telefono viene dopo", () => {
+    const css = leggi("styles/sito-pagine.css");
+    const base = css.indexOf(".auto .auto__aperto {\n    border-top");
+    const telefono = css.indexOf(".auto .auto__aperto {\n      padding: 12px 16px 16px;");
+    expect(base).toBeGreaterThan(0);
+    expect(css.slice(base, base + 160)).toContain("padding: 12px 22px 18px;");
+    expect(telefono).toBeGreaterThan(base);
+    expect(css).toContain(".elenco-auto > li:has(.auto--aperta) {");
+  });
   it("testi del dettaglio nelle 9 lingue, per tutte le alimentazioni del gestionale", () => {
     const alimentazioni = /const ALIMENTAZIONI = \[([^\]]+)\]/.exec(PERCORSO)![1]!.split(",").map((x) => x.trim().replace(/"/g, ""));
     expect(alimentazioni).toEqual(["benzina", "diesel", "ibrida", "ibrida_plugin", "elettrica", "gpl", "metano"]);

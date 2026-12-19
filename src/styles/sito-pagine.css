@@ -1646,8 +1646,8 @@
     border-top: 1px solid rgba(255, 255, 255, 0.1);
     padding: 12px 22px 18px;
   }
-  /* Griglia a più colonne: con una scheda aperta le vicine non si allungano (prezzo e «Scegli» restano dove sono). */
-  .elenco-auto:has(.auto--aperta) > li {
+  /* Griglia a più colonne: solo la scheda aperta esce dall'altezza della riga; le vicine restano alte uguali tra loro. */
+  .elenco-auto > li:has(.auto--aperta) {
     align-self: start;
   }
   .auto__aperto .btn {
