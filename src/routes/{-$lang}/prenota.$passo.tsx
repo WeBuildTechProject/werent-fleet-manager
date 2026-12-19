@@ -1107,7 +1107,6 @@ function PassoExtra({
                     type="button"
                     className={`btn btn--piccolo extra-riga__scelta ${n > 0 ? "btn--scuro" : "btn--contorno"}`}
                     data-testid="extra-piu"
-                    aria-pressed={n > 0}
                     aria-label={`${t(n > 0 ? "extraRiga.togli" : "extraRiga.aggiungi")} ${nomeX}`}
                     onClick={() => imposta(x.id, n > 0 ? 0 : 1, max)}
                   >
