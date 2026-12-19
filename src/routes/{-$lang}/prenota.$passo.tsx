@@ -1100,7 +1100,21 @@ function PassoExtra({
                     ) : null}
                   </span>
                 </span>
-                <span className="quantita">
+                {/* (19/12/2026, come il modello) Un extra che si prende una volta sola (guidatore aggiuntivo, un servizio):
+                    un bottone «Aggiungi / Togli» al posto del contatore, che con un massimo di 1 confonde. */}
+                {max === 1 ? (
+                  <button
+                    type="button"
+                    className={`btn btn--piccolo extra-riga__scelta ${n > 0 ? "btn--scuro" : "btn--contorno"}`}
+                    data-testid="extra-piu"
+                    aria-pressed={n > 0}
+                    aria-label={`${t(n > 0 ? "extraRiga.togli" : "extraRiga.aggiungi")} ${nomeX}`}
+                    onClick={() => imposta(x.id, n > 0 ? 0 : 1, max)}
+                  >
+                    {t(n > 0 ? "extraRiga.togli" : "extraRiga.aggiungi")}
+                  </button>
+                ) : null}
+                <span className="quantita" hidden={max === 1}>
                   <button
                     type="button"
                     onClick={() => imposta(x.id, n - 1, max)}
@@ -1116,6 +1130,7 @@ function PassoExtra({
                     type="button"
                     onClick={() => imposta(x.id, n + 1, max)}
                     disabled={n >= max}
+                    data-testid={max === 1 ? undefined : "extra-piu"}
                     aria-label={`${t("extraRiga.aggiungi")} ${nomeX}`}
                   >
                     <Icona nome="piu" />

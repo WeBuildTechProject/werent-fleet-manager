@@ -1971,10 +1971,17 @@
     color: var(--salvia);
     font-size: 14px;
   }
+  .extra-riga__scelta {
+    flex: none;
+    white-space: nowrap;
+  }
   .quantita {
     display: inline-flex;
     align-items: center;
     gap: 8px;
+  }
+  .quantita[hidden] {
+    display: none;
   }
   .quantita button {
     width: 36px;

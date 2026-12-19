@@ -126,7 +126,7 @@ for (const lingua of LINGUE) {
     await page.locator(".azioni-passo .btn").click();
     await page.waitForURL(/\/prenota\/extra/);
     await page.waitForSelector(".extra-riga");
-    await page.locator(".quantita button").nth(1).click();
+    await page.locator('[data-testid="extra-piu"]').first().click();
     await page.waitForTimeout(500);
     await controlla(page, `${tag} extra`);
     await foto("3-extra");
