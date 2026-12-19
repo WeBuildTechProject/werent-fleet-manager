@@ -189,6 +189,9 @@ export function Sagome({ n = 6, tipo = "auto" }: { n?: number; tipo?: "auto" | "
   );
 }
 
+/** Alimentazioni che il sito sa scrivere (chiavi `dati.alimentazione.*`). */
+const ALIMENTAZIONI = ["benzina", "benzina_gpl", "diesel", "elettrica", "ibrida"];
+
 export function SchedaAuto({
   categoria,
   riga,
@@ -196,10 +199,15 @@ export function SchedaAuto({
   scelta,
   pigra,
   ferma = false,
+  aperta = false,
+  onApri,
 }: {
   categoria: WCategory;
   riga: WSearchRow | undefined;
   onScegli: () => void;
+  /** (19/12/2026, come il modello) «Scegli» apre il dettaglio sotto la riga; da lì «Continua» va al passo dopo. */
+  aperta?: boolean;
+  onApri?: () => void;
   scelta: boolean;
   pigra: boolean;
   /** Prezzi non ricontrollati: si vedono ma non si scelgono. */
@@ -210,9 +218,31 @@ export function SchedaAuto({
   const alGiorno = riga?.quote ? prezzoAlGiorno(riga.quote.totalCents, riga.quote.days) : null;
   const motivo = motivoNonDisponibile(riga, categoria.minDriverAge);
   const automatico = categoria.transmission?.toLowerCase().startsWith("auto");
+  // Alimentazione: solo i valori che il sito sa dire nelle 9 lingue; un valore nuovo del gestionale non si scrive.
+  const alimentazione = categoria.fuelType && ALIMENTAZIONI.includes(categoria.fuelType) ? t(`dati.alimentazione.${categoria.fuelType}`) : null;
+  const idDettaglio = `dettaglio-${categoria.id}`;
+  const dettagli = (
+    <>
+      {categoria.description ? <p>{categoria.description}</p> : null}
+      <ul className="elenco-spunte">
+        {categoria.doors ? <Voce testo={tp("plurale.porte", categoria.doors)} /> : null}
+        {alimentazione ? <Voce testo={alimentazione.charAt(0).toUpperCase() + alimentazione.slice(1)} /> : null}
+        {categoria.minDriverAge ? (
+          <Voce testo={t("sito.prenota.eta_min", { n: categoria.minDriverAge })} />
+        ) : null}
+        {/* (revisione del 15/12/2026) Quella della ricerca (sede e protezione di base), non quella del catalogo. */}
+        {riga?.depositCents != null ? (
+          <Voce
+            testo={`${t("sito.prenota.cauzione")}: ${euro(riga.depositCents, info.locale)}, ${t("sito.prenota.cauzione_dipende")}`}
+          />
+        ) : null}
+      </ul>
+      <p>{t("dettaglioHTML.prenoti_la_categoria_ricevi_questo")}</p>
+    </>
+  );
   return (
     <article
-      className={`auto${disponibile ? "" : " auto--esaurita"}${scelta ? " auto--scelta" : ""}`}
+      className={`auto${disponibile ? "" : " auto--esaurita"}${scelta ? " auto--scelta" : ""}${aperta && disponibile ? " auto--aperta" : ""}`}
     >
       <div className="auto__testa">
         <span className="auto__cat">{categoria.name}</span>
@@ -244,31 +274,28 @@ export function SchedaAuto({
           </li>
         ) : null}
       </ul>
-      <details className="auto__dettagli">
-        <summary>
-          {t("sito.prenota.dettagli")}
-          <span className="sr"> {categoria.name}</span>
-        </summary>
-        {categoria.description ? <p>{categoria.description}</p> : null}
-        <ul className="elenco-spunte">
-          {categoria.doors ? <Voce testo={tp("plurale.porte", categoria.doors)} /> : null}
-          {categoria.minDriverAge ? (
-            <Voce testo={t("sito.prenota.eta_min", { n: categoria.minDriverAge })} />
-          ) : null}
-          {/* (revisione del 15/12/2026) Quella della ricerca (sede e protezione di base), non quella del catalogo. */}
-          {riga?.depositCents != null ? (
-            <Voce
-              testo={`${t("sito.prenota.cauzione")}: ${euro(riga.depositCents, info.locale)}, ${t("sito.prenota.cauzione_dipende")}`}
-            />
-          ) : null}
-        </ul>
-        <p>{t("dettaglioHTML.prenoti_la_categoria_ricevi_questo")}</p>
-      </details>
+      {/* Senza il dettaglio che si apre (auto non disponibile, o pagine che non lo usano): resta l'elenco a tendina. */}
+      {disponibile && onApri ? null : (
+        <details className="auto__dettagli">
+          <summary>
+            {t("sito.prenota.dettagli")}
+            <span className="sr"> {categoria.name}</span>
+          </summary>
+          {dettagli}
+        </details>
+      )}
       <div className="auto__prezzo">
         {disponibile && riga?.quote ? (
           <>
-            <button type="button" className="btn btn--bianco btn--piccolo" disabled={ferma} onClick={onScegli}>
-              {t("schedaAuto.scegli")}
+            <button
+              type="button"
+              className="btn btn--bianco btn--piccolo"
+              disabled={ferma}
+              onClick={onApri ?? onScegli}
+              data-testid="auto-scegli"
+              {...(onApri ? { "aria-expanded": aperta, "aria-controls": idDettaglio } : {})}
+            >
+              {t(onApri && aperta ? "schedaAuto.chiudi" : "schedaAuto.scegli")}
               <span className="sr"> {categoria.name}</span>
             </button>
             <div className="auto__totale">
@@ -302,6 +329,16 @@ export function SchedaAuto({
           </span>
         )}
       </div>
+      {disponibile && onApri && aperta ? (
+        <div className="auto__dettagli auto__aperto" id={idDettaglio}>
+          {dettagli}
+          <button type="button" className="btn btn--primario" disabled={ferma} onClick={onScegli} data-testid="auto-continua">
+            {t("dettaglioHTML.continua")}
+            <span className="sr"> {categoria.name}</span>
+            <Icona nome="freccia" />
+          </button>
+        </div>
+      ) : null}
     </article>
   );
 }

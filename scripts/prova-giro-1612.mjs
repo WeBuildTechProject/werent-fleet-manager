@@ -175,6 +175,7 @@ if (SEZIONI.includes("percorso"))
         await difetti(page, `${tag} auto`);
         await foto("1-auto");
         await page.locator(".auto__prezzo button").first().click();
+        await page.locator('[data-testid="auto-continua"]').first().click();
         await page.waitForURL(/\/prenota\/protezione/);
         await page.waitForSelector(".prot");
         await page.waitForSelector(".totale strong");
@@ -369,6 +370,8 @@ if (SEZIONI.includes("tastiera")) {
       await page.waitForURL(/\/prenota\/auto/, { timeout: 20_000 });
       await page.waitForSelector(".auto__prezzo button");
       await passo(".auto__prezzo button", "Scegli");
+      await page.keyboard.press("Enter");
+      await passo('[data-testid="auto-continua"]', "Continua (auto)");
       await page.keyboard.press("Enter");
       await page.waitForURL(/\/prenota\/protezione/, { timeout: 20_000 });
       await page.waitForSelector(".prot");

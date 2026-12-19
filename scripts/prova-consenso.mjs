@@ -228,6 +228,7 @@ for (const scelta of [null, "necessari"]) {
   atteso((await v.page.evaluate(() => window.__stessaPagina === true)) && !v.page.url().includes("gclid"), "navigazione interna: pagina non ricaricata, indirizzo senza gclid");
   atteso((await v.memorie()) === "" && v.google().length === 0, "navigazione interna: prima della scelta nessuna memoria e niente a Google");
   await v.page.locator(".auto__prezzo button").first().click();
+  await v.page.locator('[data-testid="auto-continua"]').first().click();
   await v.page.waitForURL(/\/prenota\/protezione/);
   await v.scegli("pubblicita");
   const salvata = await v.page.evaluate(() => sessionStorage.getItem("werent.attribution") ?? "");

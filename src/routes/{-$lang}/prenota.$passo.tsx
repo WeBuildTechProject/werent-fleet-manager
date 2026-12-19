@@ -676,6 +676,8 @@ function PassoAuto({
   const hrefAuto = `${percorso("/prenota/auto")}?${new URLSearchParams({ da: viaggio.ritiro.code, ...(viaggio.riconsegna.code !== viaggio.ritiro.code ? { a: viaggio.riconsegna.code } : {}), dal: viaggio.trip.dateFrom, oraDal: viaggio.trip.timeFrom, al: viaggio.trip.dateTo, oraAl: viaggio.trip.timeTo, ...(codice ? { codice } : {}), ...(etaRicerca != null ? { eta: String(etaRicerca) } : {}) }).toString()}`;
   const valoriRegole = useMemo(() => valoriAiuto(config, info.locale), [config, info.locale]);
   const [soloAutomatico, setSoloAutomatico] = useState(false);
+  // (19/12/2026, come il modello) Una scheda aperta alla volta; chi torna indietro ritrova aperta quella scelta.
+  const [aperta, setAperta] = useState<string | null>(scelta ?? null);
   const [ordine, setOrdine] = useState<Ordine>("prezzo");
   const chiave = chiaveRicerca(viaggio.trip, lingua);
   const ricerca = useQuery({
@@ -874,6 +876,8 @@ function PassoAuto({
                     scelta={c.id === scelta}
                     ferma={Boolean(errore)}
                     pigra={i > 2}
+                    aperta={c.id === aperta}
+                    onApri={() => setAperta((a) => (a === c.id ? null : c.id))}
                     onScegli={() => onScegli(c, righe.get(c.id)?.quote?.totalCents ?? null)}
                   />
                 </li>

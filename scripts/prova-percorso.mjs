@@ -117,6 +117,7 @@ for (const lingua of LINGUE) {
     if (!motivo || (atteso && motivo !== atteso)) problemi.push(`${tag} auto: motivo della non disponibilità «${motivo}»`);
     await foto("1-auto");
     await page.locator(".auto__prezzo button").first().click();
+    await page.locator('[data-testid="auto-continua"]').first().click();
     await page.waitForURL(/\/prenota\/protezione/);
     await page.waitForSelector(".prot");
     await page.waitForSelector(".totale strong");

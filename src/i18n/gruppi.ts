@@ -206,6 +206,8 @@ export const CHIAVI_PRENOTA = [
   "plurale.posti.",
   "plurale.valigie.",
   "dettaglioHTML.prenoti_la_categoria_ricevi_questo",
+  "dettaglioHTML.continua",
+  "dati.alimentazione.",
   "plurale.porte.",
   "sito.prenota.",
   "sito.riga.",

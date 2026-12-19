@@ -29,7 +29,8 @@ for (const l of ["", "/ar"])
     await p.goto(`${SITE}${l}/prenota/auto?da=CAG&dal=${g(20)}&oraDal=10:00&al=${g(23)}&oraAl=10:00`, { waitUntil: "networkidle" });
     await p.evaluate(() => (window.__passaggi = true));
     await controlla("auto");
-    await p.locator(".elenco-auto .auto .btn--bianco, .elenco-auto .auto .btn--primario").first().click();
+    await p.locator(".elenco-auto .auto .auto__prezzo .btn").first().click();
+    await p.locator('[data-testid="auto-continua"]').first().click();
     await controlla("protezione");
     for (const passo of ["extra", "dati"]) {
       const avanti = p.locator(".barra-basso button:visible, .riepilogo button.btn--primario:visible, main button.btn--primario:visible").last();
