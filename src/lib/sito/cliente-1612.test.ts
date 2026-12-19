@@ -211,7 +211,7 @@ describe("(19/12/2026) scelta dell'auto come il modello: il dettaglio si apre so
     expect(base).toBeGreaterThan(0);
     expect(css.slice(base, base + 160)).toContain("padding: 12px 22px 18px;");
     expect(telefono).toBeGreaterThan(base);
-    expect(css).toContain(".elenco-auto > li:has(.auto--aperta) {");
+    expect(css).toContain(".elenco-auto:has(.auto--aperta) > li {\n    align-self: start;");
   });
   it("testi del dettaglio nelle 9 lingue, per tutte le alimentazioni del gestionale", () => {
     const alimentazioni = /const ALIMENTAZIONI = \[([^\]]+)\]/.exec(PERCORSO)![1]!.split(",").map((x) => x.trim().replace(/"/g, ""));

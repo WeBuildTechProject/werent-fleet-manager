@@ -1646,8 +1646,10 @@
     border-top: 1px solid rgba(255, 255, 255, 0.1);
     padding: 12px 22px 18px;
   }
-  /* Griglia a più colonne: solo la scheda aperta esce dall'altezza della riga; le vicine restano alte uguali tra loro. */
-  .elenco-auto > li:has(.auto--aperta) {
+  /* Griglia a più colonne: con una scheda aperta ogni scheda prende la sua altezza, così nelle vicine prezzo e «Scegli»
+     restano dove sono. Sul solo `li` aperto non basta: è la scheda aperta a fare l'altezza della riga, e le vicine si
+     allungherebbero lo stesso (revisione del 19/12/2026). */
+  .elenco-auto:has(.auto--aperta) > li {
     align-self: start;
   }
   .auto__aperto .btn {
