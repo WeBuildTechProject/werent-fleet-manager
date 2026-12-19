@@ -671,6 +671,16 @@ export function fasceEta(config: Pick<WConfig, "rules" | "ageSurcharges"> | null
  * (revisione del 18/12/2026) Fascia scelta nella tendina: quella che comincia dall'età scritta, altrimenti la più ampia
  * senza supplemento. Le fasce si riconoscono dall'età minima, che è unica anche con due fasce senza supplemento.
  */
+/**
+ * (19/12/2026, revisione) L'età da mettere nell'indirizzo per la fascia scelta: niente per la predefinita (indirizzi
+ * puliti), l'inizio della fascia per le altre. Con supplemento va poi al gestionale; senza, serve solo a ritrovare la
+ * scelta nella tendina alla pagina dopo (`viaggioDa` non la manda).
+ */
+export function etaPerIndirizzo<F extends { min: number; max: number; valore: number | null }>(fasce: readonly F[], fascia: F | null): number | undefined {
+  if (!fascia) return undefined;
+  return fascia.valore != null || fascia !== fasciaScelta(fasce, "") ? fascia.min : undefined;
+}
+
 export function fasciaScelta<F extends { min: number; max: number; valore: number | null }>(fasce: readonly F[], eta: string): F | null {
   const scritta = fasce.find((f) => String(f.min) === eta);
   if (scritta) return scritta;

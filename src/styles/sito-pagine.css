@@ -1896,8 +1896,10 @@
     background: #fff;
   }
   /* (18/12/2026, come il modello) Extra scelto: quanto costa in tutto. */
+  /* (19/12/2026, revisione) Vuota non si nasconde con display:none: uscirebbe dall'albero di accessibilità e i lettori
+     di schermo non annuncerebbero il testo quando arriva. Vuota è alta zero: basta togliere il margine. */
   .extra-riga__aggiunto:empty {
-    display: none;
+    margin-top: 0;
   }
   .extra-riga__aggiunto {
     display: block;

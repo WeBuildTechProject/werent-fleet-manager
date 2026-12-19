@@ -518,6 +518,7 @@ function Contenuto({
             scelta={r.cat}
             hrefRicerca={hrefRicerca}
             codice={r.codice}
+            etaRicerca={r.eta}
             onScegli={(c, totaleCents) => {
               if (!config.siteTest) trackAddToCart(c.code, totaleCents);
               vai(protezioni.length ? "protezione" : "extra", { cat: c.id });
@@ -651,8 +652,11 @@ function PassoAuto({
   scelta,
   hrefRicerca,
   codice,
+  etaRicerca,
   onScegli,
 }: {
+  /** Età della ricerca (inizio della fascia scelta): resta anche passando dai furgoni alle auto. */
+  etaRicerca: number | undefined;
   /** Codice promo della ricerca: resta anche passando dai furgoni alle auto. */
   codice: string | undefined;
   config: WConfig;
@@ -669,7 +673,7 @@ function PassoAuto({
   const searchFn = useServerFn(werentSearch);
   const giornoBreve = (iso: string) => new Intl.DateTimeFormat(info.locale, { day: "numeric", month: "long", timeZone: "UTC" }).format(new Date(`${iso}T12:00:00Z`));
   // Stessa ricerca, ma tra le auto: per chi cercava un furgone che non c'è.
-  const hrefAuto = `${percorso("/prenota/auto")}?${new URLSearchParams({ da: viaggio.ritiro.code, ...(viaggio.riconsegna.code !== viaggio.ritiro.code ? { a: viaggio.riconsegna.code } : {}), dal: viaggio.trip.dateFrom, oraDal: viaggio.trip.timeFrom, al: viaggio.trip.dateTo, oraAl: viaggio.trip.timeTo, ...(codice ? { codice } : {}), ...("driverAge" in viaggio.trip ? { eta: String(viaggio.trip.driverAge) } : {}) }).toString()}`;
+  const hrefAuto = `${percorso("/prenota/auto")}?${new URLSearchParams({ da: viaggio.ritiro.code, ...(viaggio.riconsegna.code !== viaggio.ritiro.code ? { a: viaggio.riconsegna.code } : {}), dal: viaggio.trip.dateFrom, oraDal: viaggio.trip.timeFrom, al: viaggio.trip.dateTo, oraAl: viaggio.trip.timeTo, ...(codice ? { codice } : {}), ...(etaRicerca != null ? { eta: String(etaRicerca) } : {}) }).toString()}`;
   const valoriRegole = useMemo(() => valoriAiuto(config, info.locale), [config, info.locale]);
   const [soloAutomatico, setSoloAutomatico] = useState(false);
   const [ordine, setOrdine] = useState<Ordine>("prezzo");

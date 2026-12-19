@@ -13,6 +13,7 @@ import {
   hrefWhatsappSede,
   scelteDiPagamento,
   totaleExtraDaRighe,
+  etaPerIndirizzo,
   fasceEta,
   fasciaScelta,
   prezzoAlGiorno,
@@ -405,6 +406,18 @@ describe("fasceEta (18/12/2026): età nella ricerca, dal gestionale", () => {
   });
   it("supplemento fuori dai limiti online: ignorato", () => {
     expect(fasceEta({ rules, ageSurcharges: [{ minAge: 16, maxAge: 18, dailyCents: 500, maxPerRentalCents: null }] })).toEqual([]);
+  });
+  it("età nell'indirizzo: niente per la fascia predefinita, l'inizio per le altre", () => {
+    // Due fasce senza supplemento (21–59 e 66–79) attorno a una con: la predefinita è la più larga.
+    const fasce = fasceEta({ rules, ageSurcharges: [giovani, { minAge: 60, maxAge: 65, dailyCents: 500, maxPerRentalCents: null }] });
+    expect(fasce.map((f) => [f.min, f.valore])).toEqual([[19, 19], [21, null], [60, 60], [66, null]]);
+    const pred = fasciaScelta(fasce, "");
+    expect(pred?.min).toBe(21);
+    expect(etaPerIndirizzo(fasce, pred)).toBeUndefined();
+    expect(etaPerIndirizzo(fasce, fasciaScelta(fasce, "66"))).toBe(66);
+    expect(etaPerIndirizzo(fasce, fasciaScelta(fasce, "60"))).toBe(60);
+    expect(etaPerIndirizzo(fasce, null)).toBeUndefined();
+    expect(etaPerIndirizzo([], null)).toBeUndefined();
   });
   it("l'età dell'indirizzo arriva al gestionale solo se è l'inizio di una fascia con supplemento", () => {
     expect(leggiRicerca({ eta: "19" }).eta).toBe(19);
