@@ -1639,20 +1639,25 @@
     .auto .auto__dettagli {
       padding: 0 16px;
     }
-    .auto .auto__aperto {
-      padding: 12px 16px 16px;
-    }
   }
   /* (19/12/2026, come il modello) Dettaglio che si apre sotto la riga dopo «Scegli». */
-  .auto__aperto {
+  /* Due classi nel selettore: `.auto__dettagli` (sito-vetrine.css, caricato dopo) altrimenti vince sullo spazio sopra. */
+  .auto .auto__aperto {
     border-top: 1px solid rgba(255, 255, 255, 0.1);
-    padding-top: 12px;
+    padding: 12px 22px 18px;
+  }
+  /* Griglia a più colonne: con una scheda aperta le vicine non si allungano (prezzo e «Scegli» restano dove sono). */
+  .elenco-auto:has(.auto--aperta) > li {
+    align-self: start;
   }
   .auto__aperto .btn {
     width: 100%;
     margin-top: 8px;
   }
   @media (max-width: 599px) {
+    .auto .auto__aperto {
+      padding: 12px 16px 16px;
+    }
     .auto .auto__dettagli summary {
       min-height: 44px;
     }

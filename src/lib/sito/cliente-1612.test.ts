@@ -196,6 +196,25 @@ describe("n. 9: supplemento fuori orario già nel prezzo dell'elenco", () => {
   });
 });
 
+describe("(19/12/2026) scelta dell'auto come il modello: il dettaglio si apre sotto la riga", () => {
+  const scheda = PERCORSO.slice(PERCORSO.indexOf("export function SchedaAuto"), PERCORSO.indexOf("function Voce("));
+  it("«Scegli» apre il dettaglio, «Continua» va al passo dopo; lo stato per i lettori di schermo", () => {
+    expect(scheda).toContain("onClick={onApri ?? onScegli}");
+    expect(scheda).toMatch(/onClick=\{onScegli\} data-testid="auto-continua"/);
+    expect(scheda).toContain('"aria-expanded": aperta');
+    expect(scheda).toContain("disponibile && onApri && aperta");
+  });
+  it("testi del dettaglio nelle 9 lingue, per tutte le alimentazioni del gestionale", () => {
+    const alimentazioni = /const ALIMENTAZIONI = \[([^\]]+)\]/.exec(PERCORSO)![1]!.split(",").map((x) => x.trim().replace(/"/g, ""));
+    expect(alimentazioni).toEqual(["benzina", "diesel", "ibrida", "ibrida_plugin", "elettrica", "gpl", "metano"]);
+    for (const l of CODICI_LINGUA) {
+      const base = JSON.parse(leggi(`i18n/${l}.json`)) as Record<string, string>;
+      for (const a of alimentazioni) expect(base[`dati.alimentazione.${a}`], `${l} ${a}`).toBeTruthy();
+      for (const k of ["dettaglioHTML.continua", "schedaAuto.chiudi", "schedaAuto.scegli"]) expect(base[k], `${l} ${k}`).toBeTruthy();
+    }
+  });
+});
+
 describe("n. 11: prenotazione annullata", () => {
   it("niente «Cosa portare» né «Pagato 0,00 €»; totale e pagato dicono che cosa sono", () => {
     expect(PRENOTAZIONE).toContain('t(annullata ? "sito.prenota.serve_aiuto" : "paginaConferma.cosa_portare")');

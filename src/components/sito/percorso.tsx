@@ -189,8 +189,8 @@ export function Sagome({ n = 6, tipo = "auto" }: { n?: number; tipo?: "auto" | "
   );
 }
 
-/** Alimentazioni che il sito sa scrivere (chiavi `dati.alimentazione.*`). */
-const ALIMENTAZIONI = ["benzina", "benzina_gpl", "diesel", "elettrica", "ibrida"];
+/** Alimentazioni del gestionale (`FUEL_TYPES`) che il sito sa scrivere (chiavi `dati.alimentazione.*`); un valore nuovo non si scrive. */
+const ALIMENTAZIONI = ["benzina", "diesel", "ibrida", "ibrida_plugin", "elettrica", "gpl", "metano"];
 
 export function SchedaAuto({
   categoria,
