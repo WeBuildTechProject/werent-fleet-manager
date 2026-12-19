@@ -3,7 +3,7 @@
  * Sempre AVIF con riserva WebP, larghezza e altezza scritte (niente salti della pagina) e caricamento pigro sotto la
  * piega. Le foto decorative hanno alt vuoto.
  */
-import { srcsetLargo } from "./hero";
+import { misureTel, srcsetLargo } from "./hero";
 
 const BASE = "/img/ai";
 
@@ -29,8 +29,8 @@ export function FotoLarga({ nome, alt = "" }: { nome: string; alt?: string }) {
   const tel = "(max-width: 699px)";
   return (
     <picture>
-      <source media={tel} type="image/avif" srcSet={`${BASE}/${nome}-tel.avif`} />
-      <source media={tel} type="image/webp" srcSet={`${BASE}/${nome}-tel.webp`} />
+      <source media={tel} type="image/avif" srcSet={`${BASE}/${nome}-tel.avif`} {...misureTel(nome)} />
+      <source media={tel} type="image/webp" srcSet={`${BASE}/${nome}-tel.webp`} {...misureTel(nome)} />
       <source type="image/avif" srcSet={srcsetLargo(nome, "avif")} sizes="100vw" />
       <img
         src={`${BASE}/${nome}-1920.webp`}
